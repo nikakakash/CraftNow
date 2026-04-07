@@ -1,0 +1,35 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using CraftNow.API.Models.DTOs.Review;
+using CraftNow.API.Services;
+
+namespace CraftNow.API.Controllers.V1;
+
+[ApiController]
+[Route("api/v1/craftsmen/{craftsmanId:guid}/reviews")]
+[Authorize]
+public class ReviewsController : ControllerBase
+{
+    private readonly IReviewService _reviewService;
+
+    public ReviewsController(IReviewService reviewService) => _reviewService = reviewService;
+
+    [HttpPost]
+    public async Task<ActionResult> CreateReview(Guid craftsmanId, [FromBody] CreateReviewRequest request)
+    {
+        var userId = GetUserId();
+        try
+        {
+            await _reviewService.CreateReviewAsync(userId, craftsmanId, request);
+            return Ok(new { message = "Review submitted successfully." });
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private Guid GetUserId() =>
+        Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+}

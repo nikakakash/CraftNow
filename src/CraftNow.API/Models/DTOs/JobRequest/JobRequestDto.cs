@@ -1,0 +1,30 @@
+using CraftNow.API.Models.Enums;
+
+namespace CraftNow.API.Models.DTOs.JobRequest;
+
+public class JobRequestDto
+{
+    public Guid Id { get; set; }
+    public Guid CustomerId { get; set; }
+    public string CustomerName { get; set; } = string.Empty;
+    public TradeType TradeType { get; set; }
+    public string Description { get; set; } = string.Empty;
+    public decimal? Budget { get; set; }
+    public JobRequestStatus Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int BidCount { get; set; }
+    public List<BidDto> Bids { get; set; } = [];
+}
+
+public class BidDto
+{
+    public Guid Id { get; set; }
+    public Guid CraftsmanId { get; set; }
+    public string CraftsmanName { get; set; } = string.Empty;
+    public string CraftsmanWhatsApp { get; set; } = string.Empty;
+    public double CraftsmanRating { get; set; }
+    public decimal Price { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public BidStatus Status { get; set; }
+    public DateTime CreatedAt { get; set; }
+}

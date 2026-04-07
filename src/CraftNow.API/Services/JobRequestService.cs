@@ -1,0 +1,142 @@
+using Microsoft.EntityFrameworkCore;
+using CraftNow.API.Data;
+using CraftNow.API.Models.DTOs.JobRequest;
+using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
+
+namespace CraftNow.API.Services;
+
+public class JobRequestService : IJobRequestService
+{
+    private readonly ApplicationDbContext _db;
+
+    public JobRequestService(ApplicationDbContext db) => _db = db;
+
+    public async Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request)
+    {
+        var jobRequest = new JobRequest
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customerId,
+            TradeType = request.TradeType,
+            Description = request.Description,
+            Budget = request.Budget
+        };
+
+        _db.JobRequests.Add(jobRequest);
+        await _db.SaveChangesAsync();
+
+        return await GetJobRequestByIdAsync(jobRequest.Id)
+               ?? throw new InvalidOperationException("Failed to create job request.");
+    }
+
+    public async Task<List<JobRequestDto>> GetOpenJobRequestsAsync(TradeType? trade = null)
+    {
+        var query = _db.JobRequests
+            .Include(j => j.Customer)
+            .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
+            .Where(j => j.Status == JobRequestStatus.Open);
+
+        if (trade.HasValue)
+            query = query.Where(j => j.TradeType == trade.Value);
+
+        var jobs = await query.OrderByDescending(j => j.CreatedAt).ToListAsync();
+        return jobs.Select(MapToDto).ToList();
+    }
+
+    public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id)
+    {
+        var j = await _db.JobRequests
+            .Include(x => x.Customer)
+            .Include(x => x.Bids).ThenInclude(b => b.Craftsman)
+            .FirstOrDefaultAsync(x => x.Id == id);
+
+        return j is null ? null : MapToDto(j);
+    }
+
+    public async Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request)
+    {
+        var jobRequest = await _db.JobRequests.FindAsync(jobRequestId)
+            ?? throw new KeyNotFoundException("Job request not found.");
+
+        if (jobRequest.Status != JobRequestStatus.Open)
+            throw new InvalidOperationException("Job request is no longer open.");
+
+        var existingBid = await _db.Bids
+            .AnyAsync(b => b.JobRequestId == jobRequestId && b.CraftsmanId == craftsmanId);
+        if (existingBid)
+            throw new InvalidOperationException("You have already placed a bid on this job request.");
+
+        var bid = new Bid
+        {
+            Id = Guid.NewGuid(),
+            JobRequestId = jobRequestId,
+            CraftsmanId = craftsmanId,
+            Price = request.Price,
+            Message = request.Message
+        };
+
+        _db.Bids.Add(bid);
+        await _db.SaveChangesAsync();
+
+        return await GetJobRequestByIdAsync(jobRequestId)
+               ?? throw new InvalidOperationException("Failed to retrieve job request.");
+    }
+
+    public async Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId)
+    {
+        var jobRequest = await _db.JobRequests
+            .Include(j => j.Bids)
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId)
+            ?? throw new KeyNotFoundException("Job request not found.");
+
+        if (jobRequest.CustomerId != customerId)
+            throw new UnauthorizedAccessException("Only the job poster can accept bids.");
+
+        var bid = jobRequest.Bids.FirstOrDefault(b => b.Id == bidId)
+            ?? throw new KeyNotFoundException("Bid not found.");
+
+        bid.Status = BidStatus.Accepted;
+        foreach (var other in jobRequest.Bids.Where(b => b.Id != bidId))
+            other.Status = BidStatus.Rejected;
+
+        jobRequest.Status = JobRequestStatus.InProgress;
+        jobRequest.UpdatedAt = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync();
+
+        return await GetJobRequestByIdAsync(jobRequestId)
+               ?? throw new InvalidOperationException("Failed to retrieve job request.");
+    }
+
+    private JobRequestDto MapToDto(JobRequest j)
+    {
+        var reviews = _db.Reviews.Where(r => true); // for rating lookup
+        return new JobRequestDto
+        {
+            Id = j.Id,
+            CustomerId = j.CustomerId,
+            CustomerName = j.Customer.FullName,
+            TradeType = j.TradeType,
+            Description = j.Description,
+            Budget = j.Budget,
+            Status = j.Status,
+            CreatedAt = j.CreatedAt,
+            BidCount = j.Bids.Count,
+            Bids = j.Bids.Select(b => new BidDto
+            {
+                Id = b.Id,
+                CraftsmanId = b.CraftsmanId,
+                CraftsmanName = b.Craftsman.FullName,
+                CraftsmanWhatsApp = b.Craftsman.WhatsAppLink,
+                CraftsmanRating = _db.Reviews
+                    .Where(r => r.CraftsmanId == b.CraftsmanId)
+                    .Average(r => (double?)r.Rating) ?? 0,
+                Price = b.Price,
+                Message = b.Message,
+                Status = b.Status,
+                CreatedAt = b.CreatedAt
+            }).ToList()
+        };
+    }
+}

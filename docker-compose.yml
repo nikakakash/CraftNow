@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: craftnow-db
+    environment:
+      POSTGRES_DB: craftnow
+      POSTGRES_USER: craftnow
+      POSTGRES_PASSWORD: craftnow_dev_2024
+    ports:
+      - "5432:5432"
+    volumes:
+      - craftnow_data:/var/lib/postgresql/data
+
+volumes:
+  craftnow_data:
