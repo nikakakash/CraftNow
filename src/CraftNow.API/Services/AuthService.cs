@@ -1,6 +1,7 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using CraftNow.API.Models.DTOs.Auth;
@@ -22,6 +23,9 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
+        // #region agent log
+        AgentDebugLog.Write("AuthService.cs:RegisterAsync:entry", "register entered", "H2", new { role = request.Role.ToString(), phoneLen = request.PhoneNumber?.Length ?? 0, hasEmail = !string.IsNullOrEmpty(request.Email) });
+        // #endregion
         var user = new ApplicationUser
         {
             UserName = request.PhoneNumber,
@@ -41,7 +45,13 @@ public class AuthService : IAuthService
             throw new InvalidOperationException($"Registration failed: {errors}");
         }
 
-        await _userManager.AddToRoleAsync(user, request.Role.ToString());
+        // #region agent log
+        AgentDebugLog.Write("AuthService.cs:RegisterAsync:afterCreate", "CreateAsync succeeded", "H2", new { userId = user.Id.ToString() });
+        // #endregion
+        var roleResult = await _userManager.AddToRoleAsync(user, request.Role.ToString());
+        // #region agent log
+        AgentDebugLog.Write("AuthService.cs:RegisterAsync:afterAddRole", "AddToRoleAsync completed", "H2", new { succeeded = roleResult.Succeeded, errors = roleResult.Errors.Select(e => e.Description).ToArray() });
+        // #endregion
 
         return new AuthResponse
         {
@@ -54,8 +64,14 @@ public class AuthService : IAuthService
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request)
     {
+        // #region agent log
+        AgentDebugLog.Write("AuthService.cs:LoginAsync:entry", "login entered", "H3", new { identifierLen = request.PhoneOrEmail?.Length ?? 0 });
+        // #endregion
         var user = await _userManager.FindByNameAsync(request.PhoneOrEmail)
                    ?? await _userManager.FindByEmailAsync(request.PhoneOrEmail);
+        // #region agent log
+        AgentDebugLog.Write("AuthService.cs:LoginAsync:afterLookup", "user lookup", "H3", new { found = user != null, userId = user?.Id.ToString() });
+        // #endregion
 
         if (user is null || !await _userManager.CheckPasswordAsync(user, request.Password))
             throw new UnauthorizedAccessException("Invalid credentials.");
@@ -71,8 +87,12 @@ public class AuthService : IAuthService
 
     private string GenerateJwtToken(ApplicationUser user)
     {
+        // #region agent log
+        var jwtKey = _config["Jwt:Key"];
+        AgentDebugLog.Write("AuthService.cs:GenerateJwtToken", "jwt config presence", "H1", new { hasKey = !string.IsNullOrEmpty(jwtKey), keyLen = jwtKey?.Length ?? 0, hasIssuer = !string.IsNullOrEmpty(_config["Jwt:Issuer"]), hasAudience = !string.IsNullOrEmpty(_config["Jwt:Audience"]) });
+        // #endregion
         var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(_config["Jwt:Key"]!));
+            Encoding.UTF8.GetBytes(jwtKey!));
 
         var claims = new List<Claim>
         {
@@ -93,3 +113,30 @@ public class AuthService : IAuthService
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
+
+// #region agent log
+internal static class AgentDebugLog
+{
+    public static void Write(string location, string message, string hypothesisId, object? data)
+    {
+        try
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CraftNow.sln")))
+                dir = dir.Parent;
+            var root = dir?.FullName ?? AppContext.BaseDirectory;
+            var line = JsonSerializer.Serialize(new
+            {
+                sessionId = "458be9",
+                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                location,
+                message,
+                hypothesisId,
+                data
+            });
+            File.AppendAllText(Path.Combine(root, "debug-458be9.log"), line + "\n");
+        }
+        catch { /* ignore debug log failures */ }
+    }
+}
+// #endregion

@@ -2,6 +2,10 @@ using Microsoft.AspNetCore.Mvc;
 using CraftNow.API.Models.DTOs.Auth;
 using CraftNow.API.Services;
 
+// #region agent log
+using System.Text.Json;
+// #endregion
+
 namespace CraftNow.API.Controllers.V1;
 
 [ApiController]
@@ -24,6 +28,13 @@ public class AuthController : ControllerBase
         {
             return BadRequest(new { error = ex.Message });
         }
+        catch (Exception ex)
+        {
+            // #region agent log
+            AuthControllerAgentLog.Write("AuthController.cs:Register:unhandled", "unexpected exception", "H4", new { type = ex.GetType().Name, message = ex.Message });
+            // #endregion
+            throw;
+        }
     }
 
     [HttpPost("login")]
@@ -38,5 +49,31 @@ public class AuthController : ControllerBase
         {
             return Unauthorized(new { error = "Invalid credentials." });
         }
+        catch (Exception ex)
+        {
+            // #region agent log
+            AuthControllerAgentLog.Write("AuthController.cs:Login:unhandled", "unexpected exception", "H4", new { type = ex.GetType().Name, message = ex.Message });
+            // #endregion
+            throw;
+        }
     }
 }
+
+// #region agent log
+internal static class AuthControllerAgentLog
+{
+    public static void Write(string location, string message, string hypothesisId, object? data)
+    {
+        try
+        {
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CraftNow.sln")))
+                dir = dir.Parent;
+            var root = dir?.FullName ?? AppContext.BaseDirectory;
+            var line = JsonSerializer.Serialize(new { sessionId = "458be9", timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), location, message, hypothesisId, data });
+            File.AppendAllText(Path.Combine(root, "debug-458be9.log"), line + "\n");
+        }
+        catch { }
+    }
+}
+// #endregion
