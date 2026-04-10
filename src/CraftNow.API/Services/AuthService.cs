@@ -85,6 +85,41 @@ public class AuthService : IAuthService
         };
     }
 
+    public async Task UpdateProfileAsync(Guid userId, UpdateProfileRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new KeyNotFoundException("User not found.");
+
+        if (request.FirstName is not null) user.FirstName = request.FirstName;
+        if (request.LastName is not null) user.LastName = request.LastName;
+        if (request.Bio is not null) user.Bio = request.Bio;
+        if (request.City is not null) user.City = request.City;
+        if (request.PhoneNumber is not null) user.PhoneNumber = request.PhoneNumber;
+        if (request.ProfilePhotoUrl is not null) user.ProfilePhotoUrl = request.ProfilePhotoUrl;
+        if (request.Trades is not null) user.Trades = request.Trades;
+        if (request.AvailabilityNote is not null) user.AvailabilityNote = request.AvailabilityNote;
+
+        var result = await _userManager.UpdateAsync(user);
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"Profile update failed: {errors}");
+        }
+    }
+
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new KeyNotFoundException("User not found.");
+
+        var result = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+            throw new InvalidOperationException($"Password change failed: {errors}");
+        }
+    }
+
     private string GenerateJwtToken(ApplicationUser user)
     {
         // #region agent log

@@ -27,7 +27,8 @@ public class BookingsController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            var message = ex.InnerException?.Message ?? ex.Message;
+            return BadRequest(new { error = message });
         }
     }
 

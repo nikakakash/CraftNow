@@ -16,4 +16,12 @@ public class CreateBookingRequest
 
     [Required]
     public DateTime PreferredDate { get; set; }
+
+    [MaxLength(500)]
+    public string? Address { get; set; }
+
+    [Phone]
+    public string? ContactPhone { get; set; }
+
+    public List<string>? ImageUrls { get; set; }
 }

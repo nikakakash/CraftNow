@@ -12,6 +12,9 @@ public class Booking
     public DateTime PreferredDate { get; set; }
     public BookingStatus Status { get; set; } = BookingStatus.Pending;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? Address { get; set; }
+    public string? ContactPhone { get; set; }
+    public List<string> ImageUrls { get; set; } = [];
     public DateTime? UpdatedAt { get; set; }
 
     // Navigation

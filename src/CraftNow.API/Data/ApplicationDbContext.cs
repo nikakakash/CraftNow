@@ -14,6 +14,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<JobRequest> JobRequests => Set<JobRequest>();
     public DbSet<Bid> Bids => Set<Bid>();
     public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -27,6 +28,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.Property(u => u.City).HasMaxLength(100);
             e.Property(u => u.Bio).HasMaxLength(1000);
             e.Property(u => u.ProfilePhotoUrl).HasMaxLength(500);
+            e.Property(u => u.AvailabilityNote).HasMaxLength(500);
             e.Property(u => u.Trades)
                 .HasConversion(
                     v => string.Join(',', v.Select(t => (int)t)),
@@ -40,6 +42,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         {
             e.HasKey(b => b.Id);
             e.Property(b => b.Description).HasMaxLength(2000);
+
+            e.Property(b => b.Address).HasMaxLength(500);
+            e.Property(b => b.ContactPhone).HasMaxLength(20);
+            e.Property(b => b.ImageUrls)
+                .HasConversion(
+                    v => string.Join(',', v),
+                    v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
+                );
 
             e.HasOne(b => b.Customer)
                 .WithMany(u => u.CustomerBookings)
@@ -58,6 +68,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.HasKey(j => j.Id);
             e.Property(j => j.Description).HasMaxLength(2000);
             e.Property(j => j.Budget).HasColumnType("decimal(18,2)");
+
+            e.Property(j => j.Address).HasMaxLength(500);
+            e.Property(j => j.ContactPhone).HasMaxLength(20);
+            e.Property(j => j.ImageUrls)
+                .HasConversion(
+                    v => string.Join(',', v),
+                    v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
+                );
 
             e.HasOne(j => j.Customer)
                 .WithMany(u => u.JobRequests)
@@ -109,6 +127,15 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
                 .WithOne(j => j.Review)
                 .HasForeignKey<Review>(r => r.JobRequestId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Favorite
+        builder.Entity<Favorite>(e =>
+        {
+            e.HasKey(f => f.Id);
+            e.HasIndex(f => new { f.UserId, f.CraftsmanId }).IsUnique();
+            e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(f => f.Craftsman).WithMany().HasForeignKey(f => f.CraftsmanId).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

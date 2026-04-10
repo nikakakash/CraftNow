@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Craftsman;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -14,9 +15,13 @@ public class CraftsmenController : ControllerBase
     public CraftsmenController(ICraftsmanService craftsmanService) => _craftsmanService = craftsmanService;
 
     [HttpGet]
-    public async Task<ActionResult<List<CraftsmanProfileDto>>> GetCraftsmen([FromQuery] TradeType? trade)
+    public async Task<ActionResult<PaginatedResponse<CraftsmanProfileDto>>> GetCraftsmen(
+        [FromQuery] TradeType? trade,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var craftsmen = await _craftsmanService.GetCraftsmenAsync(trade);
+        var craftsmen = await _craftsmanService.GetCraftsmenAsync(trade, search, page, pageSize);
         return Ok(craftsmen);
     }
 

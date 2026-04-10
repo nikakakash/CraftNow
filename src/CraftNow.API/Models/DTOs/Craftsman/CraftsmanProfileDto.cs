@@ -13,6 +13,7 @@ public class CraftsmanProfileDto
     public string? Bio { get; set; }
     public string? ProfilePhotoUrl { get; set; }
     public bool IsAvailable { get; set; }
+    public string? AvailabilityNote { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
 }
