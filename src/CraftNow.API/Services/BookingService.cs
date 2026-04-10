@@ -21,7 +21,10 @@ public class BookingService : IBookingService
             CraftsmanId = request.CraftsmanId,
             TradeType = request.TradeType,
             Description = request.Description,
-            PreferredDate = request.PreferredDate
+            PreferredDate = DateTime.SpecifyKind(request.PreferredDate, DateTimeKind.Utc),
+            Address = request.Address,
+            ContactPhone = request.ContactPhone,
+            ImageUrls = request.ImageUrls ?? [],
         };
 
         _db.Bookings.Add(booking);
@@ -78,14 +81,19 @@ public class BookingService : IBookingService
         Id = b.Id,
         CustomerId = b.CustomerId,
         CustomerName = b.Customer.FullName,
+        CustomerPhone = b.Customer.PhoneNumber ?? "",
         CustomerWhatsApp = b.Customer.WhatsAppLink,
         CraftsmanId = b.CraftsmanId,
         CraftsmanName = b.Craftsman.FullName,
+        CraftsmanPhone = b.Craftsman.PhoneNumber ?? "",
         CraftsmanWhatsApp = b.Craftsman.WhatsAppLink,
         TradeType = b.TradeType,
         Description = b.Description,
         PreferredDate = b.PreferredDate,
         Status = b.Status,
-        CreatedAt = b.CreatedAt
+        CreatedAt = b.CreatedAt,
+        Address = b.Address,
+        ContactPhone = b.ContactPhone,
+        ImageUrls = b.ImageUrls,
     };
 }

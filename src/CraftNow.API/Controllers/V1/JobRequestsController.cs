@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.JobRequest;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -16,9 +17,13 @@ public class JobRequestsController : ControllerBase
     public JobRequestsController(IJobRequestService jobRequestService) => _jobRequestService = jobRequestService;
 
     [HttpGet]
-    public async Task<ActionResult<List<JobRequestDto>>> GetOpenJobRequests([FromQuery] TradeType? trade)
+    public async Task<ActionResult<PaginatedResponse<JobRequestDto>>> GetOpenJobRequests(
+        [FromQuery] TradeType? trade,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
-        var jobs = await _jobRequestService.GetOpenJobRequestsAsync(trade);
+        var jobs = await _jobRequestService.GetOpenJobRequestsAsync(trade, search, page, pageSize);
         return Ok(jobs);
     }
 

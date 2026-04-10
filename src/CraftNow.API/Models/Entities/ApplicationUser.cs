@@ -15,6 +15,7 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? Bio { get; set; }
     public string? ProfilePhotoUrl { get; set; }
     public bool IsAvailable { get; set; } = true;
+    public string? AvailabilityNote { get; set; }
     public List<TradeType> Trades { get; set; } = [];
 
     // Navigation properties

@@ -1,4 +1,5 @@
 using CraftNow.API.Models.Enums;
+using System.ComponentModel.DataAnnotations;
 
 namespace CraftNow.API.Models.Entities;
 
@@ -12,6 +13,10 @@ public class JobRequest
     public JobRequestStatus Status { get; set; } = JobRequestStatus.Open;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
+    public string? Address { get; set; }
+    public UrgencyLevel Urgency { get; set; } = UrgencyLevel.Flexible;
+    public string? ContactPhone { get; set; }
+    public List<string> ImageUrls { get; set; } = [];
 
     // Navigation
     public ApplicationUser Customer { get; set; } = null!;

@@ -12,4 +12,14 @@ public class CreateJobRequestDto
     public string Description { get; set; } = string.Empty;
 
     public decimal? Budget { get; set; }
+
+    [MaxLength(500)]
+    public string? Address { get; set; }
+
+    public UrgencyLevel Urgency { get; set; } = UrgencyLevel.Flexible;
+
+    [MaxLength(20)]
+    public string? ContactPhone { get; set; }
+
+    public List<string> ImageUrls { get; set; } = [];
 }

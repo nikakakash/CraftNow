@@ -12,6 +12,10 @@ public class JobRequestDto
     public decimal? Budget { get; set; }
     public JobRequestStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
+    public string? Address { get; set; }
+    public UrgencyLevel Urgency { get; set; }
+    public string? ContactPhone { get; set; }
+    public List<string> ImageUrls { get; set; } = [];
     public int BidCount { get; set; }
     public List<BidDto> Bids { get; set; } = [];
 }

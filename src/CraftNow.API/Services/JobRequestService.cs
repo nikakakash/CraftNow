@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.JobRequest;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -20,7 +21,11 @@ public class JobRequestService : IJobRequestService
             CustomerId = customerId,
             TradeType = request.TradeType,
             Description = request.Description,
-            Budget = request.Budget
+            Budget = request.Budget,
+            Address = request.Address,
+            Urgency = request.Urgency,
+            ContactPhone = request.ContactPhone,
+            ImageUrls = request.ImageUrls
         };
 
         _db.JobRequests.Add(jobRequest);
@@ -30,7 +35,7 @@ public class JobRequestService : IJobRequestService
                ?? throw new InvalidOperationException("Failed to create job request.");
     }
 
-    public async Task<List<JobRequestDto>> GetOpenJobRequestsAsync(TradeType? trade = null)
+    public async Task<PaginatedResponse<JobRequestDto>> GetOpenJobRequestsAsync(TradeType? trade = null, string? search = null, int page = 1, int pageSize = 20)
     {
         var query = _db.JobRequests
             .Include(j => j.Customer)
@@ -40,8 +45,24 @@ public class JobRequestService : IJobRequestService
         if (trade.HasValue)
             query = query.Where(j => j.TradeType == trade.Value);
 
-        var jobs = await query.OrderByDescending(j => j.CreatedAt).ToListAsync();
-        return jobs.Select(MapToDto).ToList();
+        if (!string.IsNullOrWhiteSpace(search))
+            query = query.Where(j => j.Description.Contains(search));
+
+        var totalCount = await query.CountAsync();
+
+        var jobs = await query
+            .OrderByDescending(j => j.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+
+        return new PaginatedResponse<JobRequestDto>
+        {
+            Items = jobs.Select(MapToDto).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 
     public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id)
@@ -122,6 +143,10 @@ public class JobRequestService : IJobRequestService
             Budget = j.Budget,
             Status = j.Status,
             CreatedAt = j.CreatedAt,
+            Address = j.Address,
+            Urgency = j.Urgency,
+            ContactPhone = j.ContactPhone,
+            ImageUrls = j.ImageUrls,
             BidCount = j.Bids.Count,
             Bids = j.Bids.Select(b => new BidDto
             {
