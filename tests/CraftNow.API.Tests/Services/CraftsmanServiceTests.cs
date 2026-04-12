@@ -18,7 +18,7 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        result.Should().HaveCount(2);
+        result.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -56,8 +56,8 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync(TradeType.Plumber);
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].Id.Should().Be(plumber.Id);
+        result.Items.Should().ContainSingle();
+        result.Items[0].Id.Should().Be(plumber.Id);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync(TradeType.Carpenter);
 
         // Assert
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
     }
 
     [Fact]
@@ -94,7 +94,7 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync(null);
 
         // Assert
-        result.Should().HaveCount(2);
+        result.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -117,8 +117,8 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].AverageRating.Should().Be(3.0);
+        result.Items.Should().ContainSingle();
+        result.Items[0].AverageRating.Should().Be(3.0);
     }
 
     [Fact]
@@ -135,8 +135,8 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].AverageRating.Should().Be(0);
+        result.Items.Should().ContainSingle();
+        result.Items[0].AverageRating.Should().Be(0);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        result[0].ReviewCount.Should().Be(3);
+        result.Items[0].ReviewCount.Should().Be(3);
     }
 
     [Fact]
@@ -178,8 +178,8 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].Id.Should().Be(craftsman.Id);
+        result.Items.Should().ContainSingle();
+        result.Items[0].Id.Should().Be(craftsman.Id);
     }
 
     [Fact]
@@ -199,7 +199,7 @@ public class CraftsmanServiceTests
         var result = await sut.GetCraftsmenAsync();
 
         // Assert
-        var dto = result.Should().ContainSingle().Subject;
+        var dto = result.Items.Should().ContainSingle().Subject;
         dto.Id.Should().Be(craftsman.Id);
         dto.FullName.Should().Be("Gio Beridze");
         dto.PhoneNumber.Should().Be(craftsman.PhoneNumber);

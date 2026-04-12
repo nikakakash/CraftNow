@@ -3,11 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { CraftsmanProfile, UserRole } from '@/lib/types';
-import { TRADE_LABELS } from '@/lib/constants';
+import { CraftsmanProfile, UserRole, ReviewDto } from '@/lib/types';
 import { api } from '@/lib/api';
-import { getInitials } from '@/lib/utils';
+import { getInitials, timeAgo } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
+import { TRADE_KEYS } from '@/lib/constants';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
 import { StarRating } from '@/components/ui/StarRating';
@@ -18,8 +19,10 @@ import { BookingForm } from '@/components/craftsmen/BookingForm';
 export default function CraftsmanProfilePage() {
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
+  const { t, locale } = useLanguage();
 
   const [craftsman, setCraftsman] = useState<CraftsmanProfile | null>(null);
+  const [reviews, setReviews] = useState<ReviewDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -31,6 +34,11 @@ export default function CraftsmanProfilePage() {
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
+  const fetchReviews = () => {
+    if (!params.id) return;
+    api.reviews.list(params.id).then(setReviews).catch(() => {});
+  };
+
   useEffect(() => {
     if (!params.id) return;
     setLoading(true);
@@ -39,6 +47,7 @@ export default function CraftsmanProfilePage() {
       .then((data) => setCraftsman(data))
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
+    fetchReviews();
   }, [params.id]);
 
   const handleReviewSubmit = async (e: React.FormEvent) => {
@@ -54,11 +63,11 @@ export default function CraftsmanProfilePage() {
       setReviewSuccess(true);
       setReviewRating(0);
       setReviewComment('');
-      // Refresh craftsman data to get updated rating
       const updated = await api.craftsmen.get(craftsman.id);
       setCraftsman(updated);
+      fetchReviews();
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : '\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0 \u10D5\u10D4\u10E0 \u10D2\u10D0\u10D8\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0');
+      setReviewError(err instanceof Error ? err.message : t('craftsmanProfile.reviewFailed'));
     } finally {
       setReviewLoading(false);
     }
@@ -76,10 +85,10 @@ export default function CraftsmanProfilePage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center page-glow gap-4">
         <p className="text-xl text-slate-400">
-          {'\u10EE\u10D4\u10DA\u10DD\u10E1\u10D0\u10DC\u10D8 \u10D5\u10D4\u10E0 \u10DB\u10DD\u10D8\u10EB\u10D4\u10D1\u10DC\u10D0'}
+          {t('craftsmanProfile.notFound')}
         </p>
         <Link href="/craftsmen">
-          <Button variant="secondary">{'\u10E3\u10D9\u10D0\u10DC \u10D3\u10D0\u10D1\u10E0\u10E3\u10DC\u10D4\u10D1\u10D0'}</Button>
+          <Button variant="secondary">{t('craftsmanProfile.goBack')}</Button>
         </Link>
       </div>
     );
@@ -111,8 +120,8 @@ export default function CraftsmanProfilePage() {
               />
               <span className={craftsman.isAvailable ? 'text-emerald-400 text-sm' : 'text-red-400 text-sm'}>
                 {craftsman.isAvailable
-                  ? '\u10EE\u10D4\u10DA\u10DB\u10D8\u10E1\u10D0\u10EC\u10D5\u10D3\u10DD\u10DB\u10D8\u10D0'
-                  : '\u10D0\u10E0 \u10D0\u10E0\u10D8\u10E1 \u10EE\u10D4\u10DA\u10DB\u10D8\u10E1\u10D0\u10EC\u10D5\u10D3\u10DD\u10DB\u10D8'}
+                  ? t('craftsmanProfile.available')
+                  : t('craftsmanProfile.notAvailable')}
               </span>
             </div>
 
@@ -123,7 +132,7 @@ export default function CraftsmanProfilePage() {
                   key={trade}
                   className="px-3 py-1 bg-amber-500/15 border border-amber-500/30 rounded-lg text-sm text-amber-400 font-medium"
                 >
-                  {TRADE_LABELS[trade]}
+                  {t(`trades.${TRADE_KEYS[trade]}`)}
                 </span>
               ))}
             </div>
@@ -132,7 +141,7 @@ export default function CraftsmanProfilePage() {
             <div className="flex items-center gap-2 mt-4 justify-center md:justify-start">
               <StarRating rating={craftsman.averageRating} />
               <span className="text-slate-400 text-sm">
-                ({craftsman.reviewCount} {'\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0'})
+                ({craftsman.reviewCount} {t('craftsmanProfile.reviewCount')})
               </span>
             </div>
 
@@ -148,12 +157,24 @@ export default function CraftsmanProfilePage() {
       <div className="flex flex-col sm:flex-row gap-4 mt-6 animate-slide-up stagger-1">
         {user ? (
           <Button size="lg" onClick={() => setBookingOpen(true)}>
-            {'\u10D3\u10D0\u10EF\u10D0\u10D5\u10E8\u10DC\u10D4'}
+            {t('craftsmanProfile.book')}
           </Button>
         ) : (
           <Link href="/auth/login">
             <Button variant="secondary" size="lg">
-              {'\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0 \u10D3\u10D0\u10EF\u10D0\u10D5\u10E8\u10DC\u10D8\u10E1\u10D7\u10D5\u10D8\u10E1'}
+              {t('craftsmanProfile.loginToBook')}
+            </Button>
+          </Link>
+        )}
+
+        {user && (
+          <Link href={`/messages/${craftsman.id}`}>
+            <Button
+              variant="secondary"
+              size="lg"
+              className="bg-indigo-500/20 text-indigo-400 border-indigo-500/30 hover:bg-indigo-500/30 hover:border-indigo-500/50 w-full"
+            >
+              {t('messages.sendMessage')}
             </Button>
           </Link>
         )}
@@ -165,7 +186,7 @@ export default function CraftsmanProfilePage() {
               size="lg"
               className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/30 hover:border-emerald-500/50 w-full"
             >
-              WhatsApp-{'\u10D8\u10D7 \u10D3\u10D0\u10D9\u10D0\u10D5\u10E8\u10D8\u10E0\u10D4\u10D1\u10D0'}
+              {t('craftsmanProfile.whatsappContact')}
             </Button>
           </a>
         )}
@@ -174,7 +195,7 @@ export default function CraftsmanProfilePage() {
       {/* ===== REVIEWS SECTION ===== */}
       <div className="mt-12 animate-slide-up stagger-2">
         <h2 className="text-xl font-bold mb-6">
-          {'\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D4\u10D1\u10D8'} ({craftsman.reviewCount})
+          {t('craftsmanProfile.reviewsTitle')} ({craftsman.reviewCount})
         </h2>
 
         {/* Aggregate rating display */}
@@ -186,22 +207,42 @@ export default function CraftsmanProfilePage() {
             <div>
               <StarRating rating={craftsman.averageRating} size="lg" />
               <p className="text-slate-400 text-sm mt-1">
-                {craftsman.reviewCount} {'\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0 \u10EF\u10D0\u10DB\u10E8\u10D8'}
+                {craftsman.reviewCount} {t('craftsmanProfile.reviewsTotal')}
               </p>
             </div>
           </div>
         </GlassCard>
 
+        {/* Individual reviews list */}
+        {reviews.length > 0 && (
+          <div className="flex flex-col gap-4 mb-8">
+            {reviews.map((review) => (
+              <GlassCard key={review.id} hover={false} className="p-5">
+                <div className="flex items-start justify-between mb-2">
+                  <div>
+                    <span className="text-white text-sm font-medium">{review.reviewerName}</span>
+                    <span className="text-slate-500 text-xs ml-3">{timeAgo(review.createdAt, locale)}</span>
+                  </div>
+                  <StarRating rating={review.rating} size="sm" />
+                </div>
+                {review.comment && (
+                  <p className="text-slate-400 text-sm mt-2">{review.comment}</p>
+                )}
+              </GlassCard>
+            ))}
+          </div>
+        )}
+
         {/* Review form - only for logged-in customers */}
         {user && user.role === UserRole.Customer && (
           <GlassCard hover={false} className="p-6">
             <h3 className="text-lg font-semibold mb-4">
-              {'\u10D3\u10D0\u10E2\u10DD\u10D5\u10D4 \u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0'}
+              {t('craftsmanProfile.leaveReview')}
             </h3>
 
             {reviewSuccess ? (
               <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm text-center">
-                {'\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0 \u10EC\u10D0\u10E0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D8\u10D7 \u10D2\u10D0\u10D8\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0!'}
+                {t('craftsmanProfile.reviewSuccess')}
               </div>
             ) : (
               <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4">
@@ -213,7 +254,7 @@ export default function CraftsmanProfilePage() {
 
                 <div>
                   <label className="block text-sm text-slate-400 mb-2">
-                    {'\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0'}
+                    {t('craftsmanProfile.ratingLabel')}
                   </label>
                   <StarRating
                     rating={reviewRating}
@@ -224,10 +265,10 @@ export default function CraftsmanProfilePage() {
                 </div>
 
                 <Textarea
-                  label={'\u10D9\u10DD\u10DB\u10D4\u10DC\u10E2\u10D0\u10E0\u10D8 (\u10D0\u10E0\u10D0\u10E1\u10D0\u10D5\u10D0\u10DA\u10D3\u10D4\u10D1\u10E3\u10DA\u10DD)'}
+                  label={t('craftsmanProfile.commentOptional')}
                   value={reviewComment}
                   onChange={(e) => setReviewComment(e.target.value)}
-                  placeholder={'\u10D3\u10D0\u10EC\u10D4\u10E0\u10D4\u10D7 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10D2\u10D0\u10DB\u10DD\u10EA\u10D3\u10D8\u10DA\u10D4\u10D1\u10D0...'}
+                  placeholder={t('craftsmanProfile.commentPlaceholder')}
                   rows={3}
                 />
 
@@ -237,7 +278,7 @@ export default function CraftsmanProfilePage() {
                   loading={reviewLoading}
                   className="self-start"
                 >
-                  {'\u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0'}
+                  {t('common.submit')}
                 </Button>
               </form>
             )}

@@ -11,4 +11,7 @@ public interface IJobRequestService
     Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id);
     Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request);
     Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId);
+    Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId);
+    Task<JobRequestDto> CompleteJobRequestAsync(Guid jobRequestId, Guid customerId);
+    Task DeleteJobRequestAsync(Guid jobRequestId, Guid customerId);
 }

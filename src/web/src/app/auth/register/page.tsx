@@ -4,20 +4,23 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { UserRole, TradeType } from '@/lib/types';
-
-const TRADE_OPTIONS = [
-  { value: TradeType.Plumber, label: 'სანტექნიკი', icon: '\uD83D\uDD27' },
-  { value: TradeType.Electrician, label: 'ელექტრიკი', icon: '\u26A1' },
-  { value: TradeType.Carpenter, label: 'ხის ოსტატი', icon: '\uD83E\uDE9A' },
-];
+import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { register } = useAuth();
+  const { t } = useLanguage();
+
+  const TRADE_OPTIONS = ALL_TRADES.map(trade => ({
+    value: trade,
+    label: t(`trades.${TRADE_KEYS[trade]}`),
+    icon: TRADE_ICONS[trade],
+  }));
 
   const [role, setRole] = useState<UserRole>(UserRole.Customer);
   const [firstName, setFirstName] = useState('');
@@ -54,7 +57,7 @@ export default function RegisterPage() {
       });
       router.push('/');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'რეგისტრაცია ვერ მოხერხდა');
+      setError(err instanceof Error ? err.message : t('register.registerFailed'));
     } finally {
       setLoading(false);
     }
@@ -63,7 +66,7 @@ export default function RegisterPage() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4 py-12 page-glow">
       <GlassCard className="max-w-lg w-full p-8">
-        <h1 className="text-3xl font-bold gradient-text mb-6">რეგისტრაცია</h1>
+        <h1 className="text-3xl font-bold gradient-text mb-6">{t('register.title')}</h1>
 
         {/* Role selector */}
         <div className="grid grid-cols-2 gap-3 mb-6">
@@ -77,7 +80,7 @@ export default function RegisterPage() {
             }`}
           >
             <span className="text-2xl block mb-1">{'\uD83C\uDFE0'}</span>
-            <span className="text-sm font-medium">მომხმარებელი</span>
+            <span className="text-sm font-medium">{t('register.customer')}</span>
           </button>
           <button
             type="button"
@@ -89,7 +92,7 @@ export default function RegisterPage() {
             }`}
           >
             <span className="text-2xl block mb-1">{'\uD83D\uDD27'}</span>
-            <span className="text-sm font-medium">ხელოსანი</span>
+            <span className="text-sm font-medium">{t('register.craftsman')}</span>
           </button>
         </div>
 
@@ -101,22 +104,22 @@ export default function RegisterPage() {
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <Input
-            label="სახელი"
+            label={t('register.firstName')}
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
-            placeholder="თქვენი სახელი"
+            placeholder={t('register.firstNamePlaceholder')}
             required
           />
           <Input
-            label="გვარი"
+            label={t('register.lastName')}
             value={lastName}
             onChange={(e) => setLastName(e.target.value)}
-            placeholder="თქვენი გვარი"
+            placeholder={t('register.lastNamePlaceholder')}
             required
           />
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
-              ტელეფონი
+              {t('register.phone')}
             </label>
             <div className="flex">
               <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-white/10 bg-navy-800 text-slate-400 text-sm">
@@ -133,18 +136,18 @@ export default function RegisterPage() {
             </div>
           </div>
           <Input
-            label="ელ. ფოსტა (არასავალდებულო)"
+            label={t('register.emailOptional')}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="user@email.com"
           />
           <Input
-            label="პაროლი"
+            label={t('register.password')}
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="მინიმუმ 6 სიმბოლო"
+            placeholder={t('register.passwordPlaceholder')}
             required
           />
 
@@ -159,9 +162,9 @@ export default function RegisterPage() {
             <div className="flex flex-col gap-4 pt-2">
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-2">
-                  სპეციალობა
+                  {t('register.specialty')}
                 </label>
-                <div className="flex gap-2 flex-wrap">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {TRADE_OPTIONS.map((trade) => {
                     const selected = trades.includes(trade.value);
                     return (
@@ -183,12 +186,12 @@ export default function RegisterPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                  ბიო (არასავალდებულო)
+                  {t('register.bioOptional')}
                 </label>
                 <textarea
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="მოკლედ თქვენი გამოცდილების შესახებ..."
+                  placeholder={t('register.bioPlaceholder')}
                   rows={3}
                   className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all resize-none"
                 />
@@ -197,14 +200,14 @@ export default function RegisterPage() {
           </div>
 
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            {loading ? 'იტვირთება...' : 'რეგისტრაცია'}
+            {loading ? t('common.loading') : t('register.submit')}
           </Button>
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-400">
-          უკვე გაქვთ ანგარიში?{' '}
+          {t('register.hasAccount')}{' '}
           <Link href="/auth/login" className="text-amber-400 hover:text-amber-300 transition-colors">
-            შესვლა
+            {t('nav.login')}
           </Link>
         </p>
       </GlassCard>

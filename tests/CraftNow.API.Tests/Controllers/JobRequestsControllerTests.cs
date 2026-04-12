@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using CraftNow.API.Controllers.V1;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.JobRequest;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -26,20 +27,28 @@ public class JobRequestsControllerTests
     public async Task GetOpenJobRequests_ReturnsOkWithList()
     {
         // Arrange
-        var jobs = new List<JobRequestDto>
+        var jobs = new PaginatedResponse<JobRequestDto>
         {
-            new() { Id = Guid.NewGuid(), Description = "Job A" },
-            new() { Id = Guid.NewGuid(), Description = "Job B" }
+            Items = new List<JobRequestDto>
+            {
+                new() { Id = Guid.NewGuid(), Description = "Job A" },
+                new() { Id = Guid.NewGuid(), Description = "Job B" }
+            },
+            TotalCount = 2,
+            Page = 1,
+            PageSize = 20
         };
-        _jobRequestServiceMock.Setup(s => s.GetOpenJobRequestsAsync(null)).ReturnsAsync(jobs);
+        _jobRequestServiceMock
+            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20))
+            .ReturnsAsync(jobs);
 
         // Act
-        var result = await _controller.GetOpenJobRequests(null);
+        var result = await _controller.GetOpenJobRequests(null, null, 1, 20);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var returnedList = okResult.Value.Should().BeAssignableTo<List<JobRequestDto>>().Subject;
-        returnedList.Should().HaveCount(2);
+        var returned = okResult.Value.Should().BeAssignableTo<PaginatedResponse<JobRequestDto>>().Subject;
+        returned.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -47,14 +56,15 @@ public class JobRequestsControllerTests
     {
         // Arrange
         var trade = TradeType.Electrician;
-        _jobRequestServiceMock.Setup(s => s.GetOpenJobRequestsAsync(trade))
-            .ReturnsAsync(new List<JobRequestDto>());
+        _jobRequestServiceMock
+            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20))
+            .ReturnsAsync(new PaginatedResponse<JobRequestDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
-        await _controller.GetOpenJobRequests(trade);
+        await _controller.GetOpenJobRequests(trade, null, 1, 20);
 
         // Assert
-        _jobRequestServiceMock.Verify(s => s.GetOpenJobRequestsAsync(trade), Times.Once);
+        _jobRequestServiceMock.Verify(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20), Times.Once);
     }
 
     [Fact]

@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
-import { TRADE_LABELS } from '@/lib/constants';
 import { api } from '@/lib/api';
+import { TRADE_KEYS } from '@/lib/constants';
+import { useLanguage } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -16,6 +17,7 @@ interface BookingFormProps {
 }
 
 export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
+  const { t } = useLanguage();
   const [tradeType, setTradeType] = useState<TradeType>(
     craftsman.trades[0] ?? TradeType.Plumber
   );
@@ -56,17 +58,17 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
         setImageUrls([]);
       }, 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ჯავშანი ვერ შეიქმნა');
+      setError(err instanceof Error ? err.message : t('booking.failed'));
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title={`${craftsman.fullName} \u2014 დაჯავშნე`}>
+    <Modal isOpen={isOpen} onClose={onClose} title={`${craftsman.fullName} \u2014 ${t('booking.modalTitle')}`}>
       {success ? (
         <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm text-center">
-          ჯავშანი წარმატებით შეიქმნა!
+          {t('booking.success')}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -78,7 +80,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
-              სპეციალობა
+              {t('booking.specialty')}
             </label>
             <select
               value={tradeType}
@@ -87,7 +89,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
             >
               {craftsman.trades.map((trade) => (
                 <option key={trade} value={trade}>
-                  {TRADE_LABELS[trade]}
+                  {t(`trades.${TRADE_KEYS[trade]}`)}
                 </option>
               ))}
             </select>
@@ -95,12 +97,12 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
-              აღწერა
+              {t('booking.description')}
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="აღწერეთ რა სამუშაოს საჭიროებთ..."
+              placeholder={t('booking.descriptionPlaceholder')}
               rows={3}
               required
               className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all resize-none"
@@ -109,7 +111,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
-              ფოტოები
+              {t('booking.photos')}
             </label>
             <ImageUpload
               multiple
@@ -141,16 +143,16 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
           </div>
 
           <Input
-            label="მისამართი"
+            label={t('booking.address')}
             type="text"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="მაგ: ვაკე, ჭავჭავაძის 12"
+            placeholder={t('booking.addressPlaceholder')}
           />
 
           <div>
             <label className="block text-sm font-medium text-slate-300 mb-1.5">
-              საკონტაქტო ტელეფონი
+              {t('booking.contactPhone')}
             </label>
             <div className="flex items-center gap-2">
               <span className="text-slate-400 text-sm shrink-0">+995</span>
@@ -165,7 +167,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
           </div>
 
           <Input
-            label="სასურველი თარიღი"
+            label={t('booking.preferredDate')}
             type="date"
             value={preferredDate}
             onChange={(e) => setPreferredDate(e.target.value)}
@@ -174,7 +176,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
           />
 
           <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-            {loading ? 'იტვირთება...' : 'დაჯავშნე'}
+            {loading ? t('common.loading') : t('booking.submit')}
           </Button>
         </form>
       )}

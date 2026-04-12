@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
+import { useLanguage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -14,8 +15,10 @@ interface BidFormProps {
 export function BidForm({ jobId, onSuccess }: BidFormProps) {
   const [price, setPrice] = useState('');
   const [message, setMessage] = useState('');
+  const [proposedDate, setProposedDate] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const { t } = useLanguage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,12 +29,13 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
       await api.jobs.bid(jobId, {
         price: Number(price),
         message,
+        proposedDate: proposedDate || undefined,
       });
       setPrice('');
       setMessage('');
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'შეთავაზება ვერ გაიგზავნა');
+      setError(err instanceof Error ? err.message : t('bids.sendFailed'));
     } finally {
       setLoading(false);
     }
@@ -40,7 +44,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
   return (
     <GlassCard className="p-5">
       <h3 className="text-white font-semibold text-sm mb-4">
-        შეთავაზების გაგზავნა
+        {t('bids.sendBid')}
       </h3>
 
       {error && (
@@ -51,7 +55,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <Input
-          label="ფასი (\u20BE)"
+          label={t('bids.price')}
           type="number"
           value={price}
           onChange={(e) => setPrice(e.target.value)}
@@ -62,19 +66,45 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
         />
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            შეტყობინება
+            {t('bids.message')}
           </label>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="აღწერეთ თქვენი შეთავაზება..."
+            placeholder={t('bids.messagePlaceholder')}
             rows={3}
             required
             className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all resize-none"
           />
         </div>
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1.5">
+            {t('bids.proposedDate')}
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="date"
+              value={proposedDate.split('T')[0] || ''}
+              onChange={(e) => {
+                const time = proposedDate.split('T')[1] || '10:00';
+                setProposedDate(e.target.value ? `${e.target.value}T${time}` : '');
+              }}
+              min={new Date().toISOString().split('T')[0]}
+              className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all"
+            />
+            <input
+              type="time"
+              value={proposedDate.split('T')[1] || ''}
+              onChange={(e) => {
+                const date = proposedDate.split('T')[0] || new Date().toISOString().split('T')[0];
+                setProposedDate(e.target.value ? `${date}T${e.target.value}` : proposedDate);
+              }}
+              className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all"
+            />
+          </div>
+        </div>
         <Button type="submit" variant="primary" className="w-full" disabled={loading}>
-          {loading ? 'იტვირთება...' : 'შეთავაზების გაგზავნა'}
+          {loading ? t('common.loading') : t('bids.submit')}
         </Button>
       </form>
     </GlassCard>

@@ -21,7 +21,9 @@ public class JobRequestService : IJobRequestService
             CustomerId = customerId,
             TradeType = request.TradeType,
             Description = request.Description,
+            SubCategory = request.SubCategory,
             Budget = request.Budget,
+            PreferredDate = request.PreferredDate,
             Address = request.Address,
             Urgency = request.Urgency,
             ContactPhone = request.ContactPhone,
@@ -65,6 +67,19 @@ public class JobRequestService : IJobRequestService
         };
     }
 
+    public async Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId)
+    {
+        // Jobs posted by this user (customer) OR jobs where this user placed a bid (craftsman)
+        var jobs = await _db.JobRequests
+            .Include(j => j.Customer)
+            .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
+            .Where(j => j.CustomerId == userId || j.Bids.Any(b => b.CraftsmanId == userId))
+            .OrderByDescending(j => j.CreatedAt)
+            .ToListAsync();
+
+        return jobs.Select(MapToDto).ToList();
+    }
+
     public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id)
     {
         var j = await _db.JobRequests
@@ -94,7 +109,8 @@ public class JobRequestService : IJobRequestService
             JobRequestId = jobRequestId,
             CraftsmanId = craftsmanId,
             Price = request.Price,
-            Message = request.Message
+            Message = request.Message,
+            ProposedDate = request.ProposedDate
         };
 
         _db.Bids.Add(bid);
@@ -130,6 +146,44 @@ public class JobRequestService : IJobRequestService
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
+    public async Task<JobRequestDto> CompleteJobRequestAsync(Guid jobRequestId, Guid customerId)
+    {
+        var jobRequest = await _db.JobRequests
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId)
+            ?? throw new KeyNotFoundException("Job request not found.");
+
+        if (jobRequest.CustomerId != customerId)
+            throw new UnauthorizedAccessException("Only the job poster can complete this job.");
+
+        if (jobRequest.Status != JobRequestStatus.InProgress)
+            throw new InvalidOperationException("Only in-progress jobs can be marked as completed.");
+
+        jobRequest.Status = JobRequestStatus.Completed;
+        jobRequest.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return await GetJobRequestByIdAsync(jobRequestId)
+               ?? throw new InvalidOperationException("Failed to retrieve job request.");
+    }
+
+    public async Task DeleteJobRequestAsync(Guid jobRequestId, Guid customerId)
+    {
+        var jobRequest = await _db.JobRequests
+            .Include(j => j.Bids)
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId)
+            ?? throw new KeyNotFoundException("Job request not found.");
+
+        if (jobRequest.CustomerId != customerId)
+            throw new UnauthorizedAccessException("Only the job poster can delete this job.");
+
+        if (jobRequest.Status != JobRequestStatus.Open)
+            throw new InvalidOperationException("Only open job requests can be deleted.");
+
+        _db.Bids.RemoveRange(jobRequest.Bids);
+        _db.JobRequests.Remove(jobRequest);
+        await _db.SaveChangesAsync();
+    }
+
     private JobRequestDto MapToDto(JobRequest j)
     {
         var reviews = _db.Reviews.Where(r => true); // for rating lookup
@@ -140,9 +194,11 @@ public class JobRequestService : IJobRequestService
             CustomerName = j.Customer.FullName,
             TradeType = j.TradeType,
             Description = j.Description,
+            SubCategory = j.SubCategory,
             Budget = j.Budget,
             Status = j.Status,
             CreatedAt = j.CreatedAt,
+            PreferredDate = j.PreferredDate,
             Address = j.Address,
             Urgency = j.Urgency,
             ContactPhone = j.ContactPhone,
@@ -153,12 +209,14 @@ public class JobRequestService : IJobRequestService
                 Id = b.Id,
                 CraftsmanId = b.CraftsmanId,
                 CraftsmanName = b.Craftsman.FullName,
+                CraftsmanPhone = b.Craftsman.PhoneNumber ?? "",
                 CraftsmanWhatsApp = b.Craftsman.WhatsAppLink,
                 CraftsmanRating = _db.Reviews
                     .Where(r => r.CraftsmanId == b.CraftsmanId)
                     .Average(r => (double?)r.Rating) ?? 0,
                 Price = b.Price,
                 Message = b.Message,
+                ProposedDate = b.ProposedDate,
                 Status = b.Status,
                 CreatedAt = b.CreatedAt
             }).ToList()

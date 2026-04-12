@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { UserRole, TradeType } from '@/lib/types';
-import { ALL_TRADES, TRADE_LABELS, TRADE_ICONS } from '@/lib/constants';
+import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
@@ -15,9 +16,9 @@ import { ImageUpload } from '@/components/ui/ImageUpload';
 
 export default function SettingsPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading } = useAuth();
+  const { user, isLoading: authLoading, updateProfilePhoto } = useAuth();
+  const { t } = useLanguage();
 
-  // Profile form
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phone, setPhone] = useState('');
@@ -30,7 +31,6 @@ export default function SettingsPage() {
   const [profileSuccess, setProfileSuccess] = useState('');
   const [profileError, setProfileError] = useState('');
 
-  // Password form
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,7 +44,6 @@ export default function SettingsPage() {
     }
   }, [user, authLoading, router]);
 
-  // Pre-fill from auth context
   useEffect(() => {
     if (user) {
       const parts = user.fullName.split(' ');
@@ -82,11 +81,11 @@ export default function SettingsPage() {
         availabilityNote: isCraftsman && availabilityNote ? availabilityNote : undefined,
         profilePhotoUrl: profilePhotoUrl || undefined,
       });
-      setProfileSuccess('პროფილი წარმატებით განახლდა');
+      setProfileSuccess(t('settings.profileUpdated'));
       setTimeout(() => setProfileSuccess(''), 3000);
     } catch (err) {
       setProfileError(
-        err instanceof Error ? err.message : 'შეცდომა მოხდა'
+        err instanceof Error ? err.message : t('common.errorOccurred')
       );
     } finally {
       setProfileLoading(false);
@@ -99,12 +98,12 @@ export default function SettingsPage() {
     setPasswordSuccess('');
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('პაროლები არ ემთხვევა');
+      setPasswordError(t('settings.passwordMismatch'));
       return;
     }
 
     if (newPassword.length < 6) {
-      setPasswordError('პაროლი მინიმუმ 6 სიმბოლო უნდა იყოს');
+      setPasswordError(t('settings.passwordTooShort'));
       return;
     }
 
@@ -115,14 +114,14 @@ export default function SettingsPage() {
         currentPassword,
         newPassword,
       });
-      setPasswordSuccess('პაროლი წარმატებით შეიცვალა');
+      setPasswordSuccess(t('settings.passwordChanged'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
       setTimeout(() => setPasswordSuccess(''), 3000);
     } catch (err) {
       setPasswordError(
-        err instanceof Error ? err.message : 'შეცდომა მოხდა'
+        err instanceof Error ? err.message : t('common.errorOccurred')
       );
     } finally {
       setPasswordLoading(false);
@@ -140,70 +139,67 @@ export default function SettingsPage() {
   return (
     <div className="page-glow min-h-screen py-8 px-4 max-w-2xl mx-auto">
       <h1 className="text-3xl font-bold mb-2 gradient-text animate-fade-in">
-        {'პარამეტრები'}
+        {t('settings.title')}
       </h1>
       <p className="text-slate-400 mb-8 animate-fade-in stagger-1">
-        {'შეავსეთ თქვენი პროფილი'}
+        {t('settings.subtitle')}
       </p>
 
       {/* Section 1: Profile */}
       <GlassCard hover={false} className="p-6 mb-6">
         <h2 className="text-xl font-semibold text-white mb-6">
-          {'პროფილი'}
+          {t('settings.profile')}
         </h2>
 
         <form onSubmit={handleProfileSave} className="flex flex-col gap-5">
-          {/* Profile photo */}
           <div className="flex flex-col items-center gap-2">
             <ImageUpload
-              onUpload={(url) => setProfilePhotoUrl(url)}
+              onUpload={(url) => { setProfilePhotoUrl(url); updateProfilePhoto(url); }}
               type="profiles"
               currentImage={profilePhotoUrl || undefined}
             />
-            <span className="text-slate-500 text-xs">{'პროფილის ფოტო'}</span>
+            <span className="text-slate-500 text-xs">{t('settings.profilePhoto')}</span>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <Input
-              label={'სახელი'}
+              label={t('settings.firstName')}
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              placeholder="სახელი"
             />
             <Input
-              label={'გვარი'}
+              label={t('settings.lastName')}
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              placeholder="გვარი"
             />
           </div>
 
           <Input
-            label={'ტელეფონი'}
+            label={t('settings.phone')}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="+995 5XX XXX XXX"
           />
 
           <Input
-            label={'ქალაქი'}
+            label={t('settings.city')}
             value={city}
             onChange={(e) => setCity(e.target.value)}
-            placeholder="მაგ: თბილისი"
+            placeholder={t('settings.cityPlaceholder')}
           />
 
           {isCraftsman && (
             <>
               <Textarea
-                label={'ბიო'}
+                label={t('settings.bio')}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="მოკლედ აღწერეთ თქვენი გამოცდილება..."
+                placeholder={t('settings.bioPlaceholder')}
               />
 
               <div>
                 <label className="block text-sm text-slate-400 mb-2">
-                  {'სპეციალობა'}
+                  {t('settings.specialty')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {ALL_TRADES.map((trade) => {
@@ -220,7 +216,7 @@ export default function SettingsPage() {
                         }`}
                       >
                         <span>{TRADE_ICONS[trade]}</span>
-                        <span>{TRADE_LABELS[trade]}</span>
+                        <span>{t(`trades.${TRADE_KEYS[trade]}`)}</span>
                       </button>
                     );
                   })}
@@ -228,10 +224,10 @@ export default function SettingsPage() {
               </div>
 
               <Input
-                label={'ხელმისაწვდომობა'}
+                label={t('settings.availability')}
                 value={availabilityNote}
                 onChange={(e) => setAvailabilityNote(e.target.value)}
-                placeholder="მაგ: ორშაბათი-პარასკევი, 9:00-18:00"
+                placeholder={t('settings.availabilityPlaceholder')}
               />
             </>
           )}
@@ -255,7 +251,7 @@ export default function SettingsPage() {
             loading={profileLoading}
             disabled={profileLoading}
           >
-            {'შენახვა'}
+            {t('settings.save')}
           </Button>
         </form>
       </GlassCard>
@@ -263,26 +259,26 @@ export default function SettingsPage() {
       {/* Section 2: Password */}
       <GlassCard hover={false} className="p-6 mb-6">
         <h2 className="text-xl font-semibold text-white mb-6">
-          {'პაროლის შეცვლა'}
+          {t('settings.changePassword')}
         </h2>
 
         <form onSubmit={handlePasswordChange} className="flex flex-col gap-5">
           <Input
-            label={'მიმდინარე პაროლი'}
+            label={t('settings.currentPassword')}
             type="password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             required
           />
           <Input
-            label={'ახალი პაროლი'}
+            label={t('settings.newPassword')}
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             required
           />
           <Input
-            label={'გაიმეორეთ ახალი პაროლი'}
+            label={t('settings.confirmPassword')}
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
@@ -308,7 +304,7 @@ export default function SettingsPage() {
             loading={passwordLoading}
             disabled={passwordLoading}
           >
-            {'შეცვლა'}
+            {t('settings.changePasswordBtn')}
           </Button>
         </form>
       </GlassCard>
@@ -316,17 +312,17 @@ export default function SettingsPage() {
       {/* Section 3: Account Info */}
       <GlassCard hover={false} className="p-6">
         <h2 className="text-xl font-semibold text-white mb-4">
-          {'ანგარიშის ინფორმაცია'}
+          {t('settings.accountInfo')}
         </h2>
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <span className="text-slate-400 text-sm">{'როლი'}</span>
+            <span className="text-slate-400 text-sm">{t('settings.role')}</span>
             <span className="text-white text-sm font-medium">
-              {user.role === UserRole.Customer ? 'მომხმარებელი' : 'ხელოსანი'}
+              {user.role === UserRole.Customer ? t('settings.roleCustomer') : t('settings.roleCraftsman')}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-400 text-sm">{'მომხმარებლის ID'}</span>
+            <span className="text-slate-400 text-sm">{t('settings.userId')}</span>
             <span className="text-slate-500 text-xs font-mono">{user.userId}</span>
           </div>
         </div>

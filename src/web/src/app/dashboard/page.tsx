@@ -3,16 +3,20 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import {
   UserRole,
   BookingStatus,
+  BidStatus,
+  JobRequestStatus,
   JobRequestDto,
   BookingDto,
 } from '@/lib/types';
 import { DashboardTabs } from '@/components/dashboard/DashboardTabs';
 import { BookingRow } from '@/components/dashboard/BookingRow';
 import { JobRequestRow } from '@/components/dashboard/JobRequestRow';
+import { StatsOverview, type CraftsmanStatsData } from '@/components/dashboard/StatsOverview';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 
@@ -21,6 +25,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 function CustomerBookings() {
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const { t } = useLanguage();
 
   useEffect(() => {
     api.bookings
@@ -41,7 +46,7 @@ function CustomerBookings() {
   if (bookings.length === 0) {
     return (
       <EmptyState
-        message={'\u10EF\u10D4\u10E0 \u10EF\u10D0\u10D5\u10E8\u10D0\u10DC\u10D8 \u10D0\u10E0 \u10D2\u10D0\u10E5\u10D5\u10D7'}
+        message={t('dashboard.noBookings')}
         icon={'\uD83D\uDCC5'}
       />
     );
@@ -58,13 +63,14 @@ function CustomerBookings() {
 
 function CustomerJobs() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchJobs = useCallback(async () => {
     try {
-      const data = await api.jobs.list();
-      setJobs(data.items.filter((j) => j.customerId === user?.userId));
+      const data = await api.jobs.my();
+      setJobs(data.filter((j) => j.customerId === user?.userId));
     } catch {
       // silently handle
     } finally {
@@ -85,6 +91,24 @@ function CustomerJobs() {
     }
   };
 
+  const handleComplete = async (jobId: string) => {
+    try {
+      await api.jobs.complete(jobId);
+      await fetchJobs();
+    } catch {
+      // silently handle
+    }
+  };
+
+  const handleDelete = async (jobId: string) => {
+    try {
+      await api.jobs.delete(jobId);
+      await fetchJobs();
+    } catch {
+      // silently handle
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -96,7 +120,7 @@ function CustomerJobs() {
   if (jobs.length === 0) {
     return (
       <EmptyState
-        message={'\u10EF\u10D4\u10E0 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10D0\u10E0 \u10D2\u10D0\u10DC\u10D2\u10D8\u10D7\u10D0\u10D5\u10E1\u10D4\u10D1\u10D8\u10D0\u10D7'}
+        message={t('dashboard.noJobs')}
         icon={'\uD83D\uDCCB'}
       />
     );
@@ -110,6 +134,8 @@ function CustomerJobs() {
           job={job}
           isOwner={true}
           onAcceptBid={handleAcceptBid}
+          onComplete={handleComplete}
+          onDelete={handleDelete}
         />
       ))}
     </div>
@@ -121,6 +147,7 @@ function CustomerJobs() {
 function CraftsmanOrders() {
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const { t } = useLanguage();
 
   const fetchBookings = useCallback(async () => {
     try {
@@ -157,7 +184,7 @@ function CraftsmanOrders() {
   if (bookings.length === 0) {
     return (
       <EmptyState
-        message={'\u10EF\u10D4\u10E0 \u10E8\u10D4\u10D9\u10D5\u10D4\u10D7\u10D0 \u10D0\u10E0 \u10D2\u10D0\u10E5\u10D5\u10D7'}
+        message={t('dashboard.noOrders')}
         icon={'\uD83D\uDCE6'}
       />
     );
@@ -179,15 +206,16 @@ function CraftsmanOrders() {
 
 function CraftsmanBids() {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api.jobs
-      .list()
+      .my()
       .then((data) =>
         setJobs(
-          data.items.filter((j) =>
+          data.filter((j) =>
             j.bids.some((b) => b.craftsmanId === user?.userId)
           )
         )
@@ -207,7 +235,7 @@ function CraftsmanBids() {
   if (jobs.length === 0) {
     return (
       <EmptyState
-        message={'\u10EF\u10D4\u10E0 \u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D0 \u10D0\u10E0 \u10D2\u10D0\u10D2\u10D8\u10D9\u10D4\u10D7\u10D4\u10D1\u10D8\u10D0\u10D7'}
+        message={t('dashboard.noBids')}
         icon={'\uD83D\uDCDD'}
       />
     );
@@ -222,22 +250,105 @@ function CraftsmanBids() {
   );
 }
 
+// ---------- Craftsman Stats ----------
+
+function CraftsmanStatsSection() {
+  const { user } = useAuth();
+  const [stats, setStats] = useState<CraftsmanStatsData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchStats() {
+      try {
+        const [bookings, jobs, profile] = await Promise.all([
+          api.bookings.my(),
+          api.jobs.my(),
+          user?.userId ? api.craftsmen.get(user.userId) : Promise.resolve(null),
+        ]);
+
+        // Booking stats
+        const totalOrders = bookings.length;
+        const completedOrders = bookings.filter(b => b.status === BookingStatus.Completed).length;
+        const activeOrders = bookings.filter(b => b.status === BookingStatus.Accepted).length;
+        const pendingOrders = bookings.filter(b => b.status === BookingStatus.Pending).length;
+        const rejectedOrders = bookings.filter(b => b.status === BookingStatus.Rejected).length;
+
+        // Bid stats — find all bids placed by this craftsman across all jobs
+        const myBids = jobs.flatMap(j => j.bids.filter(b => b.craftsmanId === user?.userId));
+        const totalBidsPlaced = myBids.length;
+        const acceptedBids = myBids.filter(b => b.status === BidStatus.Accepted).length;
+        const pendingBids = myBids.filter(b => b.status === BidStatus.Pending).length;
+        const rejectedBids = myBids.filter(b => b.status === BidStatus.Rejected).length;
+
+        // Earnings — sum of accepted bid prices
+        const totalEarnings = myBids
+          .filter(b => b.status === BidStatus.Accepted)
+          .reduce((sum, b) => sum + b.price, 0);
+
+        // Completed jobs (where craftsman's bid was accepted and job is completed)
+        const completedJobs = jobs.filter(j =>
+          j.status === JobRequestStatus.Completed &&
+          j.bids.some(b => b.craftsmanId === user?.userId && b.status === BidStatus.Accepted)
+        ).length;
+
+        // Rating — get from any bid (same across all since it's profile rating)
+        const averageRating = profile?.averageRating ?? 0;
+
+        // Acceptance rate
+        const acceptanceRate = totalBidsPlaced > 0
+          ? Math.round((acceptedBids / totalBidsPlaced) * 100)
+          : 0;
+
+        setStats({
+          totalOrders,
+          completedOrders: completedOrders + completedJobs,
+          activeOrders: activeOrders + jobs.filter(j =>
+            j.status === JobRequestStatus.InProgress &&
+            j.bids.some(b => b.craftsmanId === user?.userId && b.status === BidStatus.Accepted)
+          ).length,
+          pendingOrders,
+          rejectedOrders,
+          totalBidsPlaced,
+          acceptedBids,
+          pendingBids,
+          rejectedBids,
+          totalEarnings,
+          averageRating,
+          acceptanceRate,
+        });
+      } catch {
+        // silently handle
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchStats();
+  }, [user?.userId]);
+
+  if (loading) return <StatsOverview stats={{} as CraftsmanStatsData} loading />;
+  if (!stats) return null;
+
+  return <StatsOverview stats={stats} />;
+}
+
 // ---------- Main dashboard ----------
-
-const CUSTOMER_TABS = [
-  { key: 'bookings', label: '\u10E9\u10D4\u10DB\u10D8 \u10EF\u10D0\u10D5\u10E8\u10DC\u10D4\u10D1\u10D8' },
-  { key: 'jobs', label: '\u10E9\u10D4\u10DB\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8' },
-];
-
-const CRAFTSMAN_TABS = [
-  { key: 'orders', label: '\u10E8\u10D4\u10D9\u10D5\u10D4\u10D7\u10D4\u10D1\u10D8' },
-  { key: 'bids', label: '\u10E9\u10D4\u10DB\u10D8 \u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D4\u10D1\u10D8' },
-];
 
 export default function DashboardPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState('');
+
+  const CUSTOMER_TABS = [
+    { key: 'bookings', label: t('dashboard.customerBookings') },
+    { key: 'jobs', label: t('dashboard.customerJobs') },
+  ];
+
+  const CRAFTSMAN_TABS = [
+    { key: 'orders', label: t('dashboard.craftsmanOrders') },
+    { key: 'bids', label: t('dashboard.craftsmanBids') },
+  ];
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -274,12 +385,15 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold text-white">
-            {'\u10E9\u10D4\u10DB\u10D8 \u10DE\u10D0\u10DC\u10D4\u10DA\u10D8'}
+            {t('dashboard.title')}
           </h1>
           <p className="text-slate-400 mt-1">
-            {'\u10D2\u10D0\u10DB\u10D0\u10E0\u10EF\u10DD\u10D1\u10D0, '}{user.fullName}!
+            {t('dashboard.greeting')}{user.fullName}!
           </p>
         </div>
+
+        {/* Stats for craftsmen */}
+        {!isCustomer && <CraftsmanStatsSection />}
 
         {/* Tabs */}
         <div className="mb-6">

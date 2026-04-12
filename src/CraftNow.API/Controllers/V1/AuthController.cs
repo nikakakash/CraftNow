@@ -47,9 +47,9 @@ public class AuthController : ControllerBase
             var response = await _authService.LoginAsync(request);
             return Ok(response);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException ex)
         {
-            return Unauthorized(new { error = "Invalid credentials." });
+            return Unauthorized(new { error = ex.Message });
         }
         catch (Exception ex)
         {

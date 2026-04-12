@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CraftsmanProfile } from '@/lib/types';
-import { TRADE_LABELS } from '@/lib/constants';
-import { getInitials } from '@/lib/utils';
+import { TRADE_KEYS } from '@/lib/constants';
+import { getInitials, imageUrl } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StarRating } from '@/components/ui/StarRating';
 
@@ -17,6 +18,7 @@ interface CraftsmanCardProps {
 export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
   const router = useRouter();
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [favorited, setFavorited] = useState(false);
   const [animating, setAnimating] = useState(false);
 
@@ -32,7 +34,6 @@ export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
       const result = await api.favorites.toggle(craftsman.id);
       setFavorited(result.isFavorited);
     } catch {
-      // Revert on error
       setFavorited((prev) => !prev);
     }
   };
@@ -43,7 +44,6 @@ export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
       className="p-5 cursor-pointer relative"
       onClick={() => router.push(`/craftsmen/${craftsman.id}`)}
     >
-      {/* Favorite button */}
       {user && (
         <button
           type="button"
@@ -74,11 +74,19 @@ export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
         </button>
       )}
 
-      {/* Top: Avatar + name + availability */}
       <div className="flex items-center gap-3 mb-3">
-        <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-navy-900 font-bold text-sm shrink-0">
-          {getInitials(craftsman.fullName)}
-        </div>
+        {craftsman.profilePhotoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={imageUrl(craftsman.profilePhotoUrl)}
+            alt={craftsman.fullName}
+            className="w-14 h-14 rounded-full object-cover shrink-0"
+          />
+        ) : (
+          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-navy-900 font-bold text-sm shrink-0">
+            {getInitials(craftsman.fullName)}
+          </div>
+        )}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h3 className="text-white font-semibold text-sm truncate">
@@ -94,24 +102,25 @@ export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
         </div>
       </div>
 
-      {/* Middle: Trade badges */}
       <div className="flex flex-wrap gap-1.5 mb-3">
         {craftsman.trades.map((trade) => (
           <span
             key={trade}
             className="px-2 py-0.5 bg-navy-700/50 border border-white/5 rounded-md text-xs text-slate-400"
           >
-            {TRADE_LABELS[trade]}
+            {t(`trades.${TRADE_KEYS[trade]}`)}
           </span>
         ))}
       </div>
 
-      {/* Bottom: Rating + WhatsApp */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
+          {craftsman.averageRating > 0 && (
+            <span className="text-amber-400 text-sm font-bold">{craftsman.averageRating.toFixed(1)}</span>
+          )}
           <StarRating rating={craftsman.averageRating} />
           <span className="text-slate-500 text-xs">
-            {'\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D4\u10D1\u10D8'} ({craftsman.reviewCount})
+            {t('craftsmen.reviews')} ({craftsman.reviewCount})
           </span>
         </div>
         {craftsman.whatsAppLink && (

@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { TradeType, UserRole, UrgencyLevel } from '@/lib/types';
-import { ALL_TRADES, TRADE_LABELS, TRADE_ICONS, URGENCY_LABELS } from '@/lib/constants';
+import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Textarea } from '@/components/ui/Textarea';
 import { Input } from '@/components/ui/Input';
@@ -13,27 +14,28 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { ImageUpload } from '@/components/ui/ImageUpload';
 
-const URGENCY_OPTIONS: { value: UrgencyLevel; label: string; color: string }[] = [
-  {
-    value: UrgencyLevel.Flexible,
-    label: URGENCY_LABELS[UrgencyLevel.Flexible],
-    color: 'border-slate-500/50 bg-slate-500/10 text-slate-400',
-  },
-  {
-    value: UrgencyLevel.Within3Days,
-    label: URGENCY_LABELS[UrgencyLevel.Within3Days],
-    color: 'border-amber-500/50 bg-amber-500/10 text-amber-400',
-  },
-  {
-    value: UrgencyLevel.Urgent,
-    label: URGENCY_LABELS[UrgencyLevel.Urgent],
-    color: 'border-red-500/50 bg-red-500/10 text-red-400',
-  },
-];
-
 export default function NewJobPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
+  const { t } = useLanguage();
+
+  const URGENCY_OPTIONS: { value: UrgencyLevel; labelKey: string; color: string }[] = [
+    {
+      value: UrgencyLevel.Flexible,
+      labelKey: 'urgency.flexible',
+      color: 'border-slate-500/50 bg-slate-500/10 text-slate-400',
+    },
+    {
+      value: UrgencyLevel.Within3Days,
+      labelKey: 'urgency.within3days',
+      color: 'border-amber-500/50 bg-amber-500/10 text-amber-400',
+    },
+    {
+      value: UrgencyLevel.Urgent,
+      labelKey: 'urgency.urgent',
+      color: 'border-red-500/50 bg-red-500/10 text-red-400',
+    },
+  ];
 
   const [selectedTrade, setSelectedTrade] = useState<TradeType | null>(null);
   const [description, setDescription] = useState('');
@@ -41,6 +43,7 @@ export default function NewJobPage() {
   const [address, setAddress] = useState('');
   const [urgency, setUrgency] = useState<UrgencyLevel>(UrgencyLevel.Flexible);
   const [contactPhone, setContactPhone] = useState('');
+  const [preferredDate, setPreferredDate] = useState('');
   const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -70,7 +73,7 @@ export default function NewJobPage() {
         <GlassCard className="p-8 text-center max-w-md" hover={false}>
           <div className="text-5xl mb-4">{'\u26A0\uFE0F'}</div>
           <p className="text-slate-300 text-lg">
-            {'მხოლოდ მომხმარებლებს შეუძლიათ სამუშაოს განთავსება'}
+            {t('jobNew.onlyCustomers')}
           </p>
         </GlassCard>
       </div>
@@ -80,7 +83,15 @@ export default function NewJobPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTrade) {
-      setError('აირჩიეთ სპეციალობა');
+      setError(t('jobNew.selectTradeError'));
+      return;
+    }
+    if (!address.trim()) {
+      setError(t('jobNew.addressRequired'));
+      return;
+    }
+    if (!contactPhone.trim()) {
+      setError(t('jobNew.phoneRequired'));
       return;
     }
     setError('');
@@ -92,6 +103,7 @@ export default function NewJobPage() {
         description,
         budget: budget ? Number(budget) : undefined,
         address: address || undefined,
+        preferredDate: preferredDate || undefined,
         urgency,
         contactPhone: contactPhone || undefined,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
@@ -104,7 +116,7 @@ export default function NewJobPage() {
       setError(
         err instanceof Error
           ? err.message
-          : 'სამუშაოს განთავსება ვერ მოხერხდა'
+          : t('jobNew.postFailed')
       );
     } finally {
       setLoading(false);
@@ -117,10 +129,10 @@ export default function NewJobPage() {
         <GlassCard className="p-8 text-center max-w-md" hover={false}>
           <div className="text-5xl mb-4">{'\u2705'}</div>
           <h2 className="text-xl font-bold text-white mb-2">
-            {'სამუშაო წარმატებით განთავსდა!'}
+            {t('jobNew.successTitle')}
           </h2>
           <p className="text-slate-400 text-sm">
-            {'გადამისამართებთ სამუშაოების გვერდზე...'}
+            {t('jobNew.successRedirect')}
           </p>
         </GlassCard>
       </div>
@@ -133,10 +145,10 @@ export default function NewJobPage() {
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold gradient-text">
-            {'სამუშაოს განთავსება'}
+            {t('jobNew.title')}
           </h1>
           <p className="text-slate-400 mt-1">
-            {'აღწერეთ რა სამუშაოს ეძებთ'}
+            {t('jobNew.subtitle')}
           </p>
         </div>
 
@@ -153,7 +165,7 @@ export default function NewJobPage() {
             {/* Trade selection */}
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-3">
-                {'სპეციალობა'}
+                {t('jobNew.selectTrade')}
               </label>
               <div className="grid grid-cols-3 gap-3">
                 {ALL_TRADES.map((trade) => {
@@ -173,7 +185,7 @@ export default function NewJobPage() {
                         {TRADE_ICONS[trade]}
                       </span>
                       <span className="text-sm font-medium">
-                        {TRADE_LABELS[trade]}
+                        {t(`trades.${TRADE_KEYS[trade]}`)}
                       </span>
                     </button>
                   );
@@ -183,17 +195,17 @@ export default function NewJobPage() {
 
             {/* Description */}
             <Textarea
-              label={'აღწერა'}
+              label={t('jobNew.description')}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={'დეტალურად აღწერეთ რა სამუშაოს ეძებთ...'}
+              placeholder={t('jobNew.descriptionPlaceholder')}
               required
             />
 
             {/* Photos */}
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-3">
-                {'ფოტოები'}
+                {t('jobNew.photos')}
               </label>
               <ImageUpload
                 onUpload={() => {}}
@@ -204,18 +216,47 @@ export default function NewJobPage() {
               />
             </div>
 
-            {/* Address */}
+            {/* Address (required) */}
             <Input
-              label={'მისამართი'}
+              label={`${t('jobNew.address')} *`}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="მაგ: ვაკე, ჭავჭავაძის 12"
+              required
             />
+
+            {/* Preferred Date & Time */}
+            <div>
+              <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                {t('common.preferredDate')}
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="date"
+                  value={preferredDate.split('T')[0] || ''}
+                  onChange={(e) => {
+                    const time = preferredDate.split('T')[1] || '10:00';
+                    setPreferredDate(e.target.value ? `${e.target.value}T${time}` : '');
+                  }}
+                  min={new Date().toISOString().split('T')[0]}
+                  className="w-full px-4 py-3 bg-navy-800 border border-navy-600 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300"
+                />
+                <input
+                  type="time"
+                  value={preferredDate.split('T')[1] || ''}
+                  onChange={(e) => {
+                    const date = preferredDate.split('T')[0] || new Date().toISOString().split('T')[0];
+                    setPreferredDate(e.target.value ? `${date}T${e.target.value}` : preferredDate);
+                  }}
+                  className="w-full px-4 py-3 bg-navy-800 border border-navy-600 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300"
+                />
+              </div>
+            </div>
 
             {/* Urgency */}
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-3">
-                {'სასწრაფოობა'}
+                {t('jobNew.urgencyLabel')}
               </label>
               <div className="grid grid-cols-3 gap-3">
                 {URGENCY_OPTIONS.map((opt) => {
@@ -231,7 +272,7 @@ export default function NewJobPage() {
                           : 'border-navy-700 bg-navy-800 text-slate-400 hover:border-slate-500/30'
                       }`}
                     >
-                      {opt.label}
+                      {t(opt.labelKey)}
                     </button>
                   );
                 })}
@@ -240,19 +281,20 @@ export default function NewJobPage() {
 
             {/* Contact phone */}
             <Input
-              label={'საკონტაქტო ტელეფონი'}
+              label={`${t('jobNew.contactPhone')} *`}
               value={contactPhone}
               onChange={(e) => setContactPhone(e.target.value)}
               placeholder="+995 5XX XXX XXX"
+              required
             />
 
             {/* Budget */}
             <Input
-              label={'ბიუჯეტი (\u20BE)'}
+              label={t('jobNew.budgetLabel')}
               type="number"
               value={budget}
               onChange={(e) => setBudget(e.target.value)}
-              placeholder={'მაგ: 150'}
+              placeholder={t('jobNew.budgetPlaceholder')}
               min="0"
               step="0.01"
             />
@@ -266,8 +308,8 @@ export default function NewJobPage() {
               loading={loading}
             >
               {loading
-                ? 'იტვირთება...'
-                : 'განთავსება'}
+                ? t('common.loading')
+                : t('jobNew.submit')}
             </Button>
           </form>
         </GlassCard>

@@ -11,7 +11,12 @@ public class CreateJobRequestDto
     [Required, MaxLength(2000)]
     public string Description { get; set; } = string.Empty;
 
+    [MaxLength(200)]
+    public string? SubCategory { get; set; }
+
     public decimal? Budget { get; set; }
+
+    public DateTime? PreferredDate { get; set; }
 
     [MaxLength(500)]
     public string? Address { get; set; }
