@@ -3,6 +3,7 @@
 import { useState, useRef, useCallback } from 'react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n';
 import { Spinner } from './Spinner';
 
 interface ImageUploadProps {
@@ -33,6 +34,7 @@ export function ImageUpload({
   const [files, setFiles] = useState<UploadingFile[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { t } = useLanguage();
 
   const uploadFile = useCallback(
     async (file: File): Promise<UploadingFile> => {
@@ -192,7 +194,7 @@ export function ImageUpload({
             )}
             <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 transition-opacity flex items-center justify-center">
               <span className="text-white text-xs font-medium">
-                {'შეცვლა'}
+                {t('imageUpload.change')}
               </span>
             </div>
           </div>
@@ -200,7 +202,7 @@ export function ImageUpload({
           <div className="text-center py-4">
             <div className="text-3xl mb-2">{'📷'}</div>
             <p className="text-slate-400 text-sm">
-              {'აირჩიეთ ან ჩააგდეთ ფოტო'}
+              {t('imageUpload.chooseOrDrop')}
             </p>
           </div>
         ) : (
@@ -209,10 +211,10 @@ export function ImageUpload({
             <div className="text-center py-2">
               <div className="text-3xl mb-2">{'📷'}</div>
               <p className="text-slate-400 text-sm">
-                {'აირჩიეთ ან ჩააგდეთ ფოტო'}
+                {t('imageUpload.chooseOrDrop')}
               </p>
               <p className="text-slate-500 text-xs mt-1">
-                {`მაქსიმუმ ${maxFiles} ფოტო`}
+                {t('imageUpload.maxFiles').replace('{n}', String(maxFiles))}
               </p>
             </div>
           ) : null
@@ -249,13 +251,13 @@ export function ImageUpload({
                 <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
                   <Spinner size="sm" />
                   <span className="text-white text-xs ml-1">
-                    {'ატვირთვა...'}
+                    {t('imageUpload.uploading')}
                   </span>
                 </div>
               )}
               {f.status === 'error' && (
                 <div className="absolute inset-0 bg-red-500/30 flex items-center justify-center">
-                  <span className="text-red-300 text-xs">{'შეცდომა'}</span>
+                  <span className="text-red-300 text-xs">{t('imageUpload.errorText')}</span>
                 </div>
               )}
               {f.status === 'done' && (

@@ -1,7 +1,8 @@
 'use client';
 
 import { TradeType } from '@/lib/types';
-import { ALL_TRADES, TRADE_LABELS, TRADE_ICONS } from '@/lib/constants';
+import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
+import { useLanguage } from '@/lib/i18n';
 
 interface TradeFilterProps {
   selected: TradeType | null;
@@ -9,6 +10,8 @@ interface TradeFilterProps {
 }
 
 export function TradeFilter({ selected, onSelect }: TradeFilterProps) {
+  const { t } = useLanguage();
+
   return (
     <div className="flex gap-2 overflow-x-auto pb-2">
       <button
@@ -19,7 +22,7 @@ export function TradeFilter({ selected, onSelect }: TradeFilterProps) {
             : 'bg-navy-800 text-slate-400 border-navy-600 hover:border-amber-500/30 hover:text-white'
         }`}
       >
-        ყველა
+        {t('trades.all')}
       </button>
       {ALL_TRADES.map((trade) => (
         <button
@@ -31,7 +34,7 @@ export function TradeFilter({ selected, onSelect }: TradeFilterProps) {
               : 'bg-navy-800 text-slate-400 border-navy-600 hover:border-amber-500/30 hover:text-white'
           }`}
         >
-          {TRADE_ICONS[trade]} {TRADE_LABELS[trade]}
+          {TRADE_ICONS[trade]} {t(`trades.${TRADE_KEYS[trade]}`)}
         </button>
       ))}
     </div>

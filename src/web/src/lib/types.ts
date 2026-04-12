@@ -2,6 +2,9 @@ export enum TradeType {
   Plumber = 1,
   Electrician = 2,
   Carpenter = 3,
+  DrainCleaning = 4,
+  Handyman = 5,
+  HVAC = 6,
 }
 
 export enum BookingStatus {
@@ -28,6 +31,7 @@ export enum BidStatus {
 export enum UserRole {
   Customer = 1,
   Craftsman = 2,
+  Admin = 3,
 }
 
 export enum UrgencyLevel {
@@ -137,8 +141,10 @@ export interface JobRequestDto {
   customerId: string;
   customerName: string;
   tradeType: TradeType;
+  subCategory?: string;
   description: string;
   budget?: number;
+  preferredDate?: string;
   address?: string;
   urgency: UrgencyLevel;
   contactPhone?: string;
@@ -153,18 +159,22 @@ export interface BidDto {
   id: string;
   craftsmanId: string;
   craftsmanName: string;
+  craftsmanPhone: string;
   craftsmanWhatsApp: string;
   craftsmanRating: number;
   price: number;
   message: string;
+  proposedDate?: string;
   status: BidStatus;
   createdAt: string;
 }
 
 export interface CreateJobRequestDto {
   tradeType: TradeType;
+  subCategory?: string;
   description: string;
   budget?: number;
+  preferredDate?: string;
   address?: string;
   urgency: UrgencyLevel;
   contactPhone?: string;
@@ -174,6 +184,7 @@ export interface CreateJobRequestDto {
 export interface CreateBidRequest {
   price: number;
   message: string;
+  proposedDate?: string;
 }
 
 export interface CreateReviewRequest {
@@ -181,4 +192,82 @@ export interface CreateReviewRequest {
   comment?: string;
   bookingId?: string;
   jobRequestId?: string;
+}
+
+export interface ReviewDto {
+  id: string;
+  reviewerName: string;
+  rating: number;
+  comment?: string;
+  createdAt: string;
+}
+
+// ===== ADMIN TYPES =====
+
+export interface AdminUserDto {
+  id: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  role: string;
+  city: string;
+  trades: number[];
+  isAvailable: boolean;
+  isBanned: boolean;
+  isVerified: boolean;
+  profilePhotoUrl?: string;
+  bio?: string;
+  createdAt: string;
+  bookingsCount: number;
+  jobsCount: number;
+  reviewsCount: number;
+}
+
+export interface AdminStatsDto {
+  totalUsers: number;
+  totalCraftsmen: number;
+  totalCustomers: number;
+  totalBookings: number;
+  totalJobs: number;
+  totalReviews: number;
+  totalBids: number;
+  pendingBookings: number;
+  openJobs: number;
+  completedBookings: number;
+  completedJobs: number;
+  bookingsByStatus: Record<string, number>;
+  jobsByTrade: Record<string, number>;
+  recentUsers: AdminUserDto[];
+}
+
+export interface AdminUpdateUserRequest {
+  role?: number;
+  isBanned?: boolean;
+  isVerified?: boolean;
+}
+
+// ===== MESSAGING TYPES =====
+
+export interface ConversationDto {
+  id: string;
+  otherUserId: string;
+  otherUserName: string;
+  otherUserPhoto?: string;
+  lastMessage?: string;
+  lastMessageAt: string;
+  unreadCount: number;
+}
+
+export interface MessageDto {
+  id: string;
+  senderId: string;
+  senderName: string;
+  content: string;
+  createdAt: string;
+  isRead: boolean;
+}
+
+export interface SendMessageRequest {
+  recipientId: string;
+  content: string;
 }

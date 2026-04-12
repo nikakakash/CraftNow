@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
 using CraftNow.API.Models.DTOs.Review;
 using CraftNow.API.Models.Entities;
@@ -25,5 +26,23 @@ public class ReviewService : IReviewService
 
         _db.Reviews.Add(review);
         await _db.SaveChangesAsync();
+    }
+
+    public async Task<List<ReviewDto>> GetReviewsForCraftsmanAsync(Guid craftsmanId)
+    {
+        var reviews = await _db.Reviews
+            .Include(r => r.Reviewer)
+            .Where(r => r.CraftsmanId == craftsmanId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync();
+
+        return reviews.Select(r => new ReviewDto
+        {
+            Id = r.Id,
+            ReviewerName = r.Reviewer.FullName,
+            Rating = r.Rating,
+            Comment = r.Comment,
+            CreatedAt = r.CreatedAt
+        }).ToList();
     }
 }

@@ -66,6 +66,12 @@ namespace CraftNow.API.Migrations
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsBanned")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsVerified")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -150,6 +156,9 @@ namespace CraftNow.API.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<DateTime?>("ProposedDate")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -215,6 +224,34 @@ namespace CraftNow.API.Migrations
                     b.ToTable("Bookings");
                 });
 
+            modelBuilder.Entity("CraftNow.API.Models.Entities.Conversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<DateTime>("LastMessageAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<Guid>("User1Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("User2Id")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("User2Id");
+
+                    b.HasIndex("User1Id", "User2Id")
+                        .IsUnique();
+
+                    b.ToTable("Conversations");
+                });
+
             modelBuilder.Entity("CraftNow.API.Models.Entities.Favorite", b =>
                 {
                     b.Property<Guid>("Id")
@@ -272,8 +309,15 @@ namespace CraftNow.API.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("PreferredDate")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
+
+                    b.Property<string>("SubCategory")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<int>("TradeType")
                         .HasColumnType("integer");
@@ -289,6 +333,40 @@ namespace CraftNow.API.Migrations
                     b.HasIndex("CustomerId");
 
                     b.ToTable("JobRequests");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.Message", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("ConversationId", "CreatedAt");
+
+                    b.ToTable("Messages");
                 });
 
             modelBuilder.Entity("CraftNow.API.Models.Entities.Review", b =>
@@ -502,6 +580,25 @@ namespace CraftNow.API.Migrations
                     b.Navigation("Customer");
                 });
 
+            modelBuilder.Entity("CraftNow.API.Models.Entities.Conversation", b =>
+                {
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "User1")
+                        .WithMany()
+                        .HasForeignKey("User1Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "User2")
+                        .WithMany()
+                        .HasForeignKey("User2Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("User1");
+
+                    b.Navigation("User2");
+                });
+
             modelBuilder.Entity("CraftNow.API.Models.Entities.Favorite", b =>
                 {
                     b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
@@ -530,6 +627,25 @@ namespace CraftNow.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.Message", b =>
+                {
+                    b.HasOne("CraftNow.API.Models.Entities.Conversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Sender")
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+
+                    b.Navigation("Sender");
                 });
 
             modelBuilder.Entity("CraftNow.API.Models.Entities.Review", b =>
@@ -634,6 +750,11 @@ namespace CraftNow.API.Migrations
             modelBuilder.Entity("CraftNow.API.Models.Entities.Booking", b =>
                 {
                     b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.Conversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("CraftNow.API.Models.Entities.JobRequest", b =>

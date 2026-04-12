@@ -3,7 +3,8 @@ export function formatGEL(amount: number): string {
 }
 
 export function formatDate(iso: string): string {
-  const date = new Date(iso);
+  const normalized = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z';
+  const date = new Date(normalized);
   return date.toLocaleDateString("ka-GE", {
     year: "numeric",
     month: "long",
@@ -19,22 +20,37 @@ export function getInitials(name: string): string {
     .toUpperCase();
 }
 
-export function timeAgo(iso: string): string {
+export function timeAgo(iso: string, locale: 'ka' | 'en' = 'ka'): string {
   const now = Date.now();
-  const then = new Date(iso).getTime();
+  const normalized = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z';
+  const then = new Date(normalized).getTime();
   const seconds = Math.floor((now - then) / 1000);
 
-  if (seconds < 60) return "\u10D0\u10EE\u10DA\u10D0\u10EE\u10D0\u10DC";
+  if (locale === 'en') {
+    if (seconds < 60) return 'just now';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days}d ago`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months}mo ago`;
+    const years = Math.floor(months / 12);
+    return `${years}y ago`;
+  }
+
+  if (seconds < 60) return 'ახლახან';
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} \u10EC\u10E3\u10D7\u10D8\u10E1 \u10EC\u10D8\u10DC`;
+  if (minutes < 60) return `${minutes} წუთის წინ`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} \u10E1\u10D0\u10D0\u10D7\u10D8\u10E1 \u10EC\u10D8\u10DC`;
+  if (hours < 24) return `${hours} საათის წინ`;
   const days = Math.floor(hours / 24);
-  if (days < 30) return `${days} \u10D3\u10E6\u10D8\u10E1 \u10EC\u10D8\u10DC`;
+  if (days < 30) return `${days} დღის წინ`;
   const months = Math.floor(days / 30);
-  if (months < 12) return `${months} \u10D7\u10D5\u10D8\u10E1 \u10EC\u10D8\u10DC`;
+  if (months < 12) return `${months} თვის წინ`;
   const years = Math.floor(months / 12);
-  return `${years} \u10EC\u10DA\u10D8\u10E1 \u10EC\u10D8\u10DC`;
+  return `${years} წლის წინ`;
 }
 
 export function cn(...classes: (string | undefined | false | null)[]): string {

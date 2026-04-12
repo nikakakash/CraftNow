@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { CraftsmanProfile } from '@/lib/types';
 import { CraftsmanCard } from '@/components/craftsmen/CraftsmanCard';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 export default function FavoritesPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
+  const { t } = useLanguage();
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -45,10 +47,10 @@ export default function FavoritesPage() {
   return (
     <div className="min-h-screen page-glow py-8 px-4 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold mb-2 gradient-text animate-fade-in">
-        {'რჩეულები'}
+        {t('favorites.title')}
       </h1>
       <p className="text-slate-400 mb-8 animate-fade-in stagger-1">
-        {'თქვენი შენახული ხელოსნები'}
+        {t('favorites.subtitle')}
       </p>
 
       {loading ? (
@@ -74,11 +76,11 @@ export default function FavoritesPage() {
             </svg>
           </div>
           <p className="text-slate-400 text-lg">
-            {'ჯერ რჩეულები არ გაქვთ'}
+            {t('favorites.empty')}
           </p>
           <Link href="/craftsmen">
             <Button variant="secondary" size="md">
-              {'ხელოსნების ნახვა'}
+              {t('favorites.viewCraftsmen')}
             </Button>
           </Link>
         </div>

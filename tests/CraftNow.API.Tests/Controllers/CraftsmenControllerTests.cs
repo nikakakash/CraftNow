@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using CraftNow.API.Controllers.V1;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Craftsman;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -23,20 +24,28 @@ public class CraftsmenControllerTests
     public async Task GetCraftsmen_ReturnsOkWithList()
     {
         // Arrange
-        var craftsmen = new List<CraftsmanProfileDto>
+        var craftsmen = new PaginatedResponse<CraftsmanProfileDto>
         {
-            new() { Id = Guid.NewGuid(), FullName = "Craftsman A" },
-            new() { Id = Guid.NewGuid(), FullName = "Craftsman B" }
+            Items = new List<CraftsmanProfileDto>
+            {
+                new() { Id = Guid.NewGuid(), FullName = "Craftsman A" },
+                new() { Id = Guid.NewGuid(), FullName = "Craftsman B" }
+            },
+            TotalCount = 2,
+            Page = 1,
+            PageSize = 20
         };
-        _craftsmanServiceMock.Setup(s => s.GetCraftsmenAsync(null)).ReturnsAsync(craftsmen);
+        _craftsmanServiceMock
+            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20))
+            .ReturnsAsync(craftsmen);
 
         // Act
-        var result = await _controller.GetCraftsmen(null);
+        var result = await _controller.GetCraftsmen(null, null, 1, 20);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var returnedList = okResult.Value.Should().BeAssignableTo<List<CraftsmanProfileDto>>().Subject;
-        returnedList.Should().HaveCount(2);
+        var returned = okResult.Value.Should().BeAssignableTo<PaginatedResponse<CraftsmanProfileDto>>().Subject;
+        returned.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -44,44 +53,47 @@ public class CraftsmenControllerTests
     {
         // Arrange
         var trade = TradeType.Plumber;
-        _craftsmanServiceMock.Setup(s => s.GetCraftsmenAsync(trade))
-            .ReturnsAsync(new List<CraftsmanProfileDto>());
+        _craftsmanServiceMock
+            .Setup(s => s.GetCraftsmenAsync(trade, null, 1, 20))
+            .ReturnsAsync(new PaginatedResponse<CraftsmanProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
-        await _controller.GetCraftsmen(trade);
+        await _controller.GetCraftsmen(trade, null, 1, 20);
 
         // Assert
-        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(trade), Times.Once);
+        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(trade, null, 1, 20), Times.Once);
     }
 
     [Fact]
     public async Task GetCraftsmen_NullTrade_PassesNullToService()
     {
         // Arrange
-        _craftsmanServiceMock.Setup(s => s.GetCraftsmenAsync(null))
-            .ReturnsAsync(new List<CraftsmanProfileDto>());
+        _craftsmanServiceMock
+            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20))
+            .ReturnsAsync(new PaginatedResponse<CraftsmanProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
-        await _controller.GetCraftsmen(null);
+        await _controller.GetCraftsmen(null, null, 1, 20);
 
         // Assert
-        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(null), Times.Once);
+        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(null, null, 1, 20), Times.Once);
     }
 
     [Fact]
     public async Task GetCraftsmen_EmptyList_ReturnsOkWithEmptyList()
     {
         // Arrange
-        _craftsmanServiceMock.Setup(s => s.GetCraftsmenAsync(null))
-            .ReturnsAsync(new List<CraftsmanProfileDto>());
+        _craftsmanServiceMock
+            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20))
+            .ReturnsAsync(new PaginatedResponse<CraftsmanProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
-        var result = await _controller.GetCraftsmen(null);
+        var result = await _controller.GetCraftsmen(null, null, 1, 20);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var returnedList = okResult.Value.Should().BeAssignableTo<List<CraftsmanProfileDto>>().Subject;
-        returnedList.Should().BeEmpty();
+        var returned = okResult.Value.Should().BeAssignableTo<PaginatedResponse<CraftsmanProfileDto>>().Subject;
+        returned.Items.Should().BeEmpty();
     }
 
     [Fact]

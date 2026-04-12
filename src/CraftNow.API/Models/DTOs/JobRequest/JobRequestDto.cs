@@ -9,9 +9,11 @@ public class JobRequestDto
     public string CustomerName { get; set; } = string.Empty;
     public TradeType TradeType { get; set; }
     public string Description { get; set; } = string.Empty;
+    public string? SubCategory { get; set; }
     public decimal? Budget { get; set; }
     public JobRequestStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? PreferredDate { get; set; }
     public string? Address { get; set; }
     public UrgencyLevel Urgency { get; set; }
     public string? ContactPhone { get; set; }
@@ -25,10 +27,12 @@ public class BidDto
     public Guid Id { get; set; }
     public Guid CraftsmanId { get; set; }
     public string CraftsmanName { get; set; } = string.Empty;
+    public string CraftsmanPhone { get; set; } = string.Empty;
     public string CraftsmanWhatsApp { get; set; } = string.Empty;
     public double CraftsmanRating { get; set; }
     public decimal Price { get; set; }
     public string Message { get; set; } = string.Empty;
+    public DateTime? ProposedDate { get; set; }
     public BidStatus Status { get; set; }
     public DateTime CreatedAt { get; set; }
 }

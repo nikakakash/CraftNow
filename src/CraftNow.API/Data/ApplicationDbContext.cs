@@ -15,6 +15,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<Bid> Bids => Set<Bid>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<Message> Messages => Set<Message>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -67,6 +69,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         {
             e.HasKey(j => j.Id);
             e.Property(j => j.Description).HasMaxLength(2000);
+            e.Property(j => j.SubCategory).HasMaxLength(200);
             e.Property(j => j.Budget).HasColumnType("decimal(18,2)");
 
             e.Property(j => j.Address).HasMaxLength(500);
@@ -136,6 +139,26 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.HasIndex(f => new { f.UserId, f.CraftsmanId }).IsUnique();
             e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(f => f.Craftsman).WithMany().HasForeignKey(f => f.CraftsmanId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Conversation
+        builder.Entity<Conversation>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.HasIndex(c => new { c.User1Id, c.User2Id }).IsUnique();
+            e.HasOne(c => c.User1).WithMany().HasForeignKey(c => c.User1Id).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.User2).WithMany().HasForeignKey(c => c.User2Id).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Message
+        builder.Entity<Message>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Content).HasMaxLength(2000);
+            e.HasOne(m => m.Conversation).WithMany(c => c.Messages).HasForeignKey(m => m.ConversationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(m => m.Sender).WithMany().HasForeignKey(m => m.SenderId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(m => m.ConversationId);
+            e.HasIndex(m => new { m.ConversationId, m.CreatedAt });
         });
     }
 }

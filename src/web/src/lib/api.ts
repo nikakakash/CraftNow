@@ -14,7 +14,14 @@ import type {
   CreateJobRequestDto,
   CreateBidRequest,
   CreateReviewRequest,
+  ReviewDto,
   TradeType,
+  AdminStatsDto,
+  AdminUserDto,
+  AdminUpdateUserRequest,
+  ConversationDto,
+  MessageDto,
+  SendMessageRequest,
 } from "./types";
 
 export class ApiError extends Error {
@@ -154,6 +161,7 @@ export const api = {
       );
     },
     get: (id: string) => apiFetch<JobRequestDto>(`/jobrequests/${id}`),
+    my: () => apiFetch<JobRequestDto[]>("/jobrequests/my"),
     create: (data: CreateJobRequestDto) =>
       apiFetch<JobRequestDto>("/jobrequests", {
         method: "POST",
@@ -168,6 +176,14 @@ export const api = {
       apiFetch<void>(`/jobrequests/${jobId}/bids/${bidId}/accept`, {
         method: "POST",
       }),
+    complete: (jobId: string) =>
+      apiFetch<void>(`/jobrequests/${jobId}/complete`, {
+        method: "POST",
+      }),
+    delete: (jobId: string) =>
+      apiFetch<void>(`/jobrequests/${jobId}`, {
+        method: "DELETE",
+      }),
   },
 
   favorites: {
@@ -179,6 +195,8 @@ export const api = {
   },
 
   reviews: {
+    list: (craftsmanId: string) =>
+      apiFetch<ReviewDto[]>(`/craftsmen/${craftsmanId}/reviews`),
     create: (craftsmanId: string, data: CreateReviewRequest) =>
       apiFetch<void>(`/craftsmen/${craftsmanId}/reviews`, {
         method: "POST",
@@ -188,5 +206,59 @@ export const api = {
 
   files: {
     upload: apiUpload,
+  },
+
+  messages: {
+    conversations: () => apiFetch<ConversationDto[]>('/messages/conversations'),
+    conversation: (otherUserId: string) => apiFetch<{ conversationId: string; messages: MessageDto[] }>(`/messages/conversations/${otherUserId}`),
+    send: (data: SendMessageRequest) => apiFetch<MessageDto>('/messages/send', { method: 'POST', body: JSON.stringify(data) }),
+    unreadCount: () => apiFetch<{ count: number }>('/messages/unread-count'),
+    markAsRead: (conversationId: string) => apiFetch<void>(`/messages/conversations/${conversationId}/read`, { method: 'POST' }),
+  },
+
+  admin: {
+    stats: () => apiFetch<AdminStatsDto>('/admin/stats'),
+    users: (params?: { role?: string; search?: string; page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.role) q.set('role', params.role);
+      if (params?.search) q.set('search', params.search);
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<AdminUserDto>>(`/admin/users${qs ? `?${qs}` : ''}`);
+    },
+    getUser: (id: string) => apiFetch<AdminUserDto>(`/admin/users/${id}`),
+    updateUser: (id: string, data: AdminUpdateUserRequest) =>
+      apiFetch<void>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+    deleteUser: (id: string) => apiFetch<void>(`/admin/users/${id}`, { method: 'DELETE' }),
+    makeAdmin: (id: string) => apiFetch<void>(`/admin/users/${id}/make-admin`, { method: 'POST' }),
+    bookings: (params?: { status?: number; page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.status !== undefined) q.set('status', String(params.status));
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<any>>(`/admin/bookings${qs ? `?${qs}` : ''}`);
+    },
+    updateBookingStatus: (id: string, status: number) =>
+      apiFetch<void>(`/admin/bookings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    jobs: (params?: { status?: number; trade?: number; page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.status !== undefined) q.set('status', String(params.status));
+      if (params?.trade !== undefined) q.set('trade', String(params.trade));
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<any>>(`/admin/jobs${qs ? `?${qs}` : ''}`);
+    },
+    deleteJob: (id: string) => apiFetch<void>(`/admin/jobs/${id}`, { method: 'DELETE' }),
+    reviews: (params?: { page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<any>>(`/admin/reviews${qs ? `?${qs}` : ''}`);
+    },
+    deleteReview: (id: string) => apiFetch<void>(`/admin/reviews/${id}`, { method: 'DELETE' }),
   },
 };

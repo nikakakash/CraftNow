@@ -4,9 +4,11 @@ import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { TradeType, UserRole, JobRequestDto, BidStatus } from '@/lib/types';
-import { formatGEL } from '@/lib/utils';
+import { formatGEL, formatDate, imageUrl } from '@/lib/utils';
+import { AddressMap } from '@/components/ui/AddressMap';
 import { TradeFilter } from '@/components/craftsmen/TradeFilter';
 import { JobRequestCard } from '@/components/jobs/JobRequestCard';
 import { BidCard } from '@/components/jobs/BidCard';
@@ -19,6 +21,7 @@ import { GlassCard } from '@/components/ui/GlassCard';
 function JobsContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
+  const { t } = useLanguage();
 
   const initialTrade = searchParams.get('trade')
     ? (Number(searchParams.get('trade')) as TradeType)
@@ -68,16 +71,16 @@ function JobsContent() {
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
           <div>
             <h1 className="text-3xl font-bold text-white">
-              {'\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8'}
+              {t('jobs.title')}
             </h1>
             <p className="text-slate-400 mt-1">
-              {'\u10D8\u10DE\u10DD\u10D5\u10D4 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10D0\u10DC \u10D2\u10D0\u10DC\u10D0\u10D7\u10D0\u10D5\u10E1\u10D4 \u10E8\u10D4\u10DC\u10D8 \u10DB\u10DD\u10D7\u10EE\u10DD\u10D5\u10DC\u10D0'}
+              {t('jobs.subtitle')}
             </p>
           </div>
           {user && user.role === UserRole.Customer && (
             <Link href="/jobs/new">
               <Button variant="primary" size="md">
-                {'\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10E1 \u10D2\u10D0\u10DC\u10D7\u10D0\u10D5\u10E1\u10D4\u10D1\u10D0'}
+                {t('jobs.postJob')}
               </Button>
             </Link>
           )}
@@ -93,7 +96,7 @@ function JobsContent() {
           </div>
         ) : jobs.length === 0 ? (
           <EmptyState
-            message={'\u10D0\u10DB\u10EF\u10D0\u10DB\u10D0\u10D3 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8 \u10D0\u10E0 \u10D0\u10E0\u10D8\u10E1'}
+            message={t('jobs.empty')}
             icon={'\uD83D\uDCCB'}
           />
         ) : (
@@ -120,7 +123,7 @@ function JobsContent() {
                       {selectedJob.budget && (
                         <div className="flex items-center gap-2">
                           <span className="text-slate-500">
-                            {'\u10D1\u10D8\u10E3\u10EF\u10D4\u10E2\u10D8:'}
+                            {t('jobs.budget')}
                           </span>
                           <span className="text-amber-400 font-semibold">
                             {formatGEL(selectedJob.budget)}
@@ -129,17 +132,59 @@ function JobsContent() {
                       )}
                       <div className="flex items-center gap-2">
                         <span className="text-slate-500">
-                          {'\u10D2\u10D0\u10DC\u10DB\u10D0\u10D7\u10D0\u10D5\u10E1\u10D4\u10D1\u10D4\u10DA\u10D8:'}
+                          {t('jobs.postedBy')}
                         </span>
                         <span className="text-white">{selectedJob.customerName}</span>
                       </div>
+                      {selectedJob.preferredDate && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-500">📅</span>
+                          <span className="text-white">{formatDate(selectedJob.preferredDate)}</span>
+                        </div>
+                      )}
                     </div>
+
+                    {/* Contact & Address */}
+                    {(selectedJob.contactPhone || selectedJob.address) && (
+                      <div className="flex flex-col gap-2 mb-6">
+                        {selectedJob.contactPhone && (
+                          <p className="text-slate-300 text-sm flex items-center gap-1.5">
+                            <span>📱</span> {selectedJob.contactPhone}
+                          </p>
+                        )}
+                        {selectedJob.address && (
+                          <div className="flex flex-col gap-2">
+                            <p className="text-slate-300 text-sm flex items-center gap-1.5">
+                              <span>📍</span> {selectedJob.address}
+                            </p>
+                            <AddressMap address={selectedJob.address} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Photos */}
+                    {selectedJob.imageUrls && selectedJob.imageUrls.length > 0 && (
+                      <div className="mb-6">
+                        <p className="text-slate-400 text-xs mb-2">{t('common.photos')}:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {selectedJob.imageUrls.map((url, i) => (
+                            <img
+                              key={i}
+                              src={imageUrl(url)}
+                              alt={`job-photo-${i}`}
+                              className="w-24 h-24 object-cover rounded-lg border border-white/10 hover:border-amber-500/50 transition-colors cursor-pointer"
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     {/* Bids section */}
                     {selectedJob.bids.length > 0 && (
                       <div className="mb-6">
                         <h3 className="text-white font-semibold text-sm mb-3">
-                          {'\u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D4\u10D1\u10D8'} ({selectedJob.bids.length})
+                          {t('jobs.bidsTitle')} ({selectedJob.bids.length})
                         </h3>
                         <div className="flex flex-col gap-3">
                           {selectedJob.bids.map((bid) => (
@@ -174,11 +219,11 @@ function JobsContent() {
                     {!user && (
                       <div className="text-center py-4">
                         <p className="text-slate-400 text-sm mb-3">
-                          {'\u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D8\u10E1 \u10D2\u10D0\u10E1\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0\u10D3 \u10D2\u10D0\u10D8\u10D0\u10E0\u10D4\u10D7 \u10D0\u10D5\u10E2\u10DD\u10E0\u10D8\u10D6\u10D0\u10EA\u10D8\u10D0'}
+                          {t('jobs.loginForBids')}
                         </p>
                         <Link href="/auth/login">
                           <Button variant="secondary" size="sm">
-                            {'\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0'}
+                            {t('nav.login')}
                           </Button>
                         </Link>
                       </div>

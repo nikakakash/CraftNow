@@ -8,13 +8,21 @@ namespace CraftNow.API.Controllers.V1;
 
 [ApiController]
 [Route("api/v1/craftsmen/{craftsmanId:guid}/reviews")]
-[Authorize]
 public class ReviewsController : ControllerBase
 {
     private readonly IReviewService _reviewService;
 
     public ReviewsController(IReviewService reviewService) => _reviewService = reviewService;
 
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<ActionResult<List<ReviewDto>>> GetReviews(Guid craftsmanId)
+    {
+        var reviews = await _reviewService.GetReviewsForCraftsmanAsync(craftsmanId);
+        return Ok(reviews);
+    }
+
+    [Authorize]
     [HttpPost]
     public async Task<ActionResult> CreateReview(Guid craftsmanId, [FromBody] CreateReviewRequest request)
     {

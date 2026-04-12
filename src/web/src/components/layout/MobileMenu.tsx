@@ -3,13 +3,10 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { useLanguage } from '@/lib/i18n';
+import { useChat } from '@/lib/chat-context';
 import { getInitials } from '@/lib/utils';
-
-const NAV_LINKS = [
-  { href: '/', label: 'მთავარი' },
-  { href: '/craftsmen', label: 'ხელოსნები' },
-  { href: '/jobs', label: 'სამუშაოები' },
-];
+import { LanguageToggle } from '@/components/ui/LanguageToggle';
 
 interface MobileMenuProps {
   isOpen: boolean;
@@ -19,6 +16,15 @@ interface MobileMenuProps {
 export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
+  const { unreadCount } = useChat();
+
+  const NAV_LINKS = [
+    { href: '/', label: t('nav.home') },
+    { href: '/services', label: t('nav.services') },
+    { href: '/craftsmen', label: t('nav.craftsmen') },
+    { href: '/jobs', label: t('nav.jobs') },
+  ];
 
   return (
     <div
@@ -60,8 +66,13 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           </svg>
         </button>
 
+        {/* Language toggle */}
+        <div className="mt-4">
+          <LanguageToggle />
+        </div>
+
         {/* Nav links */}
-        <nav className="mt-12 flex flex-col gap-4">
+        <nav className="mt-8 flex flex-col gap-4">
           {NAV_LINKS.map((link) => {
             const isActive = pathname === link.href;
             return (
@@ -94,25 +105,37 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                 </div>
               </div>
               <Link
+                href="/messages"
+                onClick={onClose}
+                className="text-slate-400 hover:text-white text-sm transition-colors flex items-center gap-2"
+              >
+                {t('messages.title')}
+                {unreadCount > 0 && (
+                  <span className="w-5 h-5 bg-red-500 rounded-full text-[10px] font-bold text-white flex items-center justify-center">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </Link>
+              <Link
                 href="/favorites"
                 onClick={onClose}
                 className="text-slate-400 hover:text-white text-sm transition-colors"
               >
-                {'\u2764\uFE0F \u10E0\u10E9\u10D4\u10E3\u10DA\u10D4\u10D1\u10D8'}
+                {t('nav.favoritesWithHeart')}
               </Link>
               <Link
                 href="/dashboard"
                 onClick={onClose}
                 className="text-slate-400 hover:text-white text-sm transition-colors"
               >
-                {'\u10E9\u10D4\u10DB\u10D8 \u10DE\u10D0\u10DC\u10D4\u10DA\u10D8'}
+                {t('nav.dashboard')}
               </Link>
               <Link
                 href="/settings"
                 onClick={onClose}
                 className="text-slate-400 hover:text-white text-sm transition-colors"
               >
-                {'\u10DE\u10D0\u10E0\u10D0\u10DB\u10D4\u10E2\u10E0\u10D4\u10D1\u10D8'}
+                {t('nav.settings')}
               </Link>
               <button
                 onClick={() => {
@@ -121,7 +144,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                 }}
                 className="text-left text-slate-400 hover:text-white text-sm transition-colors"
               >
-                {'\u10D2\u10D0\u10E1\u10D5\u10DA\u10D0'}
+                {t('nav.logout')}
               </button>
             </div>
           ) : (
@@ -131,14 +154,14 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                 onClick={onClose}
                 className="text-slate-400 hover:text-white text-sm transition-colors"
               >
-                შესვლა
+                {t('nav.login')}
               </Link>
               <Link
                 href="/auth/register"
                 onClick={onClose}
                 className="inline-block text-center px-4 py-2 bg-amber-500 hover:bg-amber-400 text-navy-900 text-sm font-semibold rounded-lg transition-colors"
               >
-                რეგისტრაცია
+                {t('nav.register')}
               </Link>
             </div>
           )}

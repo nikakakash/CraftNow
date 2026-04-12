@@ -1,0 +1,213 @@
+using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Moq;
+using CraftNow.API.Models.DTOs.Auth;
+using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
+using CraftNow.API.Services;
+
+namespace CraftNow.API.Tests.Services;
+
+public class AuthServiceExtendedTests
+{
+    private readonly Mock<UserManager<ApplicationUser>> _userManagerMock;
+    private readonly AuthService _sut;
+
+    public AuthServiceExtendedTests()
+    {
+        var store = new Mock<IUserStore<ApplicationUser>>();
+        _userManagerMock = new Mock<UserManager<ApplicationUser>>(
+            store.Object, null!, null!, null!, null!, null!, null!, null!, null!);
+
+        var configMock = new Mock<IConfiguration>();
+        configMock.Setup(c => c["Jwt:Key"]).Returns("SuperSecretKeyForTestingPurposes1234567890!");
+        configMock.Setup(c => c["Jwt:Issuer"]).Returns("CraftNow");
+        configMock.Setup(c => c["Jwt:Audience"]).Returns("CraftNow");
+
+        _sut = new AuthService(_userManagerMock.Object, configMock.Object);
+    }
+
+    private ApplicationUser CreateTestUser() => new()
+    {
+        Id = Guid.NewGuid(),
+        UserName = "+995591000000",
+        PhoneNumber = "+995591000000",
+        Email = "john@example.com",
+        FirstName = "John",
+        LastName = "Doe",
+        Role = UserRole.Customer,
+        Bio = "Original bio",
+        City = "Tbilisi",
+        Trades = [],
+        SecurityStamp = Guid.NewGuid().ToString()
+    };
+
+    // --- UpdateProfileAsync Tests ---
+
+    // 1
+    [Fact]
+    public async Task UpdateProfileAsync_ValidRequest_UpdatesFields()
+    {
+        // Arrange
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        var request = new UpdateProfileRequest
+        {
+            FirstName = "Jane",
+            LastName = "Smith",
+            Bio = "New bio",
+            City = "Batumi"
+        };
+
+        // Act
+        await _sut.UpdateProfileAsync(user.Id, request);
+
+        // Assert
+        user.FirstName.Should().Be("Jane");
+        user.LastName.Should().Be("Smith");
+        user.Bio.Should().Be("New bio");
+        user.City.Should().Be("Batumi");
+        _userManagerMock.Verify(x => x.UpdateAsync(user), Times.Once);
+    }
+
+    // 2
+    [Fact]
+    public async Task UpdateProfileAsync_PartialUpdate_OnlyChangesProvidedFields()
+    {
+        // Arrange
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        var request = new UpdateProfileRequest
+        {
+            FirstName = "Updated"
+            // All other fields are null -> should not change
+        };
+
+        // Act
+        await _sut.UpdateProfileAsync(user.Id, request);
+
+        // Assert
+        user.FirstName.Should().Be("Updated");
+        user.LastName.Should().Be("Doe"); // unchanged
+        user.Bio.Should().Be("Original bio"); // unchanged
+        user.City.Should().Be("Tbilisi"); // unchanged
+    }
+
+    // 3
+    [Fact]
+    public async Task UpdateProfileAsync_UserNotFound_ThrowsKeyNotFoundException()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _userManagerMock.Setup(x => x.FindByIdAsync(userId.ToString())).ReturnsAsync((ApplicationUser?)null);
+
+        var request = new UpdateProfileRequest { FirstName = "Test" };
+
+        // Act
+        var act = () => _sut.UpdateProfileAsync(userId, request);
+
+        // Assert
+        await act.Should().ThrowAsync<KeyNotFoundException>()
+            .WithMessage("*User not found*");
+    }
+
+    // 4
+    [Fact]
+    public async Task UpdateProfileAsync_UpdateFails_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Update failed" }));
+
+        var request = new UpdateProfileRequest { FirstName = "New" };
+
+        // Act
+        var act = () => _sut.UpdateProfileAsync(user.Id, request);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Update failed*");
+    }
+
+    // --- ChangePasswordAsync Tests ---
+
+    // 5
+    [Fact]
+    public async Task ChangePasswordAsync_ValidRequest_ChangesPassword()
+    {
+        // Arrange
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock
+            .Setup(x => x.ChangePasswordAsync(user, "OldPassword1!", "NewPassword1!"))
+            .ReturnsAsync(IdentityResult.Success);
+
+        var request = new ChangePasswordRequest
+        {
+            CurrentPassword = "OldPassword1!",
+            NewPassword = "NewPassword1!"
+        };
+
+        // Act
+        await _sut.ChangePasswordAsync(user.Id, request);
+
+        // Assert
+        _userManagerMock.Verify(
+            x => x.ChangePasswordAsync(user, "OldPassword1!", "NewPassword1!"),
+            Times.Once);
+    }
+
+    // 6
+    [Fact]
+    public async Task ChangePasswordAsync_UserNotFound_ThrowsKeyNotFoundException()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        _userManagerMock.Setup(x => x.FindByIdAsync(userId.ToString())).ReturnsAsync((ApplicationUser?)null);
+
+        var request = new ChangePasswordRequest
+        {
+            CurrentPassword = "OldPassword1!",
+            NewPassword = "NewPassword1!"
+        };
+
+        // Act
+        var act = () => _sut.ChangePasswordAsync(userId, request);
+
+        // Assert
+        await act.Should().ThrowAsync<KeyNotFoundException>()
+            .WithMessage("*User not found*");
+    }
+
+    // 7
+    [Fact]
+    public async Task ChangePasswordAsync_WrongCurrentPassword_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock
+            .Setup(x => x.ChangePasswordAsync(user, "WrongPassword!", "NewPassword1!"))
+            .ReturnsAsync(IdentityResult.Failed(new IdentityError { Description = "Incorrect password." }));
+
+        var request = new ChangePasswordRequest
+        {
+            CurrentPassword = "WrongPassword!",
+            NewPassword = "NewPassword1!"
+        };
+
+        // Act
+        var act = () => _sut.ChangePasswordAsync(user.Id, request);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Incorrect password*");
+    }
+}

@@ -16,6 +16,8 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? ProfilePhotoUrl { get; set; }
     public bool IsAvailable { get; set; } = true;
     public string? AvailabilityNote { get; set; }
+    public bool IsBanned { get; set; } = false;
+    public bool IsVerified { get; set; } = false;
     public List<TradeType> Trades { get; set; } = [];
 
     // Navigation properties

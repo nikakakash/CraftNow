@@ -9,10 +9,12 @@ public class JobRequest
     public Guid CustomerId { get; set; }
     public TradeType TradeType { get; set; }
     public string Description { get; set; } = string.Empty;
+    public string? SubCategory { get; set; }
     public decimal? Budget { get; set; }
     public JobRequestStatus Status { get; set; } = JobRequestStatus.Open;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? UpdatedAt { get; set; }
+    public DateTime? PreferredDate { get; set; }
     public string? Address { get; set; }
     public UrgencyLevel Urgency { get; set; } = UrgencyLevel.Flexible;
     public string? ContactPhone { get; set; }

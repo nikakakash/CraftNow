@@ -26,6 +26,10 @@ public class AuthServiceTests
         _configMock.Setup(c => c["Jwt:Issuer"]).Returns("CraftNow");
         _configMock.Setup(c => c["Jwt:Audience"]).Returns("CraftNow");
 
+        _userManagerMock
+            .Setup(x => x.GetRolesAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync(new List<string>());
+
         _sut = new AuthService(_userManagerMock.Object, _configMock.Object);
     }
 
@@ -57,6 +61,9 @@ public class AuthServiceTests
         _userManagerMock
             .Setup(x => x.AddToRoleAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
             .ReturnsAsync(IdentityResult.Success);
+        _userManagerMock
+            .Setup(x => x.GetRolesAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync(new List<string>());
     }
 
     private ApplicationUser CreateTestUser(UserRole role = UserRole.Customer) => new()

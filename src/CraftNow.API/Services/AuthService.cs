@@ -58,7 +58,7 @@ public class AuthService : IAuthService
             UserId = user.Id,
             FullName = user.FullName,
             Role = user.Role,
-            Token = GenerateJwtToken(user)
+            Token = await GenerateJwtTokenAsync(user)
         };
     }
 
@@ -76,12 +76,15 @@ public class AuthService : IAuthService
         if (user is null || !await _userManager.CheckPasswordAsync(user, request.Password))
             throw new UnauthorizedAccessException("Invalid credentials.");
 
+        if (user.IsBanned)
+            throw new UnauthorizedAccessException("Your account has been suspended.");
+
         return new AuthResponse
         {
             UserId = user.Id,
             FullName = user.FullName,
             Role = user.Role,
-            Token = GenerateJwtToken(user)
+            Token = await GenerateJwtTokenAsync(user)
         };
     }
 
@@ -120,7 +123,7 @@ public class AuthService : IAuthService
         }
     }
 
-    private string GenerateJwtToken(ApplicationUser user)
+    private async Task<string> GenerateJwtTokenAsync(ApplicationUser user)
     {
         // #region agent log
         var jwtKey = _config["Jwt:Key"];
@@ -129,6 +132,9 @@ public class AuthService : IAuthService
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey!));
 
+        // Get all Identity roles for this user
+        var identityRoles = await _userManager.GetRolesAsync(user);
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -136,6 +142,13 @@ public class AuthService : IAuthService
             new(ClaimTypes.Role, user.Role.ToString()),
             new("phone", user.PhoneNumber ?? "")
         };
+
+        // Add Identity roles (e.g., "Admin") as additional role claims
+        foreach (var role in identityRoles)
+        {
+            if (role != user.Role.ToString()) // avoid duplicate
+                claims.Add(new Claim(ClaimTypes.Role, role));
+        }
 
         var token = new JwtSecurityToken(
             issuer: _config["Jwt:Issuer"],

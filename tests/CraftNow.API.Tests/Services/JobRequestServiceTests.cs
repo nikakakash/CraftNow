@@ -174,8 +174,8 @@ public class JobRequestServiceTests
         var result = await sut.GetOpenJobRequestsAsync();
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].Status.Should().Be(JobRequestStatus.Open);
+        result.Items.Should().ContainSingle();
+        result.Items[0].Status.Should().Be(JobRequestStatus.Open);
     }
 
     [Fact]
@@ -197,8 +197,8 @@ public class JobRequestServiceTests
         var result = await sut.GetOpenJobRequestsAsync(TradeType.Plumber);
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].TradeType.Should().Be(TradeType.Plumber);
+        result.Items.Should().ContainSingle();
+        result.Items[0].TradeType.Should().Be(TradeType.Plumber);
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public class JobRequestServiceTests
         var result = await sut.GetOpenJobRequestsAsync(null);
 
         // Assert
-        result.Should().HaveCount(2);
+        result.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -241,7 +241,7 @@ public class JobRequestServiceTests
         var result = await sut.GetOpenJobRequestsAsync();
 
         // Assert
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
     }
 
     [Fact]
@@ -265,8 +265,8 @@ public class JobRequestServiceTests
         var result = await sut.GetOpenJobRequestsAsync();
 
         // Assert
-        result.Should().HaveCount(2);
-        result[0].CreatedAt.Should().BeAfter(result[1].CreatedAt);
+        result.Items.Should().HaveCount(2);
+        result.Items[0].CreatedAt.Should().BeAfter(result.Items[1].CreatedAt);
     }
 
     [Fact]
@@ -292,9 +292,9 @@ public class JobRequestServiceTests
         var result = await sut.GetOpenJobRequestsAsync();
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].Bids.Should().ContainSingle();
-        result[0].BidCount.Should().Be(1);
+        result.Items.Should().ContainSingle();
+        result.Items[0].Bids.Should().ContainSingle();
+        result.Items[0].BidCount.Should().Be(1);
     }
 
     [Fact]

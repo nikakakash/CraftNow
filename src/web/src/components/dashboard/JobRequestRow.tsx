@@ -1,9 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { JobRequestDto, BidStatus } from '@/lib/types';
-import { TRADE_ICONS, TRADE_LABELS } from '@/lib/constants';
+import { JobRequestDto, BidStatus, JobRequestStatus } from '@/lib/types';
+import { TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { formatGEL, imageUrl } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { BidCard } from '@/components/jobs/BidCard';
@@ -13,10 +14,13 @@ interface JobRequestRowProps {
   job: JobRequestDto;
   isOwner: boolean;
   onAcceptBid?: (jobId: string, bidId: string) => void;
+  onComplete?: (jobId: string) => void;
+  onDelete?: (jobId: string) => void;
 }
 
-export function JobRequestRow({ job, isOwner, onAcceptBid }: JobRequestRowProps) {
+export function JobRequestRow({ job, isOwner, onAcceptBid, onComplete, onDelete }: JobRequestRowProps) {
   const [expanded, setExpanded] = useState(false);
+  const { t } = useLanguage();
 
   return (
     <div className="flex flex-col gap-2">
@@ -35,7 +39,7 @@ export function JobRequestRow({ job, isOwner, onAcceptBid }: JobRequestRowProps)
                 {job.description}
               </p>
               <p className="text-slate-500 text-xs">
-                {TRADE_LABELS[job.tradeType]}
+                {t(`trades.${TRADE_KEYS[job.tradeType]}`)}
               </p>
             </div>
           </div>
@@ -51,11 +55,27 @@ export function JobRequestRow({ job, isOwner, onAcceptBid }: JobRequestRowProps)
             )}
           </div>
 
-          {/* Status + bid count */}
+          {/* Status + bid count + complete */}
           <div className="flex items-center gap-2 shrink-0">
             <StatusBadge status={job.status} type="job" />
+            {isOwner && job.status === JobRequestStatus.InProgress && onComplete && (
+              <button
+                className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 rounded-lg text-xs font-semibold hover:bg-emerald-500/30 transition-all"
+                onClick={(e) => { e.stopPropagation(); onComplete(job.id); }}
+              >
+                ✓ {t('dashboard.completeJob')}
+              </button>
+            )}
+            {isOwner && job.status === JobRequestStatus.Open && onDelete && (
+              <button
+                className="px-3 py-1 bg-red-500/20 text-red-400 border border-red-500/40 rounded-lg text-xs font-semibold hover:bg-red-500/30 transition-all"
+                onClick={(e) => { e.stopPropagation(); if (confirm(t('dashboard.confirmDelete'))) onDelete(job.id); }}
+              >
+                ✕ {t('dashboard.deleteJob')}
+              </button>
+            )}
             <span className="text-slate-400 text-xs">
-              {job.bidCount} შეთავაზება
+              {job.bidCount} {t('jobs.bidCount')}
             </span>
             {(job.address || (job.imageUrls && job.imageUrls.length > 0) || (isOwner && job.bids.length > 0)) && (
               <svg
@@ -95,7 +115,7 @@ export function JobRequestRow({ job, isOwner, onAcceptBid }: JobRequestRowProps)
           {/* Photos */}
           {job.imageUrls && job.imageUrls.length > 0 && (
             <GlassCard className="p-4">
-              <p className="text-slate-400 text-xs mb-2">ფოტოები:</p>
+              <p className="text-slate-400 text-xs mb-2">{t('common.photos')}:</p>
               <div className="flex flex-wrap gap-2">
                 {job.imageUrls.map((url, i) => (
                   <img

@@ -1,7 +1,8 @@
 'use client';
 
 import { BidDto, BidStatus } from '@/lib/types';
-import { formatGEL } from '@/lib/utils';
+import { formatGEL, formatDate } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StarRating } from '@/components/ui/StarRating';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -14,6 +15,7 @@ interface BidCardProps {
 }
 
 export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
+  const { t } = useLanguage();
   return (
     <GlassCard className="p-4">
       {/* Craftsman info + rating */}
@@ -25,10 +27,24 @@ export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
         <StatusBadge status={bid.status} type="bid" />
       </div>
 
+      {/* Craftsman phone */}
+      {bid.craftsmanPhone && (
+        <a href={`tel:${bid.craftsmanPhone}`} className="text-slate-400 text-xs hover:text-amber-400 transition-colors mb-2 inline-flex items-center gap-1">
+          📞 {bid.craftsmanPhone}
+        </a>
+      )}
+
       {/* Price */}
       <p className="text-amber-400 text-lg font-bold mb-2">
         {formatGEL(bid.price)}
       </p>
+
+      {/* Proposed date */}
+      {bid.proposedDate && (
+        <p className="text-slate-400 text-xs mb-2 flex items-center gap-1">
+          📅 {formatDate(bid.proposedDate)}
+        </p>
+      )}
 
       {/* Message */}
       <p className="text-slate-400 text-sm mb-3">{bid.message}</p>
@@ -41,7 +57,7 @@ export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
             size="sm"
             onClick={() => onAccept(bid.id)}
           >
-            მიღება
+            {t('bids.accept')}
           </Button>
         )}
         {bid.craftsmanWhatsApp && (

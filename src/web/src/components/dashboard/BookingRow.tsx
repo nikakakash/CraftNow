@@ -2,8 +2,9 @@
 
 import { useState } from 'react';
 import { BookingDto, BookingStatus } from '@/lib/types';
-import { TRADE_ICONS, TRADE_LABELS } from '@/lib/constants';
+import { TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { formatDate, imageUrl } from '@/lib/utils';
+import { useLanguage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
@@ -18,6 +19,7 @@ interface BookingRowProps {
 export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
+  const { t } = useLanguage();
 
   const otherPartyName = isCustomer ? booking.craftsmanName : booking.customerName;
   const otherPartyPhone = isCustomer ? booking.craftsmanPhone : booking.customerPhone;
@@ -42,7 +44,7 @@ export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowPr
                 {otherPartyName}
               </p>
               <div className="flex items-center gap-2 text-xs text-slate-500">
-                <span>{TRADE_LABELS[booking.tradeType]}</span>
+                <span>{t(`trades.${TRADE_KEYS[booking.tradeType]}`)}</span>
                 {otherPartyPhone && (
                   <a href={`tel:${otherPartyPhone}`} className="text-amber-400/80 hover:text-amber-400" onClick={(e) => e.stopPropagation()}>
                     📞 {otherPartyPhone}
@@ -77,13 +79,13 @@ export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowPr
                   className="px-3 py-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 rounded-lg text-xs font-semibold hover:bg-emerald-500/30 transition-all"
                   onClick={() => onStatusUpdate(booking.id, BookingStatus.Accepted)}
                 >
-                  ✓ მიღება
+                  ✓ {t('dashboard.acceptBooking')}
                 </button>
                 <button
                   className="px-3 py-1.5 bg-red-500/20 text-red-400 border border-red-500/40 rounded-lg text-xs font-semibold hover:bg-red-500/30 transition-all"
                   onClick={() => onStatusUpdate(booking.id, BookingStatus.Rejected)}
                 >
-                  ✕ უარყოფა
+                  ✕ {t('dashboard.rejectBooking')}
                 </button>
               </div>
             )}
@@ -104,7 +106,7 @@ export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowPr
             {/* Completed bookings can be reviewed */}
             {booking.status === BookingStatus.Completed && (
               <span className="text-amber-400 text-xs font-medium cursor-pointer hover:text-amber-300 transition-colors">
-                შეფასება
+                {t('dashboard.rateBooking')}
               </span>
             )}
 
@@ -172,7 +174,7 @@ export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowPr
             {/* Photos */}
             {booking.imageUrls && booking.imageUrls.length > 0 && (
               <div>
-                <p className="text-slate-400 text-xs mb-2">ფოტოები:</p>
+                <p className="text-slate-400 text-xs mb-2">{t('common.photos')}:</p>
                 <div className="flex flex-wrap gap-2">
                   {booking.imageUrls.map((url, i) => (
                     <img

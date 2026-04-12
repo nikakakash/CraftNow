@@ -16,6 +16,8 @@ export interface AuthUser {
   userId: string;
   fullName: string;
   role: UserRole;
+  isAdmin: boolean;
+  profilePhotoUrl?: string;
 }
 
 interface AuthContextType {
@@ -24,6 +26,7 @@ interface AuthContextType {
   login: (data: LoginRequest) => Promise<void>;
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => void;
+  updateProfilePhoto: (url: string) => void;
   isLoading: boolean;
 }
 
@@ -54,17 +57,32 @@ function decodeToken(token: string): AuthUser | null {
       return null;
     }
 
-    // Role could be the string name or the numeric value
+    // Role claim might be a single string or an array
+    const roleClaims = Array.isArray(roleStr) ? roleStr : [roleStr];
+
+    // Check if user is admin
+    const isAdmin = roleClaims.some(
+      (r: string) => r === "Admin" || r === "3"
+    );
+
+    // Determine primary user role (Customer/Craftsman)
     let role: UserRole;
-    if (roleStr === "Customer" || roleStr === "1") {
+    const nonAdminRoles = roleClaims.filter(
+      (r: string) => r !== "Admin" && r !== "3"
+    );
+    const primaryRole = nonAdminRoles.length > 0 ? nonAdminRoles[0] : roleClaims[0];
+
+    if (primaryRole === "Customer" || primaryRole === "1") {
       role = UserRole.Customer;
-    } else if (roleStr === "Craftsman" || roleStr === "2") {
+    } else if (primaryRole === "Craftsman" || primaryRole === "2") {
       role = UserRole.Craftsman;
+    } else if (primaryRole === "Admin" || primaryRole === "3") {
+      role = UserRole.Admin;
     } else {
-      role = Number(roleStr) as UserRole;
+      role = Number(primaryRole) as UserRole;
     }
 
-    return { userId, fullName, role };
+    return { userId, fullName, role, isAdmin };
   } catch {
     return null;
   }
@@ -80,11 +98,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (stored) {
       const decoded = decodeToken(stored);
       if (decoded) {
+        const savedPhoto = localStorage.getItem("profilePhotoUrl");
+        if (savedPhoto) decoded.profilePhotoUrl = savedPhoto;
         setToken(stored);
         setUser(decoded);
       } else {
-        // Token expired or invalid
         localStorage.removeItem("token");
+        localStorage.removeItem("profilePhotoUrl");
       }
     }
     setIsLoading(false);
@@ -108,12 +128,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem("token");
+    localStorage.removeItem("profilePhotoUrl");
     setToken(null);
     setUser(null);
   }, []);
 
+  const updateProfilePhoto = useCallback((url: string) => {
+    localStorage.setItem("profilePhotoUrl", url);
+    setUser(prev => prev ? { ...prev, profilePhotoUrl: url } : null);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, updateProfilePhoto, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

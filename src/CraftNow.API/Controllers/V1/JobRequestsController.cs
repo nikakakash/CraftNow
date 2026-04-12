@@ -36,6 +36,15 @@ public class JobRequestsController : ControllerBase
     }
 
     [Authorize]
+    [HttpGet("my")]
+    public async Task<ActionResult<List<JobRequestDto>>> GetMyJobRequests()
+    {
+        var userId = GetUserId();
+        var jobs = await _jobRequestService.GetJobRequestsForUserAsync(userId);
+        return Ok(jobs);
+    }
+
+    [Authorize]
     [HttpPost]
     public async Task<ActionResult<JobRequestDto>> CreateJobRequest([FromBody] CreateJobRequestDto request)
     {
@@ -69,6 +78,50 @@ public class JobRequestsController : ControllerBase
         {
             var job = await _jobRequestService.AcceptBidAsync(jobId, bidId, userId);
             return Ok(job);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+    }
+
+    [Authorize]
+    [HttpPost("{id:guid}/complete")]
+    public async Task<ActionResult<JobRequestDto>> CompleteJob(Guid id)
+    {
+        var userId = GetUserId();
+        try
+        {
+            var job = await _jobRequestService.CompleteJobRequestAsync(id, userId);
+            return Ok(job);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    [Authorize]
+    [HttpDelete("{id:guid}")]
+    public async Task<ActionResult> DeleteJob(Guid id)
+    {
+        var userId = GetUserId();
+        try
+        {
+            await _jobRequestService.DeleteJobRequestAsync(id, userId);
+            return NoContent();
         }
         catch (UnauthorizedAccessException)
         {

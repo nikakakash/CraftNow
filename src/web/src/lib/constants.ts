@@ -12,12 +12,18 @@ export const TRADE_LABELS: Record<TradeType, string> = {
   [TradeType.Plumber]: "\u10E1\u10D0\u10DC\u10E2\u10D4\u10E5\u10DC\u10D8\u10D9\u10D8",
   [TradeType.Electrician]: "\u10D4\u10DA\u10D4\u10E5\u10E2\u10E0\u10D8\u10D9\u10D8",
   [TradeType.Carpenter]: "\u10EE\u10D8\u10E1 \u10DD\u10E1\u10E2\u10D0\u10E2\u10D8",
+  [TradeType.DrainCleaning]: "\u10D9\u10D0\u10DC\u10D0\u10DA\u10D8\u10D6\u10D0\u10EA\u10D8\u10D8\u10E1 \u10D2\u10D0\u10EC\u10DB\u10D4\u10DC\u10D3\u10D0",
+  [TradeType.Handyman]: "\u10E3\u10DC\u10D8\u10D5\u10D4\u10E0\u10E1\u10D0\u10DA\u10E3\u10E0\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8",
+  [TradeType.HVAC]: "\u10D2\u10D0\u10D7\u10D1\u10DD\u10D1\u10D0-\u10D2\u10D0\u10D2\u10E0\u10D8\u10DA\u10D4\u10D1\u10D0",
 };
 
 export const TRADE_ICONS: Record<TradeType, string> = {
   [TradeType.Plumber]: "\uD83D\uDD27",
   [TradeType.Electrician]: "\u26A1",
   [TradeType.Carpenter]: "\uD83E\uDE9A",
+  [TradeType.DrainCleaning]: "\uD83D\uDEBF",
+  [TradeType.Handyman]: "\uD83D\uDD28",
+  [TradeType.HVAC]: "\u2744\uFE0F",
 };
 
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
@@ -63,10 +69,23 @@ export const JOB_STATUS_COLORS: Record<JobRequestStatus, string> = {
   [JobRequestStatus.Cancelled]: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
 };
 
+/** Maps TradeType enum values to translation key suffixes */
+export const TRADE_KEYS: Record<TradeType, string> = {
+  [TradeType.Plumber]: 'plumber',
+  [TradeType.Electrician]: 'electrician',
+  [TradeType.Carpenter]: 'carpenter',
+  [TradeType.DrainCleaning]: 'drainCleaning',
+  [TradeType.Handyman]: 'handyman',
+  [TradeType.HVAC]: 'hvac',
+};
+
 export const ALL_TRADES: TradeType[] = [
   TradeType.Plumber,
   TradeType.Electrician,
   TradeType.Carpenter,
+  TradeType.DrainCleaning,
+  TradeType.Handyman,
+  TradeType.HVAC,
 ];
 
 export const URGENCY_LABELS: Record<UrgencyLevel, string> = {

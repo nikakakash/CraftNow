@@ -73,6 +73,17 @@
 .stagger-3 { animation-delay: 0.3s; animation-fill-mode: both; }
 .stagger-4 { animation-delay: 0.4s; animation-fill-mode: both; }
 
+/* Dark select dropdowns — force dark bg on native dropdown */
+select {
+  background-color: #1a2332 !important;
+  color: #f1f5f9 !important;
+}
+select option {
+  background-color: #1a2332 !important;
+  color: #f1f5f9 !important;
+  padding: 8px;
+}
+
 /* Scrollbar styling */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: #0f1729; }
