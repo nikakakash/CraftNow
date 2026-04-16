@@ -64,9 +64,9 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-12 page-glow">
+    <div className="min-h-screen flex items-center justify-center px-4 py-12">
       <GlassCard className="max-w-lg w-full p-8">
-        <h1 className="text-3xl font-bold gradient-text mb-6">{t('register.title')}</h1>
+        <h1 className="text-3xl font-extrabold text-stone-900 dark:text-stone-100 mb-6">{t('register.title')}</h1>
 
         {/* Role selector */}
         <div className="grid grid-cols-2 gap-3 mb-6">
@@ -75,8 +75,8 @@ export default function RegisterPage() {
             onClick={() => setRole(UserRole.Customer)}
             className={`p-4 rounded-xl border text-center transition-all duration-300 ${
               role === UserRole.Customer
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.1)]'
-                : 'border-navy-700 bg-navy-800 text-slate-400 hover:border-amber-500/30'
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.1)]'
+                : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:border-amber-500/30'
             }`}
           >
             <span className="text-2xl block mb-1">{'\uD83C\uDFE0'}</span>
@@ -87,8 +87,8 @@ export default function RegisterPage() {
             onClick={() => setRole(UserRole.Craftsman)}
             className={`p-4 rounded-xl border text-center transition-all duration-300 ${
               role === UserRole.Craftsman
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.1)]'
-                : 'border-navy-700 bg-navy-800 text-slate-400 hover:border-amber-500/30'
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.1)]'
+                : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:border-amber-500/30'
             }`}
           >
             <span className="text-2xl block mb-1">{'\uD83D\uDD27'}</span>
@@ -97,7 +97,7 @@ export default function RegisterPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+          <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm">
             {error}
           </div>
         )}
@@ -118,11 +118,11 @@ export default function RegisterPage() {
             required
           />
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1.5">
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
               {t('register.phone')}
             </label>
             <div className="flex">
-              <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-white/10 bg-navy-800 text-slate-400 text-sm">
+              <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-500 dark:text-stone-400 text-sm">
                 +995
               </span>
               <input
@@ -131,7 +131,7 @@ export default function RegisterPage() {
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="5XX XXX XXX"
                 required
-                className="flex-1 px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-r-lg text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all"
+                className="flex-1 px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-r-lg text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
               />
             </div>
           </div>
@@ -161,7 +161,7 @@ export default function RegisterPage() {
           >
             <div className="flex flex-col gap-4 pt-2">
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-2">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-2">
                   {t('register.specialty')}
                 </label>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
@@ -174,8 +174,8 @@ export default function RegisterPage() {
                         onClick={() => toggleTrade(trade.value)}
                         className={`px-4 py-2 rounded-xl border text-sm font-medium transition-all duration-300 ${
                           selected
-                            ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
-                            : 'border-navy-600 bg-navy-800 text-slate-400 hover:border-amber-500/30'
+                            ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                            : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:border-amber-500/30'
                         }`}
                       >
                         {trade.icon} {trade.label}
@@ -185,7 +185,7 @@ export default function RegisterPage() {
                 </div>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-300 mb-1.5">
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                   {t('register.bioOptional')}
                 </label>
                 <textarea
@@ -193,7 +193,7 @@ export default function RegisterPage() {
                   onChange={(e) => setBio(e.target.value)}
                   placeholder={t('register.bioPlaceholder')}
                   rows={3}
-                  className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all resize-none"
+                  className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
                 />
               </div>
             </div>
@@ -204,9 +204,9 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        <p className="mt-6 text-center text-sm text-stone-500 dark:text-stone-400">
           {t('register.hasAccount')}{' '}
-          <Link href="/auth/login" className="text-amber-400 hover:text-amber-300 transition-colors">
+          <Link href="/auth/login" className="text-amber-600 dark:text-amber-400 hover:text-amber-500 transition-colors">
             {t('nav.login')}
           </Link>
         </p>

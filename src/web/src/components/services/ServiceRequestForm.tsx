@@ -7,15 +7,17 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
 import { TRADE_TO_SLUG } from '@/lib/subcategories';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
 import { ImageUpload } from '@/components/ui/ImageUpload';
+import { CheckCircle } from 'lucide-react';
 
 interface ServiceRequestFormProps {
   tradeType: TradeType;
   subCategoryName: string;
   onSuccess?: () => void;
 }
+
+const inputClass = "w-full px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-[10px] text-stone-900 placeholder-stone-400 focus:border-amber-500 focus:outline-none focus:ring-[3px] focus:ring-amber-500/15 transition-all";
 
 export function ServiceRequestForm({
   tradeType,
@@ -82,9 +84,9 @@ export function ServiceRequestForm({
 
   if (success) {
     return (
-      <div className="glass p-8 text-center border-emerald-500/30 bg-emerald-500/10">
-        <div className="text-4xl mb-4">{'✅'}</div>
-        <p className="text-emerald-400 text-lg font-medium">
+      <div className="bg-green-50 border border-green-200 rounded-[14px] p-8 text-center">
+        <CheckCircle className="w-10 h-10 text-green-600 mx-auto mb-3" />
+        <p className="text-green-600 text-lg font-medium">
           {t('services.requestSuccess')}
         </p>
       </div>
@@ -95,15 +97,15 @@ export function ServiceRequestForm({
     <form onSubmit={handleSubmit} className="space-y-5">
       {!user && (
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            {t('services.fullName')} <span className="text-red-400">*</span>
+          <label className="block text-sm font-medium text-stone-700 mb-1.5">
+            {t('services.fullName')} <span className="text-red-500">*</span>
           </label>
           <input
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
-            className="w-full px-4 py-3 bg-navy-800/50 border border-navy-600 rounded-xl text-white placeholder-slate-500 focus:border-amber-500/50 focus:outline-none transition-colors"
+            className={inputClass}
             placeholder={t('services.fullNamePlaceholder')}
           />
         </div>
@@ -111,11 +113,11 @@ export function ServiceRequestForm({
 
       {!user && (
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            {t('booking.contactPhone')} <span className="text-red-400">*</span>
+          <label className="block text-sm font-medium text-stone-700 mb-1.5">
+            {t('booking.contactPhone')} <span className="text-red-500">*</span>
           </label>
           <div className="flex">
-            <span className="inline-flex items-center px-3 bg-navy-700/50 border border-r-0 border-navy-600 rounded-l-xl text-slate-400 text-sm">
+            <span className="inline-flex items-center px-3 bg-stone-100 border border-r-0 border-stone-300 rounded-l-[10px] text-stone-500 text-sm">
               +995
             </span>
             <input
@@ -123,7 +125,7 @@ export function ServiceRequestForm({
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               required
-              className="flex-1 px-4 py-3 bg-navy-800/50 border border-navy-600 rounded-r-xl text-white placeholder-slate-500 focus:border-amber-500/50 focus:outline-none transition-colors"
+              className="flex-1 px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-r-[10px] text-stone-900 placeholder-stone-400 focus:border-amber-500 focus:outline-none focus:ring-[3px] focus:ring-amber-500/15 transition-all"
               placeholder="5XX XXX XXX"
             />
           </div>
@@ -131,21 +133,21 @@ export function ServiceRequestForm({
       )}
 
       <div>
-        <label className="block text-sm font-medium text-slate-300 mb-1.5">
-          {t('services.problemDescription')} <span className="text-red-400">*</span>
+        <label className="block text-sm font-medium text-stone-700 mb-1.5">
+          {t('services.problemDescription')} <span className="text-red-500">*</span>
         </label>
         <textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           required
           rows={4}
-          className="w-full px-4 py-3 bg-navy-800/50 border border-navy-600 rounded-xl text-white placeholder-slate-500 focus:border-amber-500/50 focus:outline-none transition-colors resize-none"
+          className={`${inputClass} resize-none`}
           placeholder={t('services.problemPlaceholder')}
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-300 mb-1.5">
+        <label className="block text-sm font-medium text-stone-700 mb-1.5">
           {t('common.photos')}
         </label>
         <ImageUpload
@@ -158,21 +160,21 @@ export function ServiceRequestForm({
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-300 mb-1.5">
-          {t('common.address')} <span className="text-red-400">*</span>
+        <label className="block text-sm font-medium text-stone-700 mb-1.5">
+          {t('common.address')} <span className="text-red-500">*</span>
         </label>
         <input
           type="text"
           value={address}
           onChange={(e) => setAddress(e.target.value)}
           required
-          className="w-full px-4 py-3 bg-navy-800/50 border border-navy-600 rounded-xl text-white placeholder-slate-500 focus:border-amber-500/50 focus:outline-none transition-colors"
+          className={inputClass}
           placeholder="მაგ: ვაკე, ჭავჭავაძის 12"
         />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-slate-300 mb-1.5">
+        <label className="block text-sm font-medium text-stone-700 mb-1.5">
           {t('common.preferredDate')}
         </label>
         <div className="grid grid-cols-2 gap-3">
@@ -184,7 +186,7 @@ export function ServiceRequestForm({
               setPreferredDate(e.target.value ? `${e.target.value}T${time}` : '');
             }}
             min={new Date().toISOString().split('T')[0]}
-            className="w-full px-4 py-3 bg-navy-800/50 border border-navy-600 rounded-xl text-white focus:border-amber-500/50 focus:outline-none transition-colors"
+            className={inputClass}
           />
           <input
             type="time"
@@ -193,13 +195,13 @@ export function ServiceRequestForm({
               const date = preferredDate.split('T')[0] || new Date().toISOString().split('T')[0];
               setPreferredDate(e.target.value ? `${date}T${e.target.value}` : preferredDate);
             }}
-            className="w-full px-4 py-3 bg-navy-800/50 border border-navy-600 rounded-xl text-white focus:border-amber-500/50 focus:outline-none transition-colors"
+            className={inputClass}
           />
         </div>
       </div>
 
       {error && (
-        <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">
+        <div className="p-3 bg-red-50 border border-red-200 rounded-[10px] text-red-600 text-sm">
           {error}
         </div>
       )}

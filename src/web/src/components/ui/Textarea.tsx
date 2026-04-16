@@ -13,20 +13,20 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="w-full">
         {label && (
-          <label className="block text-sm text-slate-400 mb-1.5">{label}</label>
+          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">{label}</label>
         )}
         <textarea
           ref={ref}
           className={cn(
-            "w-full bg-navy-800 border border-navy-600 rounded-xl px-4 py-3 text-slate-100 placeholder:text-slate-500",
-            "focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300",
+            "w-full bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] px-4 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500",
+            "focus:outline-none focus:ring-[3px] focus:ring-amber-500/15 dark:focus:ring-amber-500/25 focus:border-amber-500 transition-all duration-200",
             "min-h-[100px] resize-y",
-            error && "border-red-500 focus:ring-red-500/50 focus:border-red-500",
+            error && "border-red-500 focus:ring-red-500/15 focus:border-red-500",
             className
           )}
           {...props}
         />
-        {error && <p className="text-red-400 text-sm mt-1">{error}</p>}
+        {error && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{error}</p>}
       </div>
     );
   }

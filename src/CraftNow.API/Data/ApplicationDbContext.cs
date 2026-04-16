@@ -37,6 +37,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
                     v => v.Split(',', StringSplitOptions.RemoveEmptyEntries)
                           .Select(s => (TradeType)int.Parse(s)).ToList()
                 );
+            e.Property(u => u.PortfolioUrls)
+                .HasConversion(
+                    v => string.Join(',', v),
+                    v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
+                );
+            e.Property(u => u.VerificationDocumentUrl).HasMaxLength(500);
+            e.Property(u => u.VerificationDeniedReason).HasMaxLength(1000);
+            e.Property(u => u.AvailabilityScheduleJson).HasMaxLength(2000);
         });
 
         // Booking

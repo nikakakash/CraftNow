@@ -69,7 +69,7 @@ export default function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-white">{t('admin.users')}</h1>
+      <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.users')}</h1>
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -81,7 +81,7 @@ export default function AdminUsersPage() {
             setSearch(e.target.value);
             setPage(1);
           }}
-          className="flex-1 bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500/50"
+          className="flex-1 bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-4 py-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-amber-500/50"
         />
         <select
           value={roleFilter}
@@ -89,7 +89,7 @@ export default function AdminUsersPage() {
             setRoleFilter(e.target.value);
             setPage(1);
           }}
-          className="bg-white/5 border border-white/10 rounded-lg px-4 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500/50"
+          className="bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-4 py-2.5 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500/50"
         >
           <option value="">{t('admin.allRoles')}</option>
           <option value="Customer">{t('admin.customer')}</option>
@@ -98,26 +98,26 @@ export default function AdminUsersPage() {
       </div>
 
       {/* Table */}
-      <div className="glass rounded-xl overflow-hidden">
+      <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none overflow-hidden">
         {loading ? (
           <div className="flex justify-center py-16">
             <div className="animate-spin rounded-full h-10 w-10 border-t-2 border-amber-500" />
           </div>
         ) : !data || data.items.length === 0 ? (
-          <div className="text-center py-16 text-slate-400">{t('admin.noData')}</div>
+          <div className="text-center py-16 text-stone-500 dark:text-stone-400">{t('admin.noData')}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-white/10 text-slate-400">
-                  <th className="text-left py-3 px-4">{t('admin.name')}</th>
-                  <th className="text-left py-3 px-4 hidden md:table-cell">{t('admin.email')}</th>
-                  <th className="text-left py-3 px-4 hidden lg:table-cell">{t('admin.phone')}</th>
-                  <th className="text-left py-3 px-4">{t('admin.role')}</th>
-                  <th className="text-left py-3 px-4">{t('admin.status')}</th>
-                  <th className="text-left py-3 px-4 hidden sm:table-cell">{t('admin.verified')}</th>
-                  <th className="text-left py-3 px-4 hidden lg:table-cell">{t('admin.joined')}</th>
-                  <th className="text-right py-3 px-4">{t('admin.actions')}</th>
+                <tr className="border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400">
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800">{t('admin.name')}</th>
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800 hidden md:table-cell">{t('admin.email')}</th>
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800 hidden lg:table-cell">{t('admin.phone')}</th>
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800">{t('admin.role')}</th>
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800">{t('admin.status')}</th>
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800 hidden sm:table-cell">{t('admin.verified')}</th>
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800 hidden lg:table-cell">{t('admin.joined')}</th>
+                  <th className="text-right py-3 px-4 bg-stone-50 dark:bg-stone-800">{t('admin.actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -125,7 +125,7 @@ export default function AdminUsersPage() {
                   <tr
                     key={user.id}
                     onClick={() => router.push(`/admin/users/${user.id}`)}
-                    className="border-b border-white/5 hover:bg-white/5 cursor-pointer transition-colors"
+                    className="border-b border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer transition-colors"
                   >
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
@@ -136,39 +136,39 @@ export default function AdminUsersPage() {
                             className="w-8 h-8 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 text-xs font-bold">
+                          <div className="w-8 h-8 rounded-full bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 text-xs font-bold">
                             {user.fullName.charAt(0)}
                           </div>
                         )}
-                        <span className="text-white font-medium">{user.fullName}</span>
+                        <span className="text-stone-900 dark:text-stone-100 font-medium">{user.fullName}</span>
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-slate-300 hidden md:table-cell">{user.email}</td>
-                    <td className="py-3 px-4 text-slate-300 hidden lg:table-cell">{user.phoneNumber}</td>
+                    <td className="py-3 px-4 text-stone-700 dark:text-stone-300 hidden md:table-cell">{user.email}</td>
+                    <td className="py-3 px-4 text-stone-700 dark:text-stone-300 hidden lg:table-cell">{user.phoneNumber}</td>
                     <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-400">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400">
                         {user.role}
                       </span>
                     </td>
                     <td className="py-3 px-4">
                       {user.isBanned ? (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-500/20 text-red-400">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400">
                           {t('admin.banned')}
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-green-500/20 text-green-400">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400">
                           {t('admin.active')}
                         </span>
                       )}
                     </td>
                     <td className="py-3 px-4 hidden sm:table-cell">
                       {user.isVerified ? (
-                        <span className="text-green-400 text-lg" title={t('admin.verified')}>&#10003;</span>
+                        <span className="text-green-600 dark:text-green-400 text-lg" title={t('admin.verified')}>&#10003;</span>
                       ) : (
-                        <span className="text-slate-500 text-lg">&#8212;</span>
+                        <span className="text-stone-400 dark:text-stone-500 text-lg">&#8212;</span>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-slate-400 hidden lg:table-cell">
+                    <td className="py-3 px-4 text-stone-500 dark:text-stone-400 hidden lg:table-cell">
                       {new Date(user.createdAt).toLocaleDateString()}
                     </td>
                     <td className="py-3 px-4 text-right" onClick={(e) => e.stopPropagation()}>
@@ -177,8 +177,8 @@ export default function AdminUsersPage() {
                           onClick={() => handleBan(user)}
                           className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
                             user.isBanned
-                              ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30'
-                              : 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+                              ? 'bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20'
+                              : 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20'
                           }`}
                         >
                           {user.isBanned ? t('admin.unban') : t('admin.ban')}
@@ -186,14 +186,14 @@ export default function AdminUsersPage() {
                         {!user.isVerified && (
                           <button
                             onClick={() => handleVerify(user)}
-                            className="px-2 py-1 rounded text-xs font-medium bg-green-500/20 text-green-400 hover:bg-green-500/30 transition-colors"
+                            className="px-2 py-1 rounded text-xs font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 transition-colors"
                           >
                             {t('admin.verify')}
                           </button>
                         )}
                         <button
                           onClick={() => handleDelete(user)}
-                          className="px-2 py-1 rounded text-xs font-medium bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-colors"
+                          className="px-2 py-1 rounded text-xs font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 transition-colors"
                         >
                           {t('admin.delete')}
                         </button>
@@ -213,17 +213,17 @@ export default function AdminUsersPage() {
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
-            className="px-4 py-2 rounded-lg text-sm bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 rounded-lg text-sm bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             {t('admin.previous')}
           </button>
-          <span className="text-sm text-slate-400">
+          <span className="text-sm text-stone-500 dark:text-stone-400">
             {t('admin.page')} {page} {t('admin.of')} {data.totalPages}
           </span>
           <button
             onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
             disabled={page >= data.totalPages}
-            className="px-4 py-2 rounded-lg text-sm bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 rounded-lg text-sm bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             {t('admin.next')}
           </button>

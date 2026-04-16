@@ -29,6 +29,7 @@ export const translations: Record<Locale, TranslationDict> = {
       drainCleaning: '\u10D9\u10D0\u10DC\u10D0\u10DA\u10D8\u10D6\u10D0\u10EA\u10D8\u10D8\u10E1 \u10D2\u10D0\u10EC\u10DB\u10D4\u10DC\u10D3\u10D0',
       handyman: '\u10E3\u10DC\u10D8\u10D5\u10D4\u10E0\u10E1\u10D0\u10DA\u10E3\u10E0\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8',
       hvac: '\u10D2\u10D0\u10D7\u10D1\u10DD\u10D1\u10D0-\u10D2\u10D0\u10D2\u10E0\u10D8\u10DA\u10D4\u10D1\u10D0',
+      finisher: '\u10DB\u10DD\u10DE\u10D8\u10E0\u10D9\u10D4\u10D7\u10D4\u10D1\u10D4\u10DA\u10D8',
       all: '\u10E7\u10D5\u10D4\u10DA\u10D0',
     },
 
@@ -56,6 +57,15 @@ export const translations: Record<Locale, TranslationDict> = {
       titleHighlight: '\u10D7\u10D1\u10D8\u10DA\u10D8\u10E1\u10E8\u10D8',
       subtitle: '\u10E1\u10D0\u10DC\u10E2\u10D4\u10E5\u10DC\u10D8\u10D9\u10D8, \u10D4\u10DA\u10D4\u10E5\u10E2\u10E0\u10D8\u10D9\u10D8, \u10EE\u10D8\u10E1 \u10DD\u10E1\u10E2\u10D0\u10E2\u10D8 \u2014 \u10D3\u10D0\u10EF\u10D0\u10D5\u10E8\u10DC\u10D4 \u10D0\u10EE\u10DA\u10D0\u10D5\u10D4',
       nServices: '\u10E1\u10D4\u10E0\u10D5\u10D8\u10E1\u10D8',
+      badge: '\u10D7\u10D1\u10D8\u10DA\u10D8\u10E1\u10D8\u10E1 \u10E1\u10D0\u10E3\u10D9\u10D4\u10D7\u10D4\u10E1\u10DD \u10EE\u10D4\u10DA\u10DD\u10E1\u10DC\u10D4\u10D1\u10D8',
+      searchPlaceholder: '\u10E0\u10D0 \u10D2\u10E1\u10E3\u10E0\u10D7 \u10D3\u10D0\u10EE\u10DB\u10D0\u10E0\u10D4\u10D1\u10D0?',
+      search: '\u10EB\u10D4\u10D1\u10DC\u10D0',
+      trustVerified: '120+ \u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10EA\u10D8\u10E0\u10D4\u10D1\u10E3\u10DA\u10D8 \u10EE\u10D4\u10DA\u10DD\u10E1\u10D0\u10DC\u10D8',
+      trustFree: '\u10E3\u10E4\u10D0\u10E1\u10DD \u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D4\u10D1\u10D8',
+      trustRated: '\u10E0\u10D4\u10D0\u10DA\u10E3\u10E0\u10D8 \u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D4\u10D1\u10D8',
+      popularServices: '\u10DE\u10DD\u10DE\u10E3\u10DA\u10D0\u10E0\u10E3\u10DA\u10D8 \u10E1\u10D4\u10E0\u10D5\u10D8\u10E1\u10D4\u10D1\u10D8',
+      chooseCategory: '\u10D0\u10D8\u10E0\u10E9\u10D8\u10D4 \u10D9\u10D0\u10E2\u10D4\u10D2\u10DD\u10E0\u10D8\u10D0 \u10D3\u10D0\u10E1\u10D0\u10EC\u10E7\u10D4\u10D1\u10D0\u10D3',
+      viewAll: '\u10E7\u10D5\u10D4\u10DA\u10D0\u10E1 \u10DC\u10D0\u10EE\u10D5\u10D0',
     },
 
     // ===== HOME PAGE: HOW IT WORKS =====
@@ -75,6 +85,9 @@ export const translations: Record<Locale, TranslationDict> = {
       title: '\u10D2\u10E1\u10E3\u10E0\u10D7 \u10E1\u10D4\u10E0\u10D5\u10D8\u10E1\u10D8\u10E1 \u10DB\u10D8\u10E6\u10D4\u10D1\u10D0?',
       findCraftsman: '\u10EE\u10D4\u10DA\u10DD\u10E1\u10DC\u10D8\u10E1 \u10EB\u10D4\u10D1\u10DC\u10D0',
       postJob: '\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10E1 \u10D2\u10D0\u10DC\u10D7\u10D0\u10D5\u10E1\u10D4\u10D1\u10D0',
+      craftsmanTitle: '\u10EE\u10D4\u10DA\u10DD\u10E1\u10D0\u10DC\u10D8 \u10EE\u10D0\u10E0?',
+      craftsmanSubtitle: '\u10E8\u10D4\u10E3\u10D4\u10E0\u10D7\u10D3\u10D8 CraftNow-\u10E1 \u10D3\u10D0 \u10D3\u10D0\u10D8\u10EC\u10E7\u10D4 \u10D9\u10DA\u10D8\u10D4\u10DC\u10E2\u10D4\u10D1\u10D8\u10E1 \u10DB\u10D8\u10E6\u10D4\u10D1\u10D0',
+      registerCraftsman: '\u10D3\u10D0\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D8\u10E0\u10D3\u10D8 \u10E0\u10DD\u10D2\u10DD\u10E0\u10EA \u10EE\u10D4\u10DA\u10DD\u10E1\u10D0\u10DC\u10D8',
     },
 
     // ===== LOGIN =====
@@ -124,7 +137,9 @@ export const translations: Record<Locale, TranslationDict> = {
       availableOnly: 'მხოლოდ ხელმისაწვდომი',
       found: 'ნაპოვნია',
       craftsmenCount: 'ხელოსანი',
-      featured: 'საუკეთესო ხელოსნები',
+      featured: '\u10E1\u10D0\u10E3\u10D9\u10D4\u10D7\u10D4\u10E1\u10DD \u10EE\u10D4\u10DA\u10DD\u10E1\u10DC\u10D4\u10D1\u10D8',
+      verified: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10EA\u10D8\u10E0\u10D4\u10D1\u10E3\u10DA\u10D8',
+      viewProfile: '\u10DE\u10E0\u10DD\u10E4\u10D8\u10DA\u10D8\u10E1 \u10DC\u10D0\u10EE\u10D5\u10D0',
     },
 
     // ===== CRAFTSMAN PROFILE =====
@@ -145,6 +160,8 @@ export const translations: Record<Locale, TranslationDict> = {
       ratingLabel: '\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0',
       commentOptional: '\u10D9\u10DD\u10DB\u10D4\u10DC\u10E2\u10D0\u10E0\u10D8 (\u10D0\u10E0\u10D0\u10E1\u10D0\u10D5\u10D0\u10DA\u10D3\u10D4\u10D1\u10E3\u10DA\u10DD)',
       commentPlaceholder: '\u10D3\u10D0\u10EC\u10D4\u10E0\u10D4\u10D7 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10D2\u10D0\u10DB\u10DD\u10EA\u10D3\u10D8\u10DA\u10D4\u10D1\u10D0...',
+      portfolio: '\u10DE\u10DD\u10E0\u10E2\u10E4\u10DD\u10DA\u10D8\u10DD',
+      schedule: '\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10D2\u10D0\u10DC\u10E0\u10D8\u10D2\u10D8',
     },
 
     // ===== BOOKING =====
@@ -264,6 +281,7 @@ export const translations: Record<Locale, TranslationDict> = {
       requestFailed: '\u10DB\u10DD\u10D7\u10EE\u10DD\u10D5\u10DC\u10D8\u10E1 \u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0 \u10D5\u10D4\u10E0 \u10DB\u10DD\u10EE\u10D4\u10E0\u10EE\u10D3\u10D0. \u10E1\u10EA\u10D0\u10D3\u10D4\u10D7 \u10D7\u10D0\u10D5\u10D8\u10D3\u10D0\u10DC.',
       fillAllFields: '\u10D2\u10D7\u10EE\u10DD\u10D5\u10D7 \u10E8\u10D4\u10D0\u10D5\u10E1\u10DD\u10D7 \u10E7\u10D5\u10D4\u10DA\u10D0 \u10E1\u10D0\u10D5\u10D0\u10DA\u10D3\u10D4\u10D1\u10E3\u10DA\u10DD \u10D5\u10D4\u10DA\u10D8',
       submitAndLogin: '\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0 \u10D3\u10D0 \u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0',
+      estimatedPrice: '\u10E1\u10D0\u10D5\u10D0\u10E0\u10D0\u10E3\u10D3\u10DD \u10E4\u10D0\u10E1\u10D8',
     },
 
     // ===== SETTINGS =====
@@ -297,6 +315,17 @@ export const translations: Record<Locale, TranslationDict> = {
       userId: '\u10DB\u10DD\u10DB\u10EE\u10DB\u10D0\u10E0\u10D4\u10D1\u10DA\u10D8\u10E1 ID',
       roleCustomer: '\u10DB\u10DD\u10DB\u10EE\u10DB\u10D0\u10E0\u10D4\u10D1\u10D4\u10DA\u10D8',
       roleCraftsman: '\u10EE\u10D4\u10DA\u10DD\u10E1\u10D0\u10DC\u10D8',
+      portfolio: '\u10DE\u10DD\u10E0\u10E2\u10E4\u10DD\u10DA\u10D8\u10DD',
+      portfolioDesc: '\u10D0\u10E2\u10D5\u10D8\u10E0\u10D7\u10D4\u10D7 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10E8\u10D4\u10E1\u10E0\u10E3\u10DA\u10D4\u10D1\u10E3\u10DA\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8\u10E1 \u10E4\u10DD\u10E2\u10DD\u10D4\u10D1\u10D8',
+      verification: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D0',
+      verificationDesc: '\u10D0\u10E2\u10D5\u10D8\u10E0\u10D7\u10D4\u10D7 \u10DE\u10D8\u10E0\u10D0\u10D3\u10DD\u10D1\u10D8\u10E1 \u10DB\u10DD\u10EC\u10DB\u10DD\u10D1\u10D0 \u10D0\u10DC \u10E1\u10D4\u10E0\u10E2\u10D8\u10E4\u10D8\u10D9\u10D0\u10E2\u10D8 \u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D8\u10E1\u10D7\u10D5\u10D8\u10E1',
+      verificationNone: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D0 \u10D0\u10E0 \u10D0\u10E0\u10D8\u10E1 \u10DB\u10DD\u10D7\u10EE\u10DD\u10D5\u10DC\u10D8\u10DA\u10D8',
+      verificationPending: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D0 \u10DB\u10DD\u10DA\u10DD\u10D3\u10D8\u10DC\u10E8\u10D8\u10D0',
+      verificationApproved: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10EA\u10D8\u10E0\u10D4\u10D1\u10E3\u10DA\u10D8',
+      verificationDenied: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D0 \u10E3\u10D0\u10E0\u10E7\u10DD\u10E4\u10D8\u10DA\u10D8\u10D0',
+      uploadDocument: '\u10D3\u10DD\u10D9\u10E3\u10DB\u10D4\u10DC\u10E2\u10D8\u10E1 \u10D0\u10E2\u10D5\u10D8\u10E0\u10D7\u10D5\u10D0',
+      schedule: '\u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10D2\u10D0\u10DC\u10E0\u10D8\u10D2\u10D8',
+      scheduleDesc: '\u10DB\u10D8\u10E3\u10D7\u10D8\u10D7\u10D4\u10D7 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD \u10E1\u10D0\u10D0\u10D7\u10D4\u10D1\u10D8',
     },
 
     // ===== FAVORITES =====
@@ -478,6 +507,10 @@ export const translations: Record<Locale, TranslationDict> = {
         title: 'გათბობა-გაგრილების სერვისი თბილისში',
         description: 'კონდიციონერის მონტაჟი, წყლის გამაცხელებლის შეკეთება, ცენტრალური გათბობის ქვაბის მომსახურება. პროფესიონალური კლიმატ-კონტროლის სერვისი თბილისში.',
       },
+      finisher: {
+        title: 'მოპირკეთების სერვისი თბილისში',
+        description: 'კაფელ-მეტლახის დაგება, შპალერის გაკვრა და სხვა მოსაპირკეთებელი სამუშაოები. პროფესიონალური მოპირკეთებლები თბილისში — სწრაფად, ხარისხიანად და ზუსტი შესრულებით.',
+      },
     },
 
     // Sub-category one-liners
@@ -537,6 +570,15 @@ export const translations: Record<Locale, TranslationDict> = {
         kondicioneri: 'კონდიციონერის შეძენა, მონტაჟი, შეკეთება და ტექნიკური მომსახურება',
         gamacxelebeli: 'ელექტრო და გაზის წყლის გამაცხელებლის დაყენება და შეკეთება',
         qvabi: 'გათბობის ქვაბის მონტაჟი, დიაგნოსტიკა, შეკეთება და გამოცვლა',
+      },
+      finisher: {
+        kafelMetlakhi: 'სააბაზანოს, სამზარეულოს ან იატაკის კაფელ-მეტლახის პროფესიონალური დაგება',
+        shpalerisGakvra: 'შპალერის გაფხეკვა, კედლის მომზადება და ახალი შპალერის ზუსტი გაკვრა',
+        retchva: 'კედლების და ჭერის შეღებვა — შიდა და გარე საღებავების პროფესიონალური დატანა',
+        shebatgvra: 'კედლების შებათქვა, გასწორება და საფუძვლის მომზადება შემდგომი დამუშავებისთვის',
+        gipsokartoni: 'გიფსოკარტონის კედლების, ჭერის და დანაყოფების მონტაჟი — მშრალი მშენებლობა',
+        fasadi: 'შენობის ფასადის მოწყობა, დათბუნება და გარე მოპირკეთება',
+        laminati: 'ლამინატის იატაკის დაგება — ხარისხიანი შეერთება და ზუსტი მორგება',
       },
     },
 
@@ -598,6 +640,15 @@ export const translations: Record<Locale, TranslationDict> = {
         gamacxelebeli: '\u10D3\u10D4\u10DC\u10D8\u10E1 \u10D3\u10D0 \u10D2\u10D0\u10D6\u10D8\u10E1 \u10EC\u10E7\u10DA\u10D8\u10E1 \u10D2\u10D0\u10DB\u10D0\u10EA\u10EE\u10D4\u10DA\u10D4\u10D1\u10DA\u10D8\u10E1 \u10DB\u10DD\u10DC\u10E2\u10D0\u10DF\u10D8 \u10D3\u10D0 \u10E8\u10D4\u10D9\u10D4\u10D7\u10D4\u10D1\u10D0',
         qvabi: '\u10EA\u10D4\u10DC\u10E2\u10E0\u10D0\u10DA\u10E3\u10E0\u10D8 \u10D2\u10D0\u10D7\u10D1\u10DD\u10D1\u10D8\u10E1 \u10E5\u10D5\u10D0\u10D1\u10D8\u10E1 \u10DB\u10DD\u10DC\u10E2\u10D0\u10DF\u10D8, \u10E8\u10D4\u10D9\u10D4\u10D7\u10D4\u10D1\u10D0 \u10D3\u10D0 \u10E8\u10D4\u10EA\u10D5\u10DA\u10D0',
       },
+      finisher: {
+        kafelMetlakhi: 'კაფელ-მეტლახის დაგება',
+        shpalerisGakvra: 'შპალერის გაკვრა',
+        retchva: 'რეცხვა/შეღებვა',
+        shebatgvra: 'შებათქვა',
+        gipsokartoni: 'გიფსოკარტონის მონტაჟი',
+        fasadi: 'ფასადის სამუშაოები',
+        laminati: 'ლამინატის დაგება',
+      },
     },
 
     // ===== IMAGE UPLOAD =====
@@ -621,6 +672,17 @@ export const translations: Record<Locale, TranslationDict> = {
       copyright: '\u10E7\u10D5\u10D4\u10DA\u10D0 \u10E3\u10E4\u10DA\u10D4\u10D1\u10D0 \u10D3\u10D0\u10EA\u10E3\u10DA\u10D8\u10D0.',
       termsLink: '\u10DB\u10DD\u10DB\u10E1\u10D0\u10EE\u10E3\u10E0\u10D4\u10D1\u10D8\u10E1 \u10DE\u10D8\u10E0\u10DD\u10D1\u10D4\u10D1\u10D8',
       privacyLink: '\u10D9\u10DD\u10DC\u10E4\u10D8\u10D3\u10D4\u10DC\u10EA\u10D8\u10D0\u10DA\u10E3\u10E0\u10DD\u10D1\u10D0',
+    },
+
+    // ===== DAYS =====
+    days: {
+      mon: '\u10DD\u10E0\u10E8\u10D0\u10D1\u10D0\u10D7\u10D8',
+      tue: '\u10E1\u10D0\u10DB\u10E8\u10D0\u10D1\u10D0\u10D7\u10D8',
+      wed: '\u10DD\u10D7\u10EE\u10E8\u10D0\u10D1\u10D0\u10D7\u10D8',
+      thu: '\u10EE\u10E3\u10D7\u10E8\u10D0\u10D1\u10D0\u10D7\u10D8',
+      fri: '\u10DE\u10D0\u10E0\u10D0\u10E1\u10D9\u10D4\u10D5\u10D8',
+      sat: '\u10E8\u10D0\u10D1\u10D0\u10D7\u10D8',
+      sun: '\u10D9\u10D5\u10D8\u10E0\u10D0',
     },
 
     // ===== ADMIN PANEL =====
@@ -697,6 +759,12 @@ export const translations: Record<Locale, TranslationDict> = {
       forceStatus: '\u10E1\u10E2\u10D0\u10E2\u10E3\u10E1\u10D8\u10E1 \u10E8\u10D4\u10EA\u10D5\u10DA\u10D0',
       allTrades: '\u10E7\u10D5\u10D4\u10DA\u10D0 \u10E1\u10DE\u10D4\u10EA\u10D8\u10D0\u10DA\u10DD\u10D1\u10D0',
       notVerified: '\u10D0\u10E0\u10D0\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10EA\u10D8\u10E0\u10D4\u10D1\u10E3\u10DA\u10D8',
+      verifications: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D4\u10D1\u10D8',
+      approve: '\u10D3\u10D0\u10DB\u10E2\u10D9\u10D8\u10EA\u10D4\u10D1\u10D0',
+      deny: '\u10E3\u10D0\u10E0\u10E7\u10DD\u10E4\u10D0',
+      denyReason: '\u10E3\u10D0\u10E0\u10E7\u10DD\u10E4\u10D8\u10E1 \u10DB\u10D8\u10D6\u10D4\u10D6\u10D8',
+      noVerifications: '\u10DB\u10DD\u10DA\u10DD\u10D3\u10D8\u10DC\u10E8\u10D8 \u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D4\u10D1\u10D8 \u10D0\u10E0 \u10D0\u10E0\u10D8\u10E1',
+      viewDocument: '\u10D3\u10DD\u10D9\u10E3\u10DB\u10D4\u10DC\u10E2\u10D8\u10E1 \u10DC\u10D0\u10EE\u10D5\u10D0',
     },
 
     // ===== MESSAGES =====
@@ -740,6 +808,7 @@ export const translations: Record<Locale, TranslationDict> = {
       drainCleaning: 'Drain Cleaning',
       handyman: 'General Handyman',
       hvac: 'Heating & Cooling',
+      finisher: 'Finisher',
       all: 'All',
     },
 
@@ -764,6 +833,15 @@ export const translations: Record<Locale, TranslationDict> = {
       titleHighlight: 'in Tbilisi',
       subtitle: 'Plumber, electrician, carpenter \u2014 book now',
       nServices: 'services',
+      badge: "Tbilisi's trusted craftsmen",
+      searchPlaceholder: 'What do you need help with?',
+      search: 'Search',
+      trustVerified: '120+ verified pros',
+      trustFree: 'Free quotes',
+      trustRated: 'Rated by real customers',
+      popularServices: 'Popular services',
+      chooseCategory: 'Choose a category to get started',
+      viewAll: 'View all',
     },
 
     howItWorks: {
@@ -781,6 +859,9 @@ export const translations: Record<Locale, TranslationDict> = {
       title: 'Need a Service?',
       findCraftsman: 'Find a Craftsman',
       postJob: 'Post a Job',
+      craftsmanTitle: 'Are you a craftsman?',
+      craftsmanSubtitle: 'Join CraftNow and start getting clients today',
+      registerCraftsman: 'Register as Craftsman',
     },
 
     login: {
@@ -828,6 +909,8 @@ export const translations: Record<Locale, TranslationDict> = {
       found: 'Found',
       craftsmenCount: 'craftsmen',
       featured: 'Top Craftsmen',
+      verified: 'Verified',
+      viewProfile: 'View Profile',
     },
 
     craftsmanProfile: {
@@ -847,6 +930,8 @@ export const translations: Record<Locale, TranslationDict> = {
       ratingLabel: 'Rating',
       commentOptional: 'Comment (optional)',
       commentPlaceholder: 'Write about your experience...',
+      portfolio: 'Portfolio',
+      schedule: 'Work Schedule',
     },
 
     booking: {
@@ -959,6 +1044,7 @@ export const translations: Record<Locale, TranslationDict> = {
       requestFailed: 'Failed to send request. Please try again.',
       fillAllFields: 'Please fill in all required fields',
       submitAndLogin: 'Login and Submit',
+      estimatedPrice: 'Estimated price',
     },
 
     settings: {
@@ -991,6 +1077,17 @@ export const translations: Record<Locale, TranslationDict> = {
       userId: 'User ID',
       roleCustomer: 'Customer',
       roleCraftsman: 'Craftsman',
+      portfolio: 'Portfolio',
+      portfolioDesc: 'Upload photos of your completed work',
+      verification: 'Verification',
+      verificationDesc: 'Upload your ID or certificate for verification',
+      verificationNone: 'Verification not requested',
+      verificationPending: 'Verification pending',
+      verificationApproved: 'Verified',
+      verificationDenied: 'Verification denied',
+      uploadDocument: 'Upload Document',
+      schedule: 'Work Schedule',
+      scheduleDesc: 'Set your working hours',
     },
 
     favorites: {
@@ -1160,6 +1257,10 @@ export const translations: Record<Locale, TranslationDict> = {
         title: 'Heating & Cooling Services in Tbilisi',
         description: 'AC installation, water heater repair, central heating boiler service. Professional climate control services in Tbilisi.',
       },
+      finisher: {
+        title: 'Finishing Services in Tbilisi',
+        description: 'Tile & mosaic laying, wallpaper hanging and other finishing work. Professional finishers in Tbilisi — precise, clean, and reliable craftsmanship.',
+      },
     },
 
     subDescriptions: {
@@ -1218,6 +1319,15 @@ export const translations: Record<Locale, TranslationDict> = {
         kondicioneri: 'AC purchase, installation, repair and maintenance',
         gamacxelebeli: 'Electric and gas water heater installation and repair',
         qvabi: 'Heating boiler installation, diagnostics, repair and replacement',
+      },
+      finisher: {
+        kafelMetlakhi: 'Professional tile and mosaic laying for bathrooms, kitchens and floors',
+        shpalerisGakvra: 'Wallpaper removal, wall prep and precise application of new wallpaper',
+        retchva: 'Interior and exterior wall and ceiling painting with professional finish',
+        shebatgvra: 'Wall plastering, leveling and surface preparation for further finishing',
+        gipsokartoni: 'Drywall (plasterboard) walls, ceilings and partition installation',
+        fasadi: 'Building facade work — insulation, rendering and exterior cladding',
+        laminati: 'Laminate flooring installation — clean joints and precise fitting',
       },
     },
 
@@ -1278,6 +1388,15 @@ export const translations: Record<Locale, TranslationDict> = {
         gamacxelebeli: 'Electric & Gas Water Heater Installation & Repair',
         qvabi: 'Central Heating Boiler Installation, Repair & Replacement',
       },
+      finisher: {
+        kafelMetlakhi: 'Tile & Mosaic Work',
+        shpalerisGakvra: 'Wallpaper Hanging',
+        retchva: 'Painting',
+        shebatgvra: 'Plastering',
+        gipsokartoni: 'Drywall Installation',
+        fasadi: 'Facade Work',
+        laminati: 'Laminate Flooring',
+      },
     },
 
     imageUpload: {
@@ -1299,6 +1418,17 @@ export const translations: Record<Locale, TranslationDict> = {
       copyright: 'All rights reserved.',
       termsLink: 'Terms of Service',
       privacyLink: 'Privacy Policy',
+    },
+
+    // ===== DAYS =====
+    days: {
+      mon: 'Monday',
+      tue: 'Tuesday',
+      wed: 'Wednesday',
+      thu: 'Thursday',
+      fri: 'Friday',
+      sat: 'Saturday',
+      sun: 'Sunday',
     },
 
     // ===== ADMIN PANEL =====
@@ -1375,6 +1505,12 @@ export const translations: Record<Locale, TranslationDict> = {
       forceStatus: 'Force Status',
       allTrades: 'All Trades',
       notVerified: 'Not Verified',
+      verifications: 'Verifications',
+      approve: 'Approve',
+      deny: 'Deny',
+      denyReason: 'Denial reason',
+      noVerifications: 'No pending verifications',
+      viewDocument: 'View Document',
     },
 
     // ===== MESSAGES =====

@@ -37,13 +37,13 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 page-glow">
+    <div className="min-h-screen flex items-center justify-center px-4">
       <GlassCard className="max-w-md w-full p-8">
-        <h1 className="text-3xl font-bold gradient-text mb-2">{t('login.title')}</h1>
-        <p className="text-slate-400 mb-6">{t('login.subtitle')}</p>
+        <h1 className="text-3xl font-extrabold text-stone-900 dark:text-stone-100 mb-2">{t('login.title')}</h1>
+        <p className="text-stone-500 dark:text-stone-400 mb-6">{t('login.subtitle')}</p>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+          <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm">
             {error}
           </div>
         )}
@@ -69,9 +69,9 @@ function LoginForm() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-400">
+        <p className="mt-6 text-center text-sm text-stone-500 dark:text-stone-400">
           {t('login.noAccount')}{' '}
-          <Link href="/auth/register" className="text-amber-400 hover:text-amber-300 transition-colors">
+          <Link href="/auth/register" className="text-amber-600 dark:text-amber-400 hover:text-amber-500 transition-colors">
             {t('nav.register')}
           </Link>
         </p>

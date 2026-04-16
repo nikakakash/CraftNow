@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
-import { GlassCard } from '@/components/ui/GlassCard';
 
 function ChevronIcon({ open }: { open: boolean }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className={`h-5 w-5 text-amber-400 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+      className={`h-5 w-5 text-amber-600 dark:text-amber-400 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
       fill="none"
       viewBox="0 0 24 24"
       stroke="currentColor"
@@ -57,10 +56,10 @@ export default function FAQPage() {
     <main className="min-h-screen pt-24 pb-16 px-4 md:px-8">
       <div className="max-w-3xl mx-auto">
         <section className="text-center mb-12">
-          <h1 className="text-4xl md:text-5xl font-extrabold gradient-text mb-4">
+          <h1 className="text-4xl md:text-5xl text-stone-900 dark:text-stone-100 font-extrabold mb-4">
             {t('faq.title')}
           </h1>
-          <p className="text-slate-400 text-lg">
+          <p className="text-stone-500 dark:text-stone-400 text-lg">
             {t('faq.subtitle')}
           </p>
         </section>
@@ -68,9 +67,9 @@ export default function FAQPage() {
         <div className="space-y-10">
           {FAQ_SECTIONS.map((section) => (
             <section key={section.title}>
-              <h2 className="text-xl font-bold text-white mb-4">{section.title}</h2>
-              <GlassCard className="p-0 overflow-hidden">
-                <div className="divide-y divide-white/5">
+              <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100 mb-4">{section.title}</h2>
+              <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-0 overflow-hidden">
+                <div className="divide-y divide-stone-200 dark:divide-stone-700">
                   {section.items.map((item, idx) => {
                     const key = `${section.title}-${idx}`;
                     const isOpen = !!openItems[key];
@@ -80,8 +79,8 @@ export default function FAQPage() {
                           onClick={() => toggle(key)}
                           className={`w-full flex items-center justify-between px-6 py-4 text-left transition-colors duration-200 ${
                             isOpen
-                              ? 'text-amber-400'
-                              : 'text-slate-200 hover:text-white'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-stone-700 dark:text-stone-300 hover:text-stone-900 dark:hover:text-stone-100'
                           }`}
                         >
                           <span className="font-medium pr-4">{item.q}</span>
@@ -92,7 +91,7 @@ export default function FAQPage() {
                             isOpen ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'
                           }`}
                         >
-                          <p className="px-6 pb-4 text-slate-400 text-sm leading-relaxed">
+                          <p className="px-6 pb-4 text-stone-500 dark:text-stone-400 text-sm leading-relaxed">
                             {item.a}
                           </p>
                         </div>
@@ -100,7 +99,7 @@ export default function FAQPage() {
                     );
                   })}
                 </div>
-              </GlassCard>
+              </div>
             </section>
           ))}
         </div>

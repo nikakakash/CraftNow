@@ -23,17 +23,17 @@ export default function NewJobPage() {
     {
       value: UrgencyLevel.Flexible,
       labelKey: 'urgency.flexible',
-      color: 'border-slate-500/50 bg-slate-500/10 text-slate-400',
+      color: 'border-stone-300 bg-stone-50 text-stone-500',
     },
     {
       value: UrgencyLevel.Within3Days,
       labelKey: 'urgency.within3days',
-      color: 'border-amber-500/50 bg-amber-500/10 text-amber-400',
+      color: 'border-amber-300 bg-amber-50 text-amber-600',
     },
     {
       value: UrgencyLevel.Urgent,
       labelKey: 'urgency.urgent',
-      color: 'border-red-500/50 bg-red-500/10 text-red-400',
+      color: 'border-red-300 bg-red-50 text-red-600',
     },
   ];
 
@@ -57,7 +57,7 @@ export default function NewJobPage() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen page-glow flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
@@ -69,10 +69,10 @@ export default function NewJobPage() {
 
   if (user.role !== UserRole.Customer) {
     return (
-      <div className="min-h-screen page-glow flex items-center justify-center px-4">
+      <div className="min-h-screen flex items-center justify-center px-4">
         <GlassCard className="p-8 text-center max-w-md" hover={false}>
           <div className="text-5xl mb-4">{'\u26A0\uFE0F'}</div>
-          <p className="text-slate-300 text-lg">
+          <p className="text-stone-700 dark:text-stone-300 text-lg">
             {t('jobNew.onlyCustomers')}
           </p>
         </GlassCard>
@@ -125,13 +125,13 @@ export default function NewJobPage() {
 
   if (success) {
     return (
-      <div className="min-h-screen page-glow flex items-center justify-center px-4">
+      <div className="min-h-screen flex items-center justify-center px-4">
         <GlassCard className="p-8 text-center max-w-md" hover={false}>
           <div className="text-5xl mb-4">{'\u2705'}</div>
-          <h2 className="text-xl font-bold text-white mb-2">
+          <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100 mb-2">
             {t('jobNew.successTitle')}
           </h2>
-          <p className="text-slate-400 text-sm">
+          <p className="text-stone-500 dark:text-stone-400 text-sm">
             {t('jobNew.successRedirect')}
           </p>
         </GlassCard>
@@ -140,21 +140,21 @@ export default function NewJobPage() {
   }
 
   return (
-    <div className="min-h-screen page-glow py-8 px-4">
+    <div className="min-h-screen py-8 px-4">
       <div className="max-w-2xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold gradient-text">
+          <h1 className="text-3xl font-extrabold text-stone-900 dark:text-stone-100">
             {t('jobNew.title')}
           </h1>
-          <p className="text-slate-400 mt-1">
+          <p className="text-stone-500 dark:text-stone-400 mt-1">
             {t('jobNew.subtitle')}
           </p>
         </div>
 
         {/* Error */}
         {error && (
-          <div className="mb-6 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+          <div className="mb-6 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm">
             {error}
           </div>
         )}
@@ -164,7 +164,7 @@ export default function NewJobPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-6">
             {/* Trade selection */}
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-3">
+              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-3">
                 {t('jobNew.selectTrade')}
               </label>
               <div className="grid grid-cols-3 gap-3">
@@ -177,8 +177,8 @@ export default function NewJobPage() {
                       onClick={() => setSelectedTrade(trade)}
                       className={`p-4 rounded-xl border text-center transition-all duration-300 ${
                         isSelected
-                          ? 'border-amber-500/50 bg-amber-500/10 text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.1)]'
-                          : 'border-navy-700 bg-navy-800 text-slate-400 hover:border-amber-500/30'
+                          ? 'border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.1)]'
+                          : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:border-amber-500/30'
                       }`}
                     >
                       <span className="text-2xl block mb-1">
@@ -204,7 +204,7 @@ export default function NewJobPage() {
 
             {/* Photos */}
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-3">
+              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-3">
                 {t('jobNew.photos')}
               </label>
               <ImageUpload
@@ -227,7 +227,7 @@ export default function NewJobPage() {
 
             {/* Preferred Date & Time */}
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-1.5">
+              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
                 {t('common.preferredDate')}
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -239,7 +239,7 @@ export default function NewJobPage() {
                     setPreferredDate(e.target.value ? `${e.target.value}T${time}` : '');
                   }}
                   min={new Date().toISOString().split('T')[0]}
-                  className="w-full px-4 py-3 bg-navy-800 border border-navy-600 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300"
+                  className="w-full px-4 py-3 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all duration-300"
                 />
                 <input
                   type="time"
@@ -248,14 +248,14 @@ export default function NewJobPage() {
                     const date = preferredDate.split('T')[0] || new Date().toISOString().split('T')[0];
                     setPreferredDate(e.target.value ? `${date}T${e.target.value}` : preferredDate);
                   }}
-                  className="w-full px-4 py-3 bg-navy-800 border border-navy-600 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300"
+                  className="w-full px-4 py-3 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all duration-300"
                 />
               </div>
             </div>
 
             {/* Urgency */}
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-3">
+              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-3">
                 {t('jobNew.urgencyLabel')}
               </label>
               <div className="grid grid-cols-3 gap-3">
@@ -269,7 +269,7 @@ export default function NewJobPage() {
                       className={`p-3 rounded-xl border text-center text-sm font-medium transition-all duration-300 ${
                         isSelected
                           ? `${opt.color} shadow-lg`
-                          : 'border-navy-700 bg-navy-800 text-slate-400 hover:border-slate-500/30'
+                          : 'border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-stone-500 dark:text-stone-400 hover:border-stone-400'
                       }`}
                     >
                       {t(opt.labelKey)}

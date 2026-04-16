@@ -12,6 +12,7 @@ const navItems = [
   { key: 'bookings', href: '/admin/bookings', icon: '\uD83D\uDCCB' },
   { key: 'jobs', href: '/admin/jobs', icon: '\uD83D\uDCBC' },
   { key: 'reviews', href: '/admin/reviews', icon: '\u2B50' },
+  { key: 'verifications', href: '/admin/verifications', icon: '\u2713' },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -59,14 +60,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         />
       )}
 
-      {/* Sidebar */}
+      {/* Sidebar - already dark themed */}
       <aside
-        className={`fixed top-0 left-0 z-50 h-full w-64 bg-navy-900 border-r border-white/5 flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto ${
+        className={`fixed top-0 left-0 z-50 h-full w-64 bg-stone-900 border-r border-stone-800 flex flex-col transition-transform duration-300 lg:translate-x-0 lg:static lg:z-auto ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Logo */}
-        <div className="p-6 border-b border-white/5">
+        <div className="p-6 border-b border-stone-800">
           <h1 className="text-xl font-bold bg-gradient-to-r from-amber-400 to-amber-600 bg-clip-text text-transparent">
             {t('admin.title')}
           </h1>
@@ -81,8 +82,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               onClick={() => setSidebarOpen(false)}
               className={`flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors ${
                 isActive(item.href)
-                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+                  ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                  : 'text-stone-400 hover:bg-white/5 hover:text-white'
               }`}
             >
               <span className="text-lg">{item.icon}</span>
@@ -92,10 +93,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </nav>
 
         {/* Bottom actions */}
-        <div className="p-4 border-t border-white/5 space-y-2">
+        <div className="p-4 border-t border-stone-800 space-y-2">
           <Link
             href="/"
-            className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm text-slate-400 hover:bg-white/5 hover:text-white transition-colors"
+            className="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm text-stone-400 hover:bg-white/5 hover:text-white transition-colors"
           >
             <span>&#8592;</span>
             <span>{t('admin.backToSite')}</span>
@@ -113,10 +114,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Main content */}
       <div className="flex-1 flex flex-col min-h-screen min-w-0">
         {/* Mobile header */}
-        <header className="lg:hidden flex items-center justify-between p-4 border-b border-white/5 bg-navy-900/80 backdrop-blur-sm sticky top-16 z-30">
+        <header className="lg:hidden flex items-center justify-between p-4 border-b border-stone-200 dark:border-stone-800 bg-white/80 dark:bg-stone-800/80 backdrop-blur-sm sticky top-16 z-30">
           <button
             onClick={() => setSidebarOpen(true)}
-            className="p-2 rounded-lg hover:bg-white/5 text-slate-300"
+            className="p-2 rounded-lg hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-700 dark:text-stone-300"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />

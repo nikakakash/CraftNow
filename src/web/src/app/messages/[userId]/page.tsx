@@ -158,24 +158,24 @@ export default function ChatPage() {
 
   if (authLoading || (!user && !authLoading)) {
     return (
-      <div className="min-h-screen flex items-center justify-center page-glow">
+      <div className="min-h-screen flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
   }
 
   return (
-    <div className="page-glow flex flex-col max-w-3xl mx-auto" style={{ height: 'calc(100vh - 4rem)' }}>
+    <div className="flex flex-col max-w-3xl mx-auto" style={{ height: 'calc(100vh - 4rem)' }}>
       {/* Header */}
-      <div className="shrink-0 bg-navy-900/90 backdrop-blur-lg border-b border-white/5 px-4 py-3">
+      <div className="shrink-0 bg-white dark:bg-stone-800/80 border-b border-[#e8e2d6] dark:border-stone-800 px-4 py-3">
         <div className="flex items-center gap-3">
           <Link
             href="/messages"
-            className="text-slate-400 hover:text-white transition-colors text-sm shrink-0"
+            className="text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors text-sm shrink-0"
           >
             {t('messages.backToMessages')}
           </Link>
-          <div className="w-px h-6 bg-white/10" />
+          <div className="w-px h-6 bg-stone-300 dark:bg-stone-700" />
           {otherUserPhoto ? (
             <img
               src={imageUrl(otherUserPhoto)}
@@ -183,11 +183,11 @@ export default function ChatPage() {
               className="w-8 h-8 rounded-full object-cover shrink-0"
             />
           ) : otherUserName ? (
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-navy-900 font-bold text-xs shrink-0">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-white font-bold text-xs shrink-0">
               {getInitials(otherUserName)}
             </div>
           ) : null}
-          <span className="text-white font-medium truncate">
+          <span className="text-stone-900 dark:text-stone-100 font-medium truncate">
             {otherUserName || t('messages.title')}
           </span>
         </div>
@@ -206,7 +206,7 @@ export default function ChatPage() {
         >
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center py-20">
-              <p className="text-slate-500 text-sm">{t('messages.startConversation')}</p>
+              <p className="text-stone-400 dark:text-stone-500 text-sm">{t('messages.startConversation')}</p>
             </div>
           )}
 
@@ -220,14 +220,14 @@ export default function ChatPage() {
                 <div
                   className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${
                     isOwn
-                      ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-navy-900'
-                      : 'bg-white/5 border border-white/10 text-slate-200'
+                      ? 'bg-stone-900 text-white'
+                      : 'bg-white dark:bg-stone-800 border border-[#e8e2d6] dark:border-stone-700 text-stone-900 dark:text-stone-100'
                   }`}
                 >
                   <p className="text-sm whitespace-pre-wrap break-words">{msg.content}</p>
                   <p
                     className={`text-[10px] mt-1 ${
-                      isOwn ? 'text-amber-900/60' : 'text-slate-500'
+                      isOwn ? 'text-stone-400' : 'text-stone-400 dark:text-stone-500'
                     }`}
                   >
                     {formatMessageTime(msg.createdAt)}
@@ -242,7 +242,7 @@ export default function ChatPage() {
       )}
 
       {/* Input bar */}
-      <div className="shrink-0 bg-navy-900/90 backdrop-blur-lg border-t border-white/5 px-4 py-3">
+      <div className="shrink-0 bg-white dark:bg-stone-800/80 border-t border-[#e8e2d6] dark:border-stone-800 px-4 py-3">
         <div className="flex items-end gap-3">
           <textarea
             ref={textareaRef}
@@ -251,13 +251,13 @@ export default function ChatPage() {
             onKeyDown={handleKeyDown}
             placeholder={t('messages.typeMessage')}
             rows={1}
-            className="flex-1 bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 resize-none focus:outline-none focus:border-amber-500/50 transition-colors"
+            className="flex-1 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl px-4 py-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 resize-none focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-colors"
             style={{ maxHeight: '120px' }}
           />
           <button
             onClick={handleSend}
             disabled={!inputText.trim() || sending}
-            className="shrink-0 w-10 h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-navy-900 transition-colors"
+            className="shrink-0 w-10 h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-white transition-colors"
           >
             <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />

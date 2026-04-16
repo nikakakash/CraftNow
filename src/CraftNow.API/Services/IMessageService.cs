@@ -1,4 +1,5 @@
 using CraftNow.API.Models.DTOs.Messaging;
+using CraftNow.API.Models.Entities;
 
 namespace CraftNow.API.Services;
 
@@ -9,4 +10,6 @@ public interface IMessageService
     Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content);
     Task MarkAsReadAsync(Guid conversationId, Guid userId);
     Task<int> GetUnreadCountAsync(Guid userId);
+    Task<ApplicationUser?> GetUserAsync(Guid userId);
+    Task<bool> IsAdminAsync(Guid userId);
 }
