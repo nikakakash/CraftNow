@@ -260,5 +260,14 @@ export const api = {
       return apiFetch<PaginatedResponse<any>>(`/admin/reviews${qs ? `?${qs}` : ''}`);
     },
     deleteReview: (id: string) => apiFetch<void>(`/admin/reviews/${id}`, { method: 'DELETE' }),
+    verifications: (params?: { page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<AdminUserDto>>(`/admin/verifications${qs ? `?${qs}` : ''}`);
+    },
+    verifyDecision: (userId: string, data: { approved: boolean; reason?: string }) =>
+      apiFetch<void>(`/admin/users/${userId}/verify-decision`, { method: 'POST', body: JSON.stringify(data) }),
   },
 };

@@ -29,7 +29,7 @@ export default function AdminDashboard() {
 
   if (error || !stats) {
     return (
-      <div className="text-center py-20 text-red-400">
+      <div className="text-center py-20 text-red-600 dark:text-red-400">
         {error || t('admin.noData')}
       </div>
     );
@@ -52,30 +52,30 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold text-white">{t('admin.dashboard')}</h1>
+      <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.dashboard')}</h1>
 
       {/* Stats cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {statCards.map((card) => (
           <div
             key={card.label}
-            className="glass rounded-xl p-5 flex flex-col items-center text-center gap-2"
+            className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-5 flex flex-col items-center text-center gap-2"
           >
             <span className="text-2xl">{card.icon}</span>
-            <span className="text-3xl font-bold text-white">{card.value}</span>
-            <span className="text-sm text-slate-400">{card.label}</span>
+            <span className="text-3xl font-bold text-stone-900 dark:text-stone-100">{card.value}</span>
+            <span className="text-sm text-stone-500 dark:text-stone-400">{card.label}</span>
           </div>
         ))}
       </div>
 
       {/* Bookings by status */}
-      <div className="glass rounded-xl p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">{t('admin.bookingsByStatus')}</h2>
+      <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.bookingsByStatus')}</h2>
         <div className="space-y-3">
           {Object.entries(stats.bookingsByStatus).map(([status, count]) => (
             <div key={status} className="flex items-center gap-3">
-              <span className="text-sm text-slate-300 w-28 shrink-0">{status}</span>
-              <div className="flex-1 bg-white/5 rounded-full h-6 overflow-hidden">
+              <span className="text-sm text-stone-700 dark:text-stone-300 w-28 shrink-0">{status}</span>
+              <div className="flex-1 bg-stone-100 dark:bg-stone-800 rounded-full h-6 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-amber-500 to-amber-600 rounded-full transition-all duration-500 flex items-center justify-end pr-2"
                   style={{ width: `${Math.max((count / maxBookingCount) * 100, 5)}%` }}
@@ -89,13 +89,13 @@ export default function AdminDashboard() {
       </div>
 
       {/* Jobs by trade */}
-      <div className="glass rounded-xl p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">{t('admin.jobsByTrade')}</h2>
+      <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.jobsByTrade')}</h2>
         <div className="space-y-3">
           {Object.entries(stats.jobsByTrade).map(([trade, count]) => (
             <div key={trade} className="flex items-center gap-3">
-              <span className="text-sm text-slate-300 w-28 shrink-0">{trade}</span>
-              <div className="flex-1 bg-white/5 rounded-full h-6 overflow-hidden">
+              <span className="text-sm text-stone-700 dark:text-stone-300 w-28 shrink-0">{trade}</span>
+              <div className="flex-1 bg-stone-100 dark:bg-stone-800 rounded-full h-6 overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-blue-500 to-blue-600 rounded-full transition-all duration-500 flex items-center justify-end pr-2"
                   style={{ width: `${Math.max((count / maxTradeCount) * 100, 5)}%` }}
@@ -109,29 +109,29 @@ export default function AdminDashboard() {
       </div>
 
       {/* Recent users */}
-      <div className="glass rounded-xl p-6">
-        <h2 className="text-lg font-semibold text-white mb-4">{t('admin.recentUsers')}</h2>
+      <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
+        <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.recentUsers')}</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-white/10 text-slate-400">
-                <th className="text-left py-3 px-3">{t('admin.name')}</th>
-                <th className="text-left py-3 px-3">{t('admin.email')}</th>
-                <th className="text-left py-3 px-3">{t('admin.role')}</th>
-                <th className="text-left py-3 px-3">{t('admin.joined')}</th>
+              <tr className="border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400">
+                <th className="text-left py-3 px-3 bg-stone-50 dark:bg-stone-800">{t('admin.name')}</th>
+                <th className="text-left py-3 px-3 bg-stone-50 dark:bg-stone-800">{t('admin.email')}</th>
+                <th className="text-left py-3 px-3 bg-stone-50 dark:bg-stone-800">{t('admin.role')}</th>
+                <th className="text-left py-3 px-3 bg-stone-50 dark:bg-stone-800">{t('admin.joined')}</th>
               </tr>
             </thead>
             <tbody>
               {stats.recentUsers.map((user) => (
-                <tr key={user.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
-                  <td className="py-3 px-3 text-white">{user.fullName}</td>
-                  <td className="py-3 px-3 text-slate-300">{user.email}</td>
+                <tr key={user.id} className="border-b border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors">
+                  <td className="py-3 px-3 text-stone-900 dark:text-stone-100">{user.fullName}</td>
+                  <td className="py-3 px-3 text-stone-700 dark:text-stone-300">{user.email}</td>
                   <td className="py-3 px-3">
-                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-400">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400">
                       {user.role}
                     </span>
                   </td>
-                  <td className="py-3 px-3 text-slate-400">
+                  <td className="py-3 px-3 text-stone-500 dark:text-stone-400">
                     {new Date(user.createdAt).toLocaleDateString()}
                   </td>
                 </tr>

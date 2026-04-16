@@ -366,7 +366,7 @@ export default function DashboardPage() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen page-glow flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
@@ -380,14 +380,14 @@ export default function DashboardPage() {
   const tabs = isCustomer ? CUSTOMER_TABS : CRAFTSMAN_TABS;
 
   return (
-    <div className="min-h-screen page-glow py-8 px-4">
+    <div className="min-h-screen py-8 px-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl font-bold text-white">
+          <h1 className="text-3xl font-bold text-stone-900 dark:text-stone-100">
             {t('dashboard.title')}
           </h1>
-          <p className="text-slate-400 mt-1">
+          <p className="text-stone-500 dark:text-stone-400 mt-1">
             {t('dashboard.greeting')}{user.fullName}!
           </p>
         </div>

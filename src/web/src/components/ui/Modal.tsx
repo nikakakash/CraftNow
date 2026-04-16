@@ -27,16 +27,16 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 py-8">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+        className="fixed inset-0 bg-black/40"
         onClick={onClose}
       />
       {/* Content */}
-      <div className="relative z-10 w-full max-w-lg glass animate-scale-in p-6 my-auto">
+      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-stone-800/80 rounded-2xl shadow-xl dark:shadow-none dark:border dark:border-stone-700/50 animate-scale-in p-6 my-auto">
         <div className="flex items-center justify-between mb-4 sticky top-0">
-          <h2 className="text-lg font-bold text-slate-100">{title}</h2>
+          <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">{title}</h2>
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white transition-colors p-1"
+            className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors p-1"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

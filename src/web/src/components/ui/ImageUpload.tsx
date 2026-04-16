@@ -5,12 +5,13 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useLanguage } from '@/lib/i18n';
 import { Spinner } from './Spinner';
+import { Camera } from 'lucide-react';
 
 interface ImageUploadProps {
   onUpload: (url: string) => void;
   multiple?: boolean;
   onMultiUpload?: (urls: string[]) => void;
-  type?: 'profiles' | 'jobs';
+  type?: 'profiles' | 'jobs' | 'portfolio' | 'verifications';
   currentImage?: string;
   maxFiles?: number;
 }
@@ -60,7 +61,6 @@ export function ImageUpload({
       if (fileArray.length === 0) return;
 
       if (!multiple) {
-        // Single mode: replace
         const id = Math.random().toString(36).slice(2);
         const preview = URL.createObjectURL(fileArray[0]);
         const entry: UploadingFile = {
@@ -81,7 +81,6 @@ export function ImageUpload({
         return;
       }
 
-      // Multi mode
       const remaining = maxFiles - files.length;
       const toUpload = fileArray.slice(0, remaining);
       if (toUpload.length === 0) return;
@@ -153,7 +152,6 @@ export function ImageUpload({
 
   return (
     <div className="w-full">
-      {/* Drop zone */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -163,21 +161,20 @@ export function ImageUpload({
         onDrop={handleDrop}
         onClick={() => inputRef.current?.click()}
         className={cn(
-          'relative cursor-pointer transition-all duration-300 rounded-xl',
+          'relative cursor-pointer transition-all duration-200 rounded-xl',
           'border-2 border-dashed',
           dragOver
-            ? 'border-amber-500 bg-amber-500/10'
-            : 'border-navy-600 bg-navy-800/50 hover:border-amber-500/50',
+            ? 'border-amber-500 bg-amber-50'
+            : 'border-stone-300 bg-white hover:border-amber-500/50',
           !multiple && isSingleWithPreview
             ? 'w-32 h-32 rounded-full mx-auto overflow-hidden'
             : 'p-6'
         )}
       >
-        {/* Single mode with current/uploaded image */}
         {!multiple && isSingleWithPreview ? (
           <div className="w-full h-full relative">
             {files.length > 0 && files[0].status === 'uploading' ? (
-              <div className="w-full h-full flex items-center justify-center bg-navy-800">
+              <div className="w-full h-full flex items-center justify-center bg-stone-100">
                 <Spinner size="sm" />
               </div>
             ) : (
@@ -200,20 +197,19 @@ export function ImageUpload({
           </div>
         ) : !multiple && !isSingleWithPreview ? (
           <div className="text-center py-4">
-            <div className="text-3xl mb-2">{'📷'}</div>
-            <p className="text-slate-400 text-sm">
+            <Camera className="w-8 h-8 text-stone-400 mx-auto mb-2" />
+            <p className="text-stone-500 text-sm">
               {t('imageUpload.chooseOrDrop')}
             </p>
           </div>
         ) : (
-          /* Multi mode drop zone text */
           !hasImage || files.length < maxFiles ? (
             <div className="text-center py-2">
-              <div className="text-3xl mb-2">{'📷'}</div>
-              <p className="text-slate-400 text-sm">
+              <Camera className="w-8 h-8 text-stone-400 mx-auto mb-2" />
+              <p className="text-stone-500 text-sm">
                 {t('imageUpload.chooseOrDrop')}
               </p>
-              <p className="text-slate-500 text-xs mt-1">
+              <p className="text-stone-400 text-xs mt-1">
                 {t('imageUpload.maxFiles').replace('{n}', String(maxFiles))}
               </p>
             </div>
@@ -233,13 +229,12 @@ export function ImageUpload({
         }}
       />
 
-      {/* Multi mode: thumbnail grid */}
       {multiple && files.length > 0 && (
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-3 mt-4">
           {files.map((f) => (
             <div
               key={f.id}
-              className="relative aspect-square rounded-xl overflow-hidden border border-navy-600 bg-navy-800"
+              className="relative aspect-square rounded-xl overflow-hidden border border-[#e8e2d6] bg-stone-100"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -248,7 +243,7 @@ export function ImageUpload({
                 className="w-full h-full object-cover"
               />
               {f.status === 'uploading' && (
-                <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
+                <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                   <Spinner size="sm" />
                   <span className="text-white text-xs ml-1">
                     {t('imageUpload.uploading')}
@@ -257,7 +252,7 @@ export function ImageUpload({
               )}
               {f.status === 'error' && (
                 <div className="absolute inset-0 bg-red-500/30 flex items-center justify-center">
-                  <span className="text-red-300 text-xs">{t('imageUpload.errorText')}</span>
+                  <span className="text-red-600 text-xs">{t('imageUpload.errorText')}</span>
                 </div>
               )}
               {f.status === 'done' && (
@@ -267,9 +262,9 @@ export function ImageUpload({
                     e.stopPropagation();
                     handleRemove(f.id);
                   }}
-                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center text-xs hover:bg-red-500 transition-colors"
+                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center text-xs hover:bg-red-500 transition-colors"
                 >
-                  {'x'}
+                  x
                 </button>
               )}
             </div>

@@ -5,6 +5,7 @@ export enum TradeType {
   DrainCleaning = 4,
   Handyman = 5,
   HVAC = 6,
+  Finisher = 7,
 }
 
 export enum BookingStatus {
@@ -32,6 +33,13 @@ export enum UserRole {
   Customer = 1,
   Craftsman = 2,
   Admin = 3,
+}
+
+export enum VerificationStatus {
+  None = 0,
+  Pending = 1,
+  Approved = 2,
+  Denied = 3,
 }
 
 export enum UrgencyLevel {
@@ -76,6 +84,9 @@ export interface CraftsmanProfile {
   availabilityNote?: string;
   averageRating: number;
   reviewCount: number;
+  portfolioUrls: string[];
+  isVerified: boolean;
+  availabilitySchedule?: string;
 }
 
 export interface PaginatedResponse<T> {
@@ -95,6 +106,9 @@ export interface UpdateProfileRequest {
   profilePhotoUrl?: string;
   trades?: TradeType[];
   availabilityNote?: string;
+  portfolioUrls?: string[];
+  verificationDocumentUrl?: string;
+  availabilitySchedule?: string;
 }
 
 export interface ChangePasswordRequest {
@@ -217,6 +231,9 @@ export interface AdminUserDto {
   isVerified: boolean;
   profilePhotoUrl?: string;
   bio?: string;
+  verificationDocumentUrl?: string;
+  verificationStatus: string;
+  verificationDeniedReason?: string;
   createdAt: string;
   bookingsCount: number;
   jobsCount: number;
@@ -270,4 +287,10 @@ export interface MessageDto {
 export interface SendMessageRequest {
   recipientId: string;
   content: string;
+}
+
+export interface AvailableSlot {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
 }

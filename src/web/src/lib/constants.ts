@@ -15,8 +15,43 @@ export const TRADE_LABELS: Record<TradeType, string> = {
   [TradeType.DrainCleaning]: "\u10D9\u10D0\u10DC\u10D0\u10DA\u10D8\u10D6\u10D0\u10EA\u10D8\u10D8\u10E1 \u10D2\u10D0\u10EC\u10DB\u10D4\u10DC\u10D3\u10D0",
   [TradeType.Handyman]: "\u10E3\u10DC\u10D8\u10D5\u10D4\u10E0\u10E1\u10D0\u10DA\u10E3\u10E0\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8",
   [TradeType.HVAC]: "\u10D2\u10D0\u10D7\u10D1\u10DD\u10D1\u10D0-\u10D2\u10D0\u10D2\u10E0\u10D8\u10DA\u10D4\u10D1\u10D0",
+  [TradeType.Finisher]: "\u10DB\u10DD\u10DE\u10D8\u10E0\u10D9\u10D4\u10D7\u10D4\u10D1\u10D4\u10DA\u10D8",
 };
 
+/** Lucide icon names per trade — used by TradeIcon component */
+export const TRADE_ICON_NAMES: Record<TradeType, string> = {
+  [TradeType.Plumber]: "Droplets",
+  [TradeType.Electrician]: "Zap",
+  [TradeType.Carpenter]: "Hammer",
+  [TradeType.DrainCleaning]: "Pipette",
+  [TradeType.Handyman]: "Wrench",
+  [TradeType.HVAC]: "Thermometer",
+  [TradeType.Finisher]: "Paintbrush",
+};
+
+/** Background + stroke color per trade for icon containers */
+export const TRADE_ICON_COLORS: Record<TradeType, { bg: string; stroke: string }> = {
+  [TradeType.Plumber]: { bg: "bg-amber-100", stroke: "text-amber-600" },
+  [TradeType.Electrician]: { bg: "bg-blue-100", stroke: "text-blue-600" },
+  [TradeType.Carpenter]: { bg: "bg-red-100", stroke: "text-red-600" },
+  [TradeType.DrainCleaning]: { bg: "bg-yellow-100", stroke: "text-yellow-600" },
+  [TradeType.Handyman]: { bg: "bg-green-100", stroke: "text-green-600" },
+  [TradeType.HVAC]: { bg: "bg-purple-100", stroke: "text-purple-600" },
+  [TradeType.Finisher]: { bg: "bg-rose-100", stroke: "text-rose-600" },
+};
+
+/** Banner gradient colors per trade (for craftsman cards) */
+export const TRADE_BANNER_COLORS: Record<TradeType, string> = {
+  [TradeType.Plumber]: "from-amber-100 to-amber-200",
+  [TradeType.Electrician]: "from-blue-100 to-blue-200",
+  [TradeType.Carpenter]: "from-red-100 to-red-200",
+  [TradeType.DrainCleaning]: "from-yellow-100 to-yellow-200",
+  [TradeType.Handyman]: "from-green-100 to-green-200",
+  [TradeType.HVAC]: "from-purple-100 to-purple-200",
+  [TradeType.Finisher]: "from-rose-100 to-pink-200",
+};
+
+// Keep TRADE_ICONS for backward compatibility during migration
 export const TRADE_ICONS: Record<TradeType, string> = {
   [TradeType.Plumber]: "\uD83D\uDD27",
   [TradeType.Electrician]: "\u26A1",
@@ -24,6 +59,7 @@ export const TRADE_ICONS: Record<TradeType, string> = {
   [TradeType.DrainCleaning]: "\uD83D\uDEBF",
   [TradeType.Handyman]: "\uD83D\uDD28",
   [TradeType.HVAC]: "\u2744\uFE0F",
+  [TradeType.Finisher]: "\uD83C\uDFA8",
 };
 
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
@@ -48,28 +84,20 @@ export const BID_STATUS_LABELS: Record<BidStatus, string> = {
 };
 
 export const STATUS_COLORS: Record<number, string> = {
-  // BookingStatus / BidStatus / JobRequestStatus
-  // Pending (1) - amber
-  1: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
-  // Accepted (2) - emerald
-  2: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
-  // Rejected (3) - red
-  3: "bg-red-500/20 text-red-400 border border-red-500/30",
-  // Completed (4) - emerald
-  4: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
-  // Cancelled (5) - slate
-  5: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
+  1: "bg-amber-50 text-amber-600",
+  2: "bg-green-50 text-green-600",
+  3: "bg-red-50 text-red-600",
+  4: "bg-green-50 text-green-600",
+  5: "bg-stone-100 text-stone-500",
 };
 
-// Special override for JobRequestStatus.InProgress which is 2 but should be blue
 export const JOB_STATUS_COLORS: Record<JobRequestStatus, string> = {
-  [JobRequestStatus.Open]: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
-  [JobRequestStatus.InProgress]: "bg-blue-500/20 text-blue-400 border border-blue-500/30",
-  [JobRequestStatus.Completed]: "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30",
-  [JobRequestStatus.Cancelled]: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
+  [JobRequestStatus.Open]: "bg-amber-50 text-amber-600",
+  [JobRequestStatus.InProgress]: "bg-blue-50 text-blue-600",
+  [JobRequestStatus.Completed]: "bg-green-50 text-green-600",
+  [JobRequestStatus.Cancelled]: "bg-stone-100 text-stone-500",
 };
 
-/** Maps TradeType enum values to translation key suffixes */
 export const TRADE_KEYS: Record<TradeType, string> = {
   [TradeType.Plumber]: 'plumber',
   [TradeType.Electrician]: 'electrician',
@@ -77,6 +105,7 @@ export const TRADE_KEYS: Record<TradeType, string> = {
   [TradeType.DrainCleaning]: 'drainCleaning',
   [TradeType.Handyman]: 'handyman',
   [TradeType.HVAC]: 'hvac',
+  [TradeType.Finisher]: 'finisher',
 };
 
 export const ALL_TRADES: TradeType[] = [
@@ -86,6 +115,7 @@ export const ALL_TRADES: TradeType[] = [
   TradeType.DrainCleaning,
   TradeType.Handyman,
   TradeType.HVAC,
+  TradeType.Finisher,
 ];
 
 export const URGENCY_LABELS: Record<UrgencyLevel, string> = {
@@ -95,7 +125,7 @@ export const URGENCY_LABELS: Record<UrgencyLevel, string> = {
 };
 
 export const URGENCY_COLORS: Record<UrgencyLevel, string> = {
-  [UrgencyLevel.Flexible]: "bg-slate-500/20 text-slate-400 border border-slate-500/30",
-  [UrgencyLevel.Within3Days]: "bg-amber-500/20 text-amber-400 border border-amber-500/30",
-  [UrgencyLevel.Urgent]: "bg-red-500/20 text-red-400 border border-red-500/30",
+  [UrgencyLevel.Flexible]: "bg-stone-100 text-stone-500",
+  [UrgencyLevel.Within3Days]: "bg-amber-50 text-amber-600",
+  [UrgencyLevel.Urgent]: "bg-red-50 text-red-600",
 };

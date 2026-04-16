@@ -147,6 +147,17 @@ public class MessageService : IMessageService
             .CountAsync();
     }
 
+    public async Task<ApplicationUser?> GetUserAsync(Guid userId)
+    {
+        return await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+    }
+
+    public async Task<bool> IsAdminAsync(Guid userId)
+    {
+        return await _db.UserRoles
+            .AnyAsync(ur => ur.UserId == userId && _db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Admin"));
+    }
+
     private async Task<Conversation?> FindConversationAsync(Guid userId, Guid otherUserId)
     {
         return await _db.Conversations.FirstOrDefaultAsync(c =>

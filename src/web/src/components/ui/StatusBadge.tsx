@@ -6,7 +6,7 @@ import {
   STATUS_COLORS,
   JOB_STATUS_COLORS,
 } from "@/lib/constants";
-import type { BookingStatus, JobRequestStatus, BidStatus } from "@/lib/types";
+import type { JobRequestStatus } from "@/lib/types";
 
 interface StatusBadgeProps {
   status: number;
@@ -57,7 +57,7 @@ export function StatusBadge({ status, type }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium",
+        "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold",
         colors
       )}
     >

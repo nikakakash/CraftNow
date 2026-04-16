@@ -49,15 +49,15 @@ export default function MessagesPage() {
 
   if (authLoading || (!user && !authLoading)) {
     return (
-      <div className="min-h-screen flex items-center justify-center page-glow">
+      <div className="min-h-screen flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
   }
 
   return (
-    <div className="page-glow min-h-screen py-8 px-4 max-w-3xl mx-auto">
-      <h1 className="text-2xl md:text-3xl font-bold mb-8 animate-fade-in">
+    <div className="min-h-screen py-8 px-4 max-w-3xl mx-auto">
+      <h1 className="text-2xl md:text-3xl font-bold mb-8 text-stone-900 dark:text-stone-100 animate-fade-in">
         {t('messages.title')}
       </h1>
 
@@ -67,10 +67,10 @@ export default function MessagesPage() {
         </div>
       ) : conversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 animate-fade-in">
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-16 h-16 text-slate-600 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg xmlns="http://www.w3.org/2000/svg" className="w-16 h-16 text-stone-400 dark:text-stone-500 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
           </svg>
-          <p className="text-slate-400 text-lg">{t('messages.noMessages')}</p>
+          <p className="text-stone-500 dark:text-stone-400 text-lg">{t('messages.noMessages')}</p>
         </div>
       ) : (
         <div className="flex flex-col gap-3 animate-slide-up">
@@ -89,7 +89,7 @@ export default function MessagesPage() {
                     className="w-12 h-12 rounded-full object-cover shrink-0"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-navy-900 font-bold text-sm shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-white font-bold text-sm shrink-0">
                     {getInitials(conv.otherUserName)}
                   </div>
                 )}
@@ -97,15 +97,15 @@ export default function MessagesPage() {
                 {/* Content */}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-white font-medium truncate">
+                    <span className="text-stone-900 dark:text-stone-100 font-medium truncate">
                       {conv.otherUserName}
                     </span>
-                    <span className="text-slate-500 text-xs shrink-0">
+                    <span className="text-stone-400 dark:text-stone-500 text-xs shrink-0">
                       {timeAgo(conv.lastMessageAt, locale)}
                     </span>
                   </div>
                   {conv.lastMessage && (
-                    <p className="text-slate-400 text-sm mt-1 truncate">
+                    <p className="text-stone-500 dark:text-stone-400 text-sm mt-1 truncate">
                       {conv.lastMessage}
                     </p>
                   )}
@@ -113,7 +113,7 @@ export default function MessagesPage() {
 
                 {/* Unread badge */}
                 {conv.unreadCount > 0 && (
-                  <span className="w-6 h-6 bg-amber-500 rounded-full text-navy-900 text-xs font-bold flex items-center justify-center shrink-0">
+                  <span className="w-6 h-6 bg-amber-500 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0">
                     {conv.unreadCount > 9 ? '9+' : conv.unreadCount}
                   </span>
                 )}

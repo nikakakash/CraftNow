@@ -65,15 +65,15 @@ function JobsContent() {
   const selectedJob = jobs.find((j) => j.id === selectedJobId);
 
   return (
-    <div className="min-h-screen page-glow py-8 px-4">
+    <div className="min-h-screen py-8 px-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-white">
+            <h1 className="text-3xl font-bold text-stone-900 dark:text-stone-100">
               {t('jobs.title')}
             </h1>
-            <p className="text-slate-400 mt-1">
+            <p className="text-stone-500 dark:text-stone-400 mt-1">
               {t('jobs.subtitle')}
             </p>
           </div>
@@ -114,7 +114,7 @@ function JobsContent() {
                 {selectedJobId === job.id && selectedJob && (
                   <GlassCard className="p-6 animate-fade-in" hover={false}>
                     {/* Full description */}
-                    <p className="text-slate-300 text-sm mb-4 whitespace-pre-wrap">
+                    <p className="text-stone-700 dark:text-stone-300 text-sm mb-4 whitespace-pre-wrap">
                       {selectedJob.description}
                     </p>
 
@@ -122,24 +122,24 @@ function JobsContent() {
                     <div className="flex flex-wrap gap-4 mb-6 text-sm">
                       {selectedJob.budget && (
                         <div className="flex items-center gap-2">
-                          <span className="text-slate-500">
+                          <span className="text-stone-400 dark:text-stone-500">
                             {t('jobs.budget')}
                           </span>
-                          <span className="text-amber-400 font-semibold">
+                          <span className="text-amber-600 dark:text-amber-400 font-semibold">
                             {formatGEL(selectedJob.budget)}
                           </span>
                         </div>
                       )}
                       <div className="flex items-center gap-2">
-                        <span className="text-slate-500">
+                        <span className="text-stone-400 dark:text-stone-500">
                           {t('jobs.postedBy')}
                         </span>
-                        <span className="text-white">{selectedJob.customerName}</span>
+                        <span className="text-stone-900 dark:text-stone-100">{selectedJob.customerName}</span>
                       </div>
                       {selectedJob.preferredDate && (
                         <div className="flex items-center gap-2">
-                          <span className="text-slate-500">📅</span>
-                          <span className="text-white">{formatDate(selectedJob.preferredDate)}</span>
+                          <span className="text-stone-400 dark:text-stone-500">📅</span>
+                          <span className="text-stone-900 dark:text-stone-100">{formatDate(selectedJob.preferredDate)}</span>
                         </div>
                       )}
                     </div>
@@ -148,13 +148,13 @@ function JobsContent() {
                     {(selectedJob.contactPhone || selectedJob.address) && (
                       <div className="flex flex-col gap-2 mb-6">
                         {selectedJob.contactPhone && (
-                          <p className="text-slate-300 text-sm flex items-center gap-1.5">
+                          <p className="text-stone-700 dark:text-stone-300 text-sm flex items-center gap-1.5">
                             <span>📱</span> {selectedJob.contactPhone}
                           </p>
                         )}
                         {selectedJob.address && (
                           <div className="flex flex-col gap-2">
-                            <p className="text-slate-300 text-sm flex items-center gap-1.5">
+                            <p className="text-stone-700 dark:text-stone-300 text-sm flex items-center gap-1.5">
                               <span>📍</span> {selectedJob.address}
                             </p>
                             <AddressMap address={selectedJob.address} />
@@ -166,14 +166,14 @@ function JobsContent() {
                     {/* Photos */}
                     {selectedJob.imageUrls && selectedJob.imageUrls.length > 0 && (
                       <div className="mb-6">
-                        <p className="text-slate-400 text-xs mb-2">{t('common.photos')}:</p>
+                        <p className="text-stone-500 dark:text-stone-400 text-xs mb-2">{t('common.photos')}:</p>
                         <div className="flex flex-wrap gap-2">
                           {selectedJob.imageUrls.map((url, i) => (
                             <img
                               key={i}
                               src={imageUrl(url)}
                               alt={`job-photo-${i}`}
-                              className="w-24 h-24 object-cover rounded-lg border border-white/10 hover:border-amber-500/50 transition-colors cursor-pointer"
+                              className="w-24 h-24 object-cover rounded-lg border border-stone-300 dark:border-stone-700 hover:border-amber-500/50 transition-colors cursor-pointer"
                             />
                           ))}
                         </div>
@@ -183,7 +183,7 @@ function JobsContent() {
                     {/* Bids section */}
                     {selectedJob.bids.length > 0 && (
                       <div className="mb-6">
-                        <h3 className="text-white font-semibold text-sm mb-3">
+                        <h3 className="text-stone-900 dark:text-stone-100 font-semibold text-sm mb-3">
                           {t('jobs.bidsTitle')} ({selectedJob.bids.length})
                         </h3>
                         <div className="flex flex-col gap-3">
@@ -218,7 +218,7 @@ function JobsContent() {
                     {/* Not logged in prompt */}
                     {!user && (
                       <div className="text-center py-4">
-                        <p className="text-slate-400 text-sm mb-3">
+                        <p className="text-stone-500 dark:text-stone-400 text-sm mb-3">
                           {t('jobs.loginForBids')}
                         </p>
                         <Link href="/auth/login">
@@ -243,7 +243,7 @@ export default function JobsPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen page-glow flex items-center justify-center">
+        <div className="min-h-screen flex items-center justify-center">
           <Spinner size="lg" />
         </div>
       }

@@ -16,4 +16,7 @@ public class CraftsmanProfileDto
     public string? AvailabilityNote { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
+    public List<string> PortfolioUrls { get; set; } = [];
+    public bool IsVerified { get; set; }
+    public string? AvailabilitySchedule { get; set; }
 }

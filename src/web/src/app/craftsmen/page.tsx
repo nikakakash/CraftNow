@@ -105,18 +105,18 @@ function CraftsmenContent() {
       {/* Search + Sort row */}
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <div className="relative flex-1">
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500">🔍</span>
+          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500">🔍</span>
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             placeholder={t('craftsmen.searchPlaceholder')}
-            className="w-full pl-10 pr-4 py-3 bg-navy-800 border border-navy-600 rounded-xl text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300"
+            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all duration-300"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
             >
               ✕
             </button>
@@ -125,7 +125,7 @@ function CraftsmenContent() {
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortOption)}
-          className="px-4 py-3 bg-navy-800 border border-navy-600 rounded-xl text-slate-100 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500 transition-all duration-300 cursor-pointer sm:w-48"
+          className="px-4 py-3 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all duration-300 cursor-pointer sm:w-48"
         >
           <option value="rating">{t('craftsmen.sortByRating')}</option>
           <option value="name">{t('craftsmen.sortByName')}</option>
@@ -143,15 +143,15 @@ function CraftsmenContent() {
             type="checkbox"
             checked={availableOnly}
             onChange={(e) => setAvailableOnly(e.target.checked)}
-            className="w-4 h-4 rounded border-navy-600 bg-navy-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
+            className="w-4 h-4 rounded border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
           />
-          <span className="text-sm text-slate-400 group-hover:text-white transition-colors">
+          <span className="text-sm text-stone-500 dark:text-stone-400 group-hover:text-stone-900 dark:group-hover:text-stone-100 transition-colors">
             {t('craftsmen.availableOnly')}
           </span>
         </label>
 
         {!loading && (
-          <span className="text-sm text-slate-500">
+          <span className="text-sm text-stone-400 dark:text-stone-500">
             {t('craftsmen.found')} {filteredAndSorted.length} {t('craftsmen.craftsmenCount')}
           </span>
         )}
@@ -161,7 +161,7 @@ function CraftsmenContent() {
       {loading ? (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="glass rounded-2xl h-48 animate-pulse" />
+            <div key={i} className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] h-48 animate-pulse" />
           ))}
         </div>
       ) : filteredAndSorted.length === 0 ? (
@@ -173,10 +173,10 @@ function CraftsmenContent() {
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredAndSorted.map((c, i) => (
+          {filteredAndSorted.map((c) => (
             <div
               key={c.id}
-              className={`animate-slide-up stagger-${Math.min(i % 3 + 1, 4)}`}
+              className="animate-slide-up"
             >
               <CraftsmanCard craftsman={c} />
             </div>
@@ -191,11 +191,11 @@ export default function CraftsmenPage() {
   const { t } = useLanguage();
 
   return (
-    <div className="min-h-screen page-glow py-8 px-4 max-w-6xl mx-auto">
+    <div className="min-h-screen py-8 px-4 max-w-6xl mx-auto">
       <h1 className="text-3xl font-bold mb-2 animate-fade-in">
         {t('craftsmen.title')}
       </h1>
-      <p className="text-slate-400 mb-8 animate-fade-in stagger-1">
+      <p className="text-stone-500 dark:text-stone-400 mb-8 animate-fade-in">
         {t('craftsmen.subtitle')}
       </p>
 
@@ -203,7 +203,7 @@ export default function CraftsmenPage() {
         fallback={
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mt-8">
             {[1, 2, 3].map((i) => (
-              <div key={i} className="glass rounded-2xl h-48 animate-pulse" />
+              <div key={i} className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] h-48 animate-pulse" />
             ))}
           </div>
         }
