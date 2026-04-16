@@ -1,7 +1,7 @@
 'use client';
 
 import { TradeType } from '@/lib/types';
-import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
+import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
 import { useLanguage } from '@/lib/i18n';
 
 interface TradeFilterProps {
@@ -16,10 +16,10 @@ export function TradeFilter({ selected, onSelect }: TradeFilterProps) {
     <div className="flex gap-2 overflow-x-auto pb-2">
       <button
         onClick={() => onSelect(null)}
-        className={`px-4 py-2 rounded-xl border text-sm font-medium whitespace-nowrap transition-all duration-300 cursor-pointer ${
+        className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
           selected === null
-            ? 'bg-amber-500/20 text-amber-400 border-amber-500/50'
-            : 'bg-navy-800 text-slate-400 border-navy-600 hover:border-amber-500/30 hover:text-white'
+            ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
+            : 'bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-stone-400'
         }`}
       >
         {t('trades.all')}
@@ -28,13 +28,13 @@ export function TradeFilter({ selected, onSelect }: TradeFilterProps) {
         <button
           key={trade}
           onClick={() => onSelect(trade)}
-          className={`px-4 py-2 rounded-xl border text-sm font-medium whitespace-nowrap transition-all duration-300 cursor-pointer ${
+          className={`px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 cursor-pointer ${
             selected === trade
-              ? 'bg-amber-500/20 text-amber-400 border-amber-500/50'
-              : 'bg-navy-800 text-slate-400 border-navy-600 hover:border-amber-500/30 hover:text-white'
+              ? 'bg-stone-900 text-white'
+              : 'bg-white border border-stone-300 text-stone-700 hover:border-stone-400'
           }`}
         >
-          {TRADE_ICONS[trade]} {t(`trades.${TRADE_KEYS[trade]}`)}
+          {t(`trades.${TRADE_KEYS[trade]}`)}
         </button>
       ))}
     </div>

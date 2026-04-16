@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { BookingDto, BookingStatus } from '@/lib/types';
-import { TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
+import { TRADE_KEYS } from '@/lib/constants';
 import { formatDate, imageUrl } from '@/lib/utils';
 import { useLanguage } from '@/lib/i18n';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
+import { TradeIcon } from '@/components/ui/TradeIcon';
 import { AddressMap } from '@/components/ui/AddressMap';
+import { ChevronDown, Phone, MapPin } from 'lucide-react';
 
 interface BookingRowProps {
   booking: BookingDto;
@@ -29,170 +30,132 @@ export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowPr
 
   return (
     <div className="flex flex-col gap-2">
-      <GlassCard
-        className="p-4 cursor-pointer"
+      <div
+        className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-3.5 cursor-pointer transition-all duration-200 hover:shadow-sm"
         onClick={() => setExpanded((prev) => !prev)}
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          {/* Left: Trade icon + other party */}
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <span className="text-lg shrink-0">
-              {TRADE_ICONS[booking.tradeType]}
-            </span>
+            <TradeIcon trade={booking.tradeType} size="sm" />
             <div className="min-w-0">
-              <p className="text-white text-sm font-medium truncate">
+              <p className="text-stone-900 dark:text-stone-100 text-sm font-medium truncate">
                 {otherPartyName}
               </p>
-              <div className="flex items-center gap-2 text-xs text-slate-500">
+              <div className="flex items-center gap-2 text-xs text-stone-500">
                 <span>{t(`trades.${TRADE_KEYS[booking.tradeType]}`)}</span>
                 {otherPartyPhone && (
-                  <a href={`tel:${otherPartyPhone}`} className="text-amber-400/80 hover:text-amber-400" onClick={(e) => e.stopPropagation()}>
-                    📞 {otherPartyPhone}
+                  <a href={`tel:${otherPartyPhone}`} className="text-amber-600 hover:text-amber-700 flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                    <Phone className="w-3 h-3" /> {otherPartyPhone}
                   </a>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Center: Description + date + phone */}
           <div className="flex-1 min-w-0">
-            <p className="text-slate-400 text-sm truncate">{booking.description}</p>
-            <div className="flex items-center gap-3 text-xs text-slate-500">
+            <p className="text-stone-500 text-sm truncate">{booking.description}</p>
+            <div className="flex items-center gap-3 text-xs text-stone-400">
               <span>{formatDate(booking.preferredDate)}</span>
-              {!isCustomer && booking.contactPhone && (
-                <span className="text-slate-400">📱 {booking.contactPhone}</span>
-              )}
               {!isCustomer && booking.address && (
-                <span className="text-slate-400 truncate">📍 {booking.address}</span>
+                <span className="flex items-center gap-0.5 truncate"><MapPin className="w-3 h-3" /> {booking.address}</span>
               )}
             </div>
           </div>
 
-          {/* Right: Status + actions */}
           <div className="flex items-center gap-2 shrink-0">
             <StatusBadge status={booking.status} type="booking" />
 
-            {/* Craftsman can accept/reject pending bookings */}
             {!isCustomer && booking.status === BookingStatus.Pending && onStatusUpdate && (
-              <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+              <div className="flex gap-1.5" onClick={(e) => e.stopPropagation()}>
                 <button
-                  className="px-3 py-1.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 rounded-lg text-xs font-semibold hover:bg-emerald-500/30 transition-all"
+                  className="px-3 py-1.5 bg-green-50 text-green-600 rounded-lg text-xs font-semibold hover:bg-green-100 transition-all"
                   onClick={() => onStatusUpdate(booking.id, BookingStatus.Accepted)}
                 >
-                  ✓ {t('dashboard.acceptBooking')}
+                  {t('dashboard.acceptBooking')}
                 </button>
                 <button
-                  className="px-3 py-1.5 bg-red-500/20 text-red-400 border border-red-500/40 rounded-lg text-xs font-semibold hover:bg-red-500/30 transition-all"
+                  className="px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-xs font-semibold hover:bg-red-100 transition-all"
                   onClick={() => onStatusUpdate(booking.id, BookingStatus.Rejected)}
                 >
-                  ✕ {t('dashboard.rejectBooking')}
+                  {t('dashboard.rejectBooking')}
                 </button>
               </div>
             )}
 
-            {/* WhatsApp the other party */}
             {otherPartyWhatsApp && (
               <a
                 href={otherPartyWhatsApp}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-medium hover:bg-emerald-500/30 transition-colors"
+                className="px-3 py-1 bg-green-50 text-green-600 rounded-lg text-xs font-medium hover:bg-green-100 transition-colors"
                 onClick={(e) => e.stopPropagation()}
               >
                 WhatsApp
               </a>
             )}
 
-            {/* Completed bookings can be reviewed */}
             {booking.status === BookingStatus.Completed && (
-              <span className="text-amber-400 text-xs font-medium cursor-pointer hover:text-amber-300 transition-colors">
+              <span className="text-amber-600 text-xs font-medium cursor-pointer hover:text-amber-700 transition-colors">
                 {t('dashboard.rateBooking')}
               </span>
             )}
 
-            {/* Expand chevron */}
             {hasDetails && (
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
-                  expanded ? 'rotate-180' : ''
-                }`}
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
+              <ChevronDown className={`w-4 h-4 text-stone-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
             )}
           </div>
         </div>
-      </GlassCard>
+      </div>
 
-      {/* Expanded details */}
       {expanded && hasDetails && (
         <div className="pl-6">
-          <GlassCard className="p-4 flex flex-col gap-3">
-            {/* Full description */}
-            <p className="text-slate-300 text-sm">{booking.description}</p>
+          <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-4 flex flex-col gap-3">
+            <p className="text-stone-700 text-sm">{booking.description}</p>
 
-            {/* Customer info for craftsman */}
             {!isCustomer && (
               <div className="flex flex-col gap-1.5">
                 {booking.customerWhatsApp && (
-                  <a
-                    href={booking.customerWhatsApp}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-emerald-400 text-sm hover:underline flex items-center gap-1.5"
-                  >
-                    <span>💬</span> WhatsApp
+                  <a href={booking.customerWhatsApp} target="_blank" rel="noopener noreferrer" className="text-green-600 text-sm hover:underline">
+                    WhatsApp
                   </a>
                 )}
                 {booking.contactPhone && (
-                  <p className="text-slate-300 text-sm flex items-center gap-1.5">
-                    <span>📱</span> {booking.contactPhone}
+                  <p className="text-stone-600 text-sm flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5" /> {booking.contactPhone}
                   </p>
                 )}
               </div>
             )}
 
-            {/* Address */}
             {booking.address && (
               <div className="flex flex-col gap-2">
-                <p className="text-slate-300 text-sm flex items-center gap-1.5">
-                  <span>📍</span> {booking.address}
+                <p className="text-stone-600 text-sm flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5" /> {booking.address}
                 </p>
                 <AddressMap address={booking.address} />
               </div>
             )}
 
-            {/* Photos */}
             {booking.imageUrls && booking.imageUrls.length > 0 && (
               <div>
-                <p className="text-slate-400 text-xs mb-2">{t('common.photos')}:</p>
+                <p className="text-stone-400 text-xs mb-2">{t('common.photos')}:</p>
                 <div className="flex flex-wrap gap-2">
                   {booking.imageUrls.map((url, i) => (
                     <img
                       key={i}
                       src={imageUrl(url)}
                       alt={`booking-photo-${i}`}
-                      className="w-20 h-20 object-cover rounded-lg border border-white/10 cursor-pointer hover:border-amber-500/50 transition-colors"
+                      className="w-20 h-20 object-cover rounded-lg border border-[#e8e2d6] cursor-pointer hover:border-amber-500 transition-colors"
                       onClick={() => setEnlargedImage(url)}
                     />
                   ))}
                 </div>
               </div>
             )}
-          </GlassCard>
+          </div>
         </div>
       )}
 
-      {/* Enlarged image overlay */}
       {enlargedImage && (
         <div
           className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"

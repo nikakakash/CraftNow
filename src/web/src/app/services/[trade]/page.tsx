@@ -33,15 +33,15 @@ export default function TradeServicesPage() {
   // Invalid slug - show 404
   if (!tradeType) {
     return (
-      <div className="page-glow min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <h1 className="text-6xl font-extrabold gradient-text mb-4">404</h1>
-          <p className="text-slate-400 text-lg mb-6">
+          <h1 className="text-6xl font-extrabold text-stone-900 dark:text-stone-100 mb-4">404</h1>
+          <p className="text-stone-500 dark:text-stone-400 text-lg mb-6">
             {t('services.serviceNotFound')}
           </p>
           <Link
             href="/services"
-            className="text-amber-400 hover:text-amber-300 transition-colors"
+            className="text-amber-600 dark:text-amber-400 hover:text-amber-500 transition-colors"
           >
             {t('services.backToServices')}
           </Link>
@@ -65,29 +65,29 @@ export default function TradeServicesPage() {
   };
 
   return (
-    <div className="page-glow min-h-screen py-8 px-4 max-w-6xl mx-auto">
+    <div className="min-h-screen py-8 px-4 max-w-6xl mx-auto">
       {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm text-slate-400 mb-6">
-        <Link href="/" className="hover:text-white transition-colors">
+      <nav className="flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400 mb-6">
+        <Link href="/" className="hover:text-stone-900 dark:hover:text-stone-100 transition-colors">
           {t('nav.home')}
         </Link>
         <span>{'>'}</span>
-        <Link href="/services" className="hover:text-white transition-colors">
+        <Link href="/services" className="hover:text-stone-900 dark:hover:text-stone-100 transition-colors">
           {t('nav.services')}
         </Link>
         <span>{'>'}</span>
-        <span className="text-slate-300">{tradeName}</span>
+        <span className="text-stone-700 dark:text-stone-300">{tradeName}</span>
       </nav>
 
       {/* Title + SEO Description */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-white">
+        <h1 className="text-3xl font-bold text-stone-900 dark:text-stone-100">
           {tradeIcon} {t(`tradeDescriptions.${TRADE_KEYS[tradeType]}.title`)}
         </h1>
-        <p className="text-slate-300 mt-3 max-w-3xl leading-relaxed">
+        <p className="text-stone-700 dark:text-stone-300 mt-3 max-w-3xl leading-relaxed">
           {t(`tradeDescriptions.${TRADE_KEYS[tradeType]}.description`)}
         </p>
-        <p className="text-slate-400 mt-4 text-sm font-medium">
+        <p className="text-stone-500 dark:text-stone-400 mt-4 text-sm font-medium">
           {t('services.selectService')}
         </p>
       </div>
@@ -100,17 +100,22 @@ export default function TradeServicesPage() {
             <div
               key={sub.id}
               onClick={() => handleSubSelect(sub)}
-              className={`glass transition-all duration-300 cursor-pointer p-6 text-center hover:scale-[1.02] bg-gradient-to-br ${sub.gradient} ${
+              className={`bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-all duration-300 cursor-pointer p-6 text-center hover:scale-[1.02] ${
                 isSelected
-                  ? 'border-amber-500/60 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
+                  ? 'border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
                   : 'hover:border-amber-500/30'
               }`}
             >
               <span className="text-4xl block mb-3">{sub.icon}</span>
-              <span className="text-sm font-medium text-white block">{t(sub.nameKey)}</span>
-              <span className="text-xs text-slate-400 mt-1.5 block leading-relaxed">
+              <span className="text-sm font-medium text-stone-900 dark:text-stone-100 block">{t(sub.nameKey)}</span>
+              <span className="text-xs text-stone-500 dark:text-stone-400 mt-1.5 block leading-relaxed">
                 {t(`subDescriptions.${TRADE_KEYS[tradeType]}.${sub.nameKey.split('.').pop()}`)}
               </span>
+              {sub.priceRange && (
+                <span className="text-xs text-amber-600 dark:text-amber-400 mt-1.5 block font-semibold">
+                  {sub.priceRange.min}-{sub.priceRange.max} {'\u20BE'}{sub.priceRange.unit ? `/${sub.priceRange.unit}` : ''}
+                </span>
+              )}
             </div>
           );
         })}
@@ -122,13 +127,13 @@ export default function TradeServicesPage() {
           <GlassCard hover={false} className="p-6 md:p-8">
             {/* Header */}
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
                 {'📋'} {t(selectedSub.nameKey)}
               </h2>
               <button
                 type="button"
                 onClick={handleDeselect}
-                className="text-amber-400 hover:text-amber-300 text-sm transition-colors"
+                className="text-amber-600 dark:text-amber-400 hover:text-amber-500 text-sm transition-colors"
               >
                 {t('services.changeService')}
               </button>

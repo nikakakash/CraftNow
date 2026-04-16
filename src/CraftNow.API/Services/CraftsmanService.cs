@@ -50,7 +50,10 @@ public class CraftsmanService : ICraftsmanService
                 IsAvailable = c.IsAvailable,
                 AvailabilityNote = c.AvailabilityNote,
                 AverageRating = reviews.Count > 0 ? reviews.Average(r => r.Rating) : 0,
-                ReviewCount = reviews.Count
+                ReviewCount = reviews.Count,
+                PortfolioUrls = c.PortfolioUrls,
+                IsVerified = c.IsVerified,
+                AvailabilitySchedule = c.AvailabilityScheduleJson,
             });
         }
 
@@ -83,7 +86,10 @@ public class CraftsmanService : ICraftsmanService
             IsAvailable = c.IsAvailable,
             AvailabilityNote = c.AvailabilityNote,
             AverageRating = reviews.Count > 0 ? reviews.Average(r => r.Rating) : 0,
-            ReviewCount = reviews.Count
+            ReviewCount = reviews.Count,
+            PortfolioUrls = c.PortfolioUrls,
+            IsVerified = c.IsVerified,
+            AvailabilitySchedule = c.AvailabilityScheduleJson,
         };
     }
 }

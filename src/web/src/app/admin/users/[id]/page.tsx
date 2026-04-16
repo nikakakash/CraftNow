@@ -94,7 +94,7 @@ export default function AdminUserDetailPage() {
 
   if (error || !user) {
     return (
-      <div className="text-center py-20 text-red-400">
+      <div className="text-center py-20 text-red-600 dark:text-red-400">
         {error || t('admin.noData')}
       </div>
     );
@@ -105,15 +105,15 @@ export default function AdminUserDetailPage() {
       {/* Back button */}
       <button
         onClick={() => router.push('/admin/users')}
-        className="text-sm text-slate-400 hover:text-white transition-colors flex items-center gap-1"
+        className="text-sm text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 transition-colors flex items-center gap-1"
       >
         &#8592; {t('admin.users')}
       </button>
 
-      <h1 className="text-2xl font-bold text-white">{t('admin.userDetail')}</h1>
+      <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.userDetail')}</h1>
 
       {/* Profile card */}
-      <div className="glass rounded-xl p-6">
+      <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
         <div className="flex flex-col sm:flex-row gap-6">
           {/* Avatar */}
           <div className="shrink-0">
@@ -124,7 +124,7 @@ export default function AdminUserDetailPage() {
                 className="w-24 h-24 rounded-full object-cover border-2 border-amber-500/30"
               />
             ) : (
-              <div className="w-24 h-24 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 text-3xl font-bold border-2 border-amber-500/30">
+              <div className="w-24 h-24 rounded-full bg-amber-50 dark:bg-amber-500/10 flex items-center justify-center text-amber-600 dark:text-amber-400 text-3xl font-bold border-2 border-amber-500/30">
                 {user.fullName.charAt(0)}
               </div>
             )}
@@ -132,53 +132,53 @@ export default function AdminUserDetailPage() {
 
           {/* Info */}
           <div className="flex-1 space-y-3">
-            <h2 className="text-xl font-bold text-white">{user.fullName}</h2>
+            <h2 className="text-xl font-bold text-stone-900 dark:text-stone-100">{user.fullName}</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
               <div>
-                <span className="text-slate-400">{t('admin.email')}: </span>
-                <span className="text-white">{user.email}</span>
+                <span className="text-stone-500 dark:text-stone-400">{t('admin.email')}: </span>
+                <span className="text-stone-900 dark:text-stone-100">{user.email}</span>
               </div>
               <div>
-                <span className="text-slate-400">{t('admin.phone')}: </span>
-                <span className="text-white">{user.phoneNumber}</span>
+                <span className="text-stone-500 dark:text-stone-400">{t('admin.phone')}: </span>
+                <span className="text-stone-900 dark:text-stone-100">{user.phoneNumber}</span>
               </div>
               <div>
-                <span className="text-slate-400">{t('admin.city')}: </span>
-                <span className="text-white">{user.city || '-'}</span>
+                <span className="text-stone-500 dark:text-stone-400">{t('admin.city')}: </span>
+                <span className="text-stone-900 dark:text-stone-100">{user.city || '-'}</span>
               </div>
               <div>
-                <span className="text-slate-400">{t('admin.role')}: </span>
-                <span className="text-amber-400 font-medium">{user.role}</span>
+                <span className="text-stone-500 dark:text-stone-400">{t('admin.role')}: </span>
+                <span className="text-amber-600 dark:text-amber-400 font-medium">{user.role}</span>
               </div>
               <div>
-                <span className="text-slate-400">{t('admin.joined')}: </span>
-                <span className="text-white">{new Date(user.createdAt).toLocaleDateString()}</span>
+                <span className="text-stone-500 dark:text-stone-400">{t('admin.joined')}: </span>
+                <span className="text-stone-900 dark:text-stone-100">{new Date(user.createdAt).toLocaleDateString()}</span>
               </div>
             </div>
             {user.bio && (
               <div>
-                <span className="text-slate-400 text-sm">{t('admin.bio')}: </span>
-                <p className="text-slate-300 text-sm mt-1">{user.bio}</p>
+                <span className="text-stone-500 dark:text-stone-400 text-sm">{t('admin.bio')}: </span>
+                <p className="text-stone-700 dark:text-stone-300 text-sm mt-1">{user.bio}</p>
               </div>
             )}
 
             {/* Status badges */}
             <div className="flex flex-wrap gap-2 pt-2">
               {user.isBanned ? (
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-red-500/20 text-red-400 border border-red-500/30">
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/30">
                   {t('admin.banned')}
                 </span>
               ) : (
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-500/20 text-green-400 border border-green-500/30">
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-500/30">
                   {t('admin.active')}
                 </span>
               )}
               {user.isVerified ? (
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-500/20 text-green-400 border border-green-500/30">
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-500/30">
                   &#10003; {t('admin.verified')}
                 </span>
               ) : (
-                <span className="px-3 py-1 rounded-full text-xs font-medium bg-slate-500/20 text-slate-400 border border-slate-500/30">
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border border-stone-200 dark:border-stone-700">
                   {t('admin.notVerified')}
                 </span>
               )}
@@ -189,33 +189,33 @@ export default function AdminUserDetailPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4">
-        <div className="glass rounded-xl p-5 text-center">
-          <div className="text-2xl font-bold text-white">{user.bookingsCount}</div>
-          <div className="text-sm text-slate-400 mt-1">{t('admin.bookingsCount')}</div>
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-5 text-center">
+          <div className="text-2xl font-bold text-stone-900 dark:text-stone-100">{user.bookingsCount}</div>
+          <div className="text-sm text-stone-500 dark:text-stone-400 mt-1">{t('admin.bookingsCount')}</div>
         </div>
-        <div className="glass rounded-xl p-5 text-center">
-          <div className="text-2xl font-bold text-white">{user.jobsCount}</div>
-          <div className="text-sm text-slate-400 mt-1">{t('admin.jobsCount')}</div>
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-5 text-center">
+          <div className="text-2xl font-bold text-stone-900 dark:text-stone-100">{user.jobsCount}</div>
+          <div className="text-sm text-stone-500 dark:text-stone-400 mt-1">{t('admin.jobsCount')}</div>
         </div>
-        <div className="glass rounded-xl p-5 text-center">
-          <div className="text-2xl font-bold text-white">{user.reviewsCount}</div>
-          <div className="text-sm text-slate-400 mt-1">{t('admin.reviewsCount')}</div>
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-5 text-center">
+          <div className="text-2xl font-bold text-stone-900 dark:text-stone-100">{user.reviewsCount}</div>
+          <div className="text-sm text-stone-500 dark:text-stone-400 mt-1">{t('admin.reviewsCount')}</div>
         </div>
       </div>
 
       {/* Actions */}
-      <div className="glass rounded-xl p-6">
-        <h3 className="text-lg font-semibold text-white mb-4">{t('admin.actions')}</h3>
+      <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
+        <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.actions')}</h3>
         <div className="flex flex-wrap gap-3">
           {/* Change role */}
           <div className="flex items-center gap-2">
-            <span className="text-sm text-slate-400">{t('admin.changeRole')}:</span>
+            <span className="text-sm text-stone-500 dark:text-stone-400">{t('admin.changeRole')}:</span>
             <select
               value=""
               onChange={(e) => {
                 if (e.target.value) handleChangeRole(Number(e.target.value));
               }}
-              className="bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-amber-500/50"
+              className="bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500/50"
             >
               <option value="">--</option>
               <option value="1">{t('admin.customer')}</option>
@@ -228,8 +228,8 @@ export default function AdminUserDetailPage() {
             onClick={handleBan}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               user.isBanned
-                ? 'bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30'
-                : 'bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30'
+                ? 'bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 border border-green-200 dark:border-green-500/30'
+                : 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30'
             }`}
           >
             {user.isBanned ? t('admin.unban') : t('admin.ban')}
@@ -238,7 +238,7 @@ export default function AdminUserDetailPage() {
           {/* Verify */}
           <button
             onClick={handleVerify}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-green-500/20 text-green-400 hover:bg-green-500/30 border border-green-500/30 transition-colors"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 border border-green-200 dark:border-green-500/30 transition-colors"
           >
             {t('admin.verify')}
           </button>
@@ -246,7 +246,7 @@ export default function AdminUserDetailPage() {
           {/* Make Admin */}
           <button
             onClick={handleMakeAdmin}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 border border-amber-500/30 transition-colors"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 transition-colors"
           >
             {t('admin.makeAdmin')}
           </button>
@@ -254,7 +254,7 @@ export default function AdminUserDetailPage() {
           {/* Delete */}
           <button
             onClick={handleDelete}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-red-500/20 text-red-400 hover:bg-red-500/30 border border-red-500/30 transition-colors"
+            className="px-4 py-2 rounded-lg text-sm font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 transition-colors"
           >
             {t('admin.delete')}
           </button>

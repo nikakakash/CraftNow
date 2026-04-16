@@ -44,7 +44,7 @@ export function StarRating({
           strokeWidth={1.5}
           className={cn(
             sizeClasses[size],
-            star <= displayRating ? "text-amber-400" : "text-navy-600",
+            star <= displayRating ? "text-amber-400" : "text-stone-200 dark:text-stone-700",
             interactive && "cursor-pointer transition-colors duration-150"
           )}
           onMouseEnter={() => interactive && setHovered(star)}
@@ -55,7 +55,7 @@ export function StarRating({
         </svg>
       ))}
       {count !== undefined && (
-        <span className="text-slate-400 text-sm ml-1">({count})</span>
+        <span className="text-stone-400 dark:text-stone-500 text-sm ml-1">({count})</span>
       )}
     </div>
   );

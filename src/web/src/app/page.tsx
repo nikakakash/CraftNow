@@ -2,46 +2,23 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
-import { TRADE_ICONS, TRADE_KEYS, ALL_TRADES } from '@/lib/constants';
-import { SUBCATEGORIES, TRADE_TO_SLUG, TRADE_HERO_GRADIENTS } from '@/lib/subcategories';
+import { TRADE_KEYS, ALL_TRADES, TRADE_ICON_COLORS } from '@/lib/constants';
+import { SUBCATEGORIES, TRADE_TO_SLUG } from '@/lib/subcategories';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { Button } from '@/components/ui/Button';
+import { TradeIcon } from '@/components/ui/TradeIcon';
 import { CraftsmanCard } from '@/components/craftsmen/CraftsmanCard';
+import { Search } from 'lucide-react';
 
 export default function Home() {
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
   const { t } = useLanguage();
-
-  const HERO_TRADES = ALL_TRADES.map(trade => ({
-    trade,
-    emoji: TRADE_ICONS[trade],
-    labelKey: `trades.${TRADE_KEYS[trade]}`,
-  }));
-
-  const STEPS = [
-    {
-      num: '01',
-      icon: '\u{1F50D}',
-      titleKey: 'howItWorks.step1Title',
-      descKey: 'howItWorks.step1Desc',
-    },
-    {
-      num: '02',
-      icon: '\u{1F4CB}',
-      titleKey: 'howItWorks.step2Title',
-      descKey: 'howItWorks.step2Desc',
-    },
-    {
-      num: '03',
-      icon: '\u2705',
-      titleKey: 'howItWorks.step3Title',
-      descKey: 'howItWorks.step3Desc',
-    },
-  ];
+  const router = useRouter();
 
   useEffect(() => {
     api.craftsmen
@@ -51,103 +28,126 @@ export default function Home() {
       .finally(() => setLoading(false));
   }, []);
 
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/craftsmen?search=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
   return (
     <div>
       {/* ===== HERO ===== */}
-      <section className="min-h-screen flex flex-col items-center justify-center text-center px-4 page-glow relative overflow-hidden">
-        {/* Background decorations */}
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/4 w-80 h-80 bg-red-500/5 rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 max-w-4xl mx-auto">
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold leading-tight animate-fade-in">
+      <section className="pt-12 pb-16 md:pt-20 md:pb-24 px-4 text-center bg-gradient-to-b from-[#FFFDF7] to-[#FFF9ED] dark:from-stone-950 dark:to-stone-900/50">
+        <div className="max-w-2xl mx-auto animate-fade-in">
+          <div className="text-[11px] uppercase tracking-[2px] text-amber-600 dark:text-amber-400 font-semibold mb-3">
+            {t('hero.badge') || "Tbilisi's trusted craftsmen"}
+          </div>
+          <h1 className="text-3xl md:text-5xl font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
             {t('hero.title')}
-            <br />
-            <span className="gradient-text">{t('hero.titleHighlight')}</span>
           </h1>
-
-          <p className="text-lg md:text-xl text-slate-400 mt-6 animate-fade-in stagger-1">
+          <p className="text-base md:text-lg text-stone-500 dark:text-stone-400 mt-4 max-w-md mx-auto leading-relaxed">
             {t('hero.subtitle')}
           </p>
 
-          {/* Trade cards */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-10 max-w-4xl mx-auto">
-            {HERO_TRADES.map((item, i) => {
-              return (
-                <Link key={item.trade} href={`/services/${TRADE_TO_SLUG[item.trade]}`}>
-                  <GlassCard
-                    hover
-                    className={`p-6 md:p-8 flex flex-col items-center gap-3 cursor-pointer animate-slide-up stagger-${Math.min(i % 3 + 1, 4)} bg-gradient-to-br ${TRADE_HERO_GRADIENTS[item.trade]}`}
-                  >
-                    <span className="text-5xl">{item.emoji}</span>
-                    <span className="text-sm md:text-base font-semibold text-slate-200">
-                      {t(item.labelKey)}
-                    </span>
-                    <span className="text-xs text-slate-500">
-                      {SUBCATEGORIES[item.trade].length} {t('hero.nServices')}
-                    </span>
-                    <span className="text-slate-500">{'→'}</span>
-                  </GlassCard>
-                </Link>
-              );
-            })}
+          {/* Search bar */}
+          <form onSubmit={handleSearch} className="max-w-lg mx-auto mt-8 flex gap-2">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('hero.searchPlaceholder') || 'What do you need help with?'}
+                className="w-full bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] pl-10 pr-4 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-[3px] focus:ring-amber-500/15 focus:border-amber-500 transition-all duration-200"
+              />
+            </div>
+            <Button type="submit" size="md">{t('hero.search') || 'Search'}</Button>
+          </form>
+
+          {/* Trust signals */}
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 mt-5 text-xs text-stone-500 dark:text-stone-400">
+            <span>✓ {t('hero.trustVerified') || '120+ verified pros'}</span>
+            <span>✓ {t('hero.trustFree') || 'Free quotes'}</span>
+            <span>✓ {t('hero.trustRated') || 'Rated by real customers'}</span>
           </div>
         </div>
+      </section>
 
-        {/* Scroll indicator */}
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 animate-bounce text-slate-500">
-          <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-          </svg>
+      {/* ===== TRADE CATEGORIES ===== */}
+      <section className="py-14 md:py-20 px-4 max-w-3xl mx-auto">
+        <div className="text-center mb-8">
+          <h2 className="text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-100">{t('hero.popularServices') || 'Popular services'}</h2>
+          <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">{t('hero.chooseCategory') || 'Choose a category to get started'}</p>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {ALL_TRADES.map((trade) => (
+            <Link key={trade} href={`/services/${TRADE_TO_SLUG[trade]}`}>
+              <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[12px] p-4 text-center transition-all duration-200 hover:shadow-md dark:hover:shadow-none hover:-translate-y-[1px] cursor-pointer">
+                <TradeIcon trade={trade} size="md" />
+                <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 mt-2">
+                  {t(`trades.${TRADE_KEYS[trade]}`)}
+                </div>
+                <div className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
+                  {SUBCATEGORIES[trade].length} {t('hero.nServices')}
+                </div>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 
       {/* ===== HOW IT WORKS ===== */}
-      <section className="py-20 md:py-28 px-4 max-w-6xl mx-auto">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold">
-            {t('howItWorks.title')}
-          </h2>
-          <div className="w-16 h-1 bg-gradient-to-r from-amber-500 to-red-500 rounded-full mx-auto mt-4" />
-        </div>
+      <section className="py-14 md:py-20 px-4 bg-[#FFF9ED] dark:bg-stone-900/50">
+        <div className="max-w-3xl mx-auto">
+          <div className="text-center mb-10">
+            <h2 className="text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-100">
+              {t('howItWorks.title')}
+            </h2>
+          </div>
 
-        <div className="grid md:grid-cols-3 gap-6 mt-12">
-          {STEPS.map((step, i) => (
-            <GlassCard
-              key={step.num}
-              hover
-              className={`p-8 text-center animate-slide-up stagger-${i + 1}`}
-            >
-              <span className="text-4xl font-extrabold gradient-text">{step.num}</span>
-              <div className="text-3xl mt-3">{step.icon}</div>
-              <h3 className="text-lg font-semibold text-white mt-4">{t(step.titleKey)}</h3>
-              <p className="text-slate-400 mt-2">{t(step.descKey)}</p>
-            </GlassCard>
-          ))}
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              { num: 1, titleKey: 'howItWorks.step1Title', descKey: 'howItWorks.step1Desc' },
+              { num: 2, titleKey: 'howItWorks.step2Title', descKey: 'howItWorks.step2Desc' },
+              { num: 3, titleKey: 'howItWorks.step3Title', descKey: 'howItWorks.step3Desc' },
+            ].map((step) => (
+              <div key={step.num} className="text-center">
+                <div className="w-11 h-11 bg-stone-900 text-white rounded-full flex items-center justify-center mx-auto mb-3 text-base font-bold">
+                  {step.num}
+                </div>
+                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100 mb-1">{t(step.titleKey)}</h3>
+                <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">{t(step.descKey)}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
       {/* ===== FEATURED CRAFTSMEN ===== */}
       {(loading || craftsmen.length > 0) && (
-        <section className="py-20 px-4 max-w-6xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl font-bold">
+        <section className="py-14 md:py-20 px-4 max-w-6xl mx-auto">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-100">
               {t('howItWorks.featuredCraftsmen')}
             </h2>
-            <div className="w-16 h-1 bg-gradient-to-r from-amber-500 to-red-500 rounded-full mx-auto mt-4" />
+            <Link href="/craftsmen" className="text-sm text-amber-600 dark:text-amber-400 font-semibold hover:text-amber-700">
+              {t('hero.viewAll') || 'View all'} →
+            </Link>
           </div>
 
           {loading ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="glass rounded-2xl h-48 animate-pulse"
+                  className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] h-48 animate-pulse"
                 />
               ))}
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {craftsmen.map((c) => (
                 <CraftsmanCard key={c.id} craftsman={c} />
               ))}
@@ -157,27 +157,20 @@ export default function Home() {
       )}
 
       {/* ===== CTA ===== */}
-      <section className="py-20 px-4 max-w-4xl mx-auto">
-        <GlassCard
-          hover={false}
-          className="text-center p-10 md:p-14 border-amber-500/20 shadow-[0_0_60px_rgba(245,158,11,0.08)]"
-        >
-          <h2 className="text-2xl md:text-3xl font-bold text-white mb-6">
-            {t('cta.title')}
+      <section className="py-14 md:py-20 px-4">
+        <div className="max-w-3xl mx-auto bg-stone-900 rounded-2xl text-center p-10 md:p-14">
+          <h2 className="text-xl md:text-2xl font-bold text-white mb-2">
+            {t('cta.craftsmanTitle') || t('cta.title')}
           </h2>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/craftsmen">
-              <Button size="lg">
-                {t('cta.findCraftsman')}
-              </Button>
-            </Link>
-            <Link href="/jobs/new">
-              <Button variant="secondary" size="lg">
-                {t('cta.postJob')}
-              </Button>
-            </Link>
-          </div>
-        </GlassCard>
+          <p className="text-stone-400 text-sm mb-6">
+            {t('cta.craftsmanSubtitle') || 'Join CraftNow and start getting clients today'}
+          </p>
+          <Link href="/auth/register">
+            <Button variant="accent" size="lg">
+              {t('cta.registerCraftsman') || t('cta.findCraftsman')}
+            </Button>
+          </Link>
+        </div>
       </section>
     </div>
   );

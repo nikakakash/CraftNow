@@ -21,14 +21,14 @@ public class FilesController : ControllerBase
         if (file.Length > 5 * 1024 * 1024)
             return BadRequest(new { error = "File size exceeds 5MB limit." });
 
-        var allowedTypes = new[] { "profiles", "jobs" };
+        var allowedTypes = new[] { "profiles", "jobs", "verifications", "portfolio" };
         if (!allowedTypes.Contains(type))
-            return BadRequest(new { error = "Type must be 'profiles' or 'jobs'." });
+            return BadRequest(new { error = "Type must be 'profiles', 'jobs', 'verifications', or 'portfolio'." });
 
-        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp", ".pdf" };
         var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
         if (!allowedExtensions.Contains(ext))
-            return BadRequest(new { error = "Only jpg, jpeg, png, and webp files are allowed." });
+            return BadRequest(new { error = "Only jpg, jpeg, png, webp, and pdf files are allowed." });
 
         var fileName = $"{Guid.NewGuid()}{ext}";
         var uploadPath = Path.Combine(_env.WebRootPath, "uploads", type);

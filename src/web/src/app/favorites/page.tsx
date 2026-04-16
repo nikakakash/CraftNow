@@ -36,7 +36,7 @@ export default function FavoritesPage() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen page-glow flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center">
         <Spinner size="lg" />
       </div>
     );
@@ -45,11 +45,11 @@ export default function FavoritesPage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen page-glow py-8 px-4 max-w-6xl mx-auto">
-      <h1 className="text-3xl font-bold mb-2 gradient-text animate-fade-in">
+    <div className="min-h-screen py-8 px-4 max-w-6xl mx-auto">
+      <h1 className="text-3xl font-bold mb-2 text-stone-900 dark:text-stone-100 font-extrabold animate-fade-in">
         {t('favorites.title')}
       </h1>
-      <p className="text-slate-400 mb-8 animate-fade-in stagger-1">
+      <p className="text-stone-500 dark:text-stone-400 mb-8 animate-fade-in">
         {t('favorites.subtitle')}
       </p>
 
@@ -62,7 +62,7 @@ export default function FavoritesPage() {
           <div className="text-6xl opacity-50">
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              className="w-16 h-16 text-slate-500"
+              className="w-16 h-16 text-stone-400 dark:text-stone-500"
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -75,7 +75,7 @@ export default function FavoritesPage() {
               />
             </svg>
           </div>
-          <p className="text-slate-400 text-lg">
+          <p className="text-stone-500 dark:text-stone-400 text-lg">
             {t('favorites.empty')}
           </p>
           <Link href="/craftsmen">
@@ -86,10 +86,9 @@ export default function FavoritesPage() {
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {craftsmen.map((c, i) => (
+          {craftsmen.map((c) => (
             <div
               key={c.id}
-              className={`animate-slide-up stagger-${Math.min(i % 3 + 1, 4)}`}
             >
               <CraftsmanCard craftsman={c} />
             </div>

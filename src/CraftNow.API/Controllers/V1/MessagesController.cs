@@ -42,6 +42,14 @@ public class MessagesController : ControllerBase
     public async Task<ActionResult<MessageDto>> SendMessage([FromBody] SendMessageRequest request)
     {
         var userId = GetUserId();
+
+        // Block non-admins from messaging admin accounts
+        var recipient = await _messageService.GetUserAsync(request.RecipientId);
+        if (recipient != null && await _messageService.IsAdminAsync(request.RecipientId) && !User.IsInRole("Admin"))
+        {
+            return BadRequest(new { error = "Cannot send messages to admin. Please use the contact form." });
+        }
+
         try
         {
             var message = await _messageService.SendMessageAsync(userId, request.RecipientId, request.Content);

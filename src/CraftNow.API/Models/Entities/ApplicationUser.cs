@@ -19,6 +19,11 @@ public class ApplicationUser : IdentityUser<Guid>
     public bool IsBanned { get; set; } = false;
     public bool IsVerified { get; set; } = false;
     public List<TradeType> Trades { get; set; } = [];
+    public List<string> PortfolioUrls { get; set; } = [];
+    public string? VerificationDocumentUrl { get; set; }
+    public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.None;
+    public string? VerificationDeniedReason { get; set; }
+    public string? AvailabilityScheduleJson { get; set; }
 
     // Navigation properties
     public ICollection<Booking> CustomerBookings { get; set; } = [];

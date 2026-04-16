@@ -101,6 +101,14 @@ public class AuthService : IAuthService
         if (request.ProfilePhotoUrl is not null) user.ProfilePhotoUrl = request.ProfilePhotoUrl;
         if (request.Trades is not null) user.Trades = request.Trades;
         if (request.AvailabilityNote is not null) user.AvailabilityNote = request.AvailabilityNote;
+        if (request.PortfolioUrls is not null) user.PortfolioUrls = request.PortfolioUrls;
+        if (request.VerificationDocumentUrl is not null)
+        {
+            user.VerificationDocumentUrl = request.VerificationDocumentUrl;
+            user.VerificationStatus = VerificationStatus.Pending;
+            user.VerificationDeniedReason = null;
+        }
+        if (request.AvailabilitySchedule is not null) user.AvailabilityScheduleJson = request.AvailabilitySchedule;
 
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)

@@ -18,4 +18,7 @@ public class AdminUserDto
     public int BookingsCount { get; set; }
     public int JobsCount { get; set; }
     public int ReviewsCount { get; set; }
+    public string? VerificationDocumentUrl { get; set; }
+    public string VerificationStatus { get; set; } = "None";
+    public string? VerificationDeniedReason { get; set; }
 }

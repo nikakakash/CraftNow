@@ -8,6 +8,9 @@ using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Admin;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
+using CraftNow.API.Services;
+using CraftNow.API.Hubs;
+using Microsoft.AspNetCore.SignalR;
 
 namespace CraftNow.API.Controllers.V1;
 
@@ -18,11 +21,15 @@ public class AdminController : ControllerBase
 {
     private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IMessageService _messageService;
+    private readonly IHubContext<ChatHub> _hubContext;
 
-    public AdminController(ApplicationDbContext db, UserManager<ApplicationUser> userManager)
+    public AdminController(ApplicationDbContext db, UserManager<ApplicationUser> userManager, IMessageService messageService, IHubContext<ChatHub> hubContext)
     {
         _db = db;
         _userManager = userManager;
+        _messageService = messageService;
+        _hubContext = hubContext;
     }
 
     // ===== STATS =====
@@ -257,6 +264,70 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
+    // ===== VERIFICATIONS =====
+    [HttpGet("verifications")]
+    public async Task<ActionResult<PaginatedResponse<AdminUserDto>>> GetPendingVerifications(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+    {
+        var query = _db.Users
+            .Where(u => u.VerificationStatus == VerificationStatus.Pending)
+            .OrderBy(u => u.CreatedAt);
+
+        var total = await query.CountAsync();
+        var users = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+
+        var items = users.Select(u => MapUserToDto(u, 0, 0, 0)).ToList();
+
+        return Ok(new PaginatedResponse<AdminUserDto>
+        {
+            Items = items, TotalCount = total, Page = page, PageSize = pageSize
+        });
+    }
+
+    [HttpPost("users/{id:guid}/verify-decision")]
+    public async Task<ActionResult> VerifyDecision(Guid id, [FromBody] VerifyDecisionRequest request)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user is null) return NotFound();
+
+        // Get admin user ID for sending message
+        var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        if (request.Approved)
+        {
+            user.VerificationStatus = VerificationStatus.Approved;
+            user.IsVerified = true;
+            user.VerificationDeniedReason = null;
+
+            await _db.SaveChangesAsync();
+
+            // Send approval message + push via SignalR
+            var approvalMsg = await _messageService.SendMessageAsync(adminId, id,
+                "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile.");
+            var connId = ChatHub.GetConnectionId(id.ToString());
+            if (connId != null)
+                await _hubContext.Clients.Client(connId).SendAsync("ReceiveMessage", approvalMsg);
+        }
+        else
+        {
+            user.VerificationStatus = VerificationStatus.Denied;
+            user.IsVerified = false;
+            user.VerificationDeniedReason = request.Reason;
+
+            await _db.SaveChangesAsync();
+
+            // Send denial message + push via SignalR
+            var reason = !string.IsNullOrEmpty(request.Reason) ? request.Reason : "No reason provided";
+            var denialMsg = await _messageService.SendMessageAsync(adminId, id,
+                $"❌ თქვენი ვერიფიკაცია უარყოფილია. / Your verification has been denied.\n\nმიზეზი / Reason: {reason}\n\nგთხოვთ ატვირთოთ ახალი დოკუმენტი. / Please upload a new document.");
+            var connId = ChatHub.GetConnectionId(id.ToString());
+            if (connId != null)
+                await _hubContext.Clients.Client(connId).SendAsync("ReceiveMessage", denialMsg);
+        }
+
+        return Ok(new { message = "Verification decision saved." });
+    }
+
     // ===== HELPER =====
     private static AdminUserDto MapUserToDto(ApplicationUser u, int bookings, int jobs, int reviews) => new()
     {
@@ -264,6 +335,9 @@ public class AdminController : ControllerBase
         Role = u.Role.ToString(), City = u.City, Trades = u.Trades.Select(t => (int)t).ToList(),
         IsAvailable = u.IsAvailable, IsBanned = u.IsBanned, IsVerified = u.IsVerified,
         ProfilePhotoUrl = u.ProfilePhotoUrl, Bio = u.Bio, CreatedAt = u.CreatedAt,
-        BookingsCount = bookings, JobsCount = jobs, ReviewsCount = reviews
+        BookingsCount = bookings, JobsCount = jobs, ReviewsCount = reviews,
+        VerificationDocumentUrl = u.VerificationDocumentUrl,
+        VerificationStatus = u.VerificationStatus.ToString(),
+        VerificationDeniedReason = u.VerificationDeniedReason,
     };
 }

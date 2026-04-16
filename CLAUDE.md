@@ -1,0 +1,397 @@
+# CraftNow — Project Guide for Claude
+
+## What Is CraftNow
+
+CraftNow is a craftsman booking marketplace for the Georgian market (Tbilisi). Customers find and book craftsmen (plumbers, electricians, carpenters, etc.) through a guided service flow. Think Thumbtack/TaskRabbit localized for Georgia.
+
+**Owner:** Nika Kakashvili — experienced C#/.NET developer based in Tbilisi. Zero budget startup.
+
+**Target market:** Georgia, primarily Tbilisi. Georgian language (ქართული) primary, English secondary.
+
+**Currency:** GEL (₾). Phone format: +995 followed by 9 digits.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Backend | .NET 9 Web API (ASP.NET Core) |
+| Frontend | Next.js 16 + TypeScript + Tailwind CSS v4 |
+| Database | PostgreSQL 16 (via Docker Compose) |
+| ORM | Entity Framework Core 9 |
+| Auth | ASP.NET Identity + JWT (7-day expiry) |
+| Real-time | SignalR (WebSocket chat) |
+| API Docs | Swagger (Swashbuckle 6.9.0) |
+| Testing | xUnit + FluentAssertions + Moq + EF InMemory |
+| i18n | Custom React Context + translation dictionary (no library) |
+
+---
+
+## Project Structure
+
+```
+CraftNow/
+├── src/
+│   ├── CraftNow.API/              # Backend API
+│   │   ├── Controllers/V1/        # REST endpoints
+│   │   ├── Hubs/                   # SignalR ChatHub
+│   │   ├── Models/
+│   │   │   ├── Entities/           # EF Core entities
+│   │   │   ├── Enums/              # TradeType, BookingStatus, etc.
+│   │   │   └── DTOs/               # Request/response objects
+│   │   ├── Services/               # Business logic layer
+│   │   ├── Data/                   # ApplicationDbContext
+│   │   ├── Migrations/             # EF Core migrations
+│   │   ├── Properties/             # launchSettings.json
+│   │   └── wwwroot/uploads/        # File storage (profiles/, jobs/, portfolio/, verifications/)
+│   └── web/                        # Frontend (Next.js)
+│       └── src/
+│           ├── app/                # Pages (App Router)
+│           │   ├── admin/          # Admin panel (/admin/*)
+│           │   ├── auth/           # Login, Register
+│           │   ├── craftsmen/      # Browse, Profile
+│           │   ├── dashboard/      # User dashboard
+│           │   ├── favorites/      # Saved craftsmen
+│           │   ├── jobs/           # Browse jobs, Post job
+│           │   ├── messages/       # Real-time chat
+│           │   ├── services/       # Guided service flow
+│           │   ├── settings/       # User settings
+│           │   └── (about, faq, contact, terms, privacy)
+│           ├── components/
+│           │   ├── layout/         # Navbar, Footer, MobileMenu
+│           │   ├── ui/             # Button, Input, GlassCard, Modal, etc.
+│           │   ├── craftsmen/      # CraftsmanCard, TradeFilter, BookingForm
+│           │   ├── jobs/           # JobRequestCard, BidCard, BidForm
+│           │   ├── dashboard/      # BookingRow, JobRequestRow, StatsOverview
+│           │   └── services/       # ServiceRequestForm
+│           └── lib/
+│               ├── api.ts          # Centralized API client
+│               ├── types.ts        # TypeScript interfaces + enums
+│               ├── constants.ts    # Trade labels, status colors, etc.
+│               ├── subcategories.ts # Static subcategory catalog (per-trade, with Tbilisi GEL price ranges)
+│               ├── utils.ts        # formatGEL, timeAgo, imageUrl, etc.
+│               ├── auth-context.tsx # JWT auth context
+│               ├── chat-context.tsx # SignalR messaging context
+│               └── i18n/           # Bilingual translations (ka/en)
+├── tests/
+│   └── CraftNow.API.Tests/        # 222 unit tests
+├── docker-compose.yml              # PostgreSQL 16
+└── CLAUDE.md                       # This file
+```
+
+---
+
+## How to Run
+
+### Prerequisites
+- .NET 9 SDK
+- Node.js 21+
+- Docker Desktop (for PostgreSQL)
+- dotnet-ef tool (`dotnet tool install --global dotnet-ef`)
+
+### Start Everything
+```bash
+# 1. Start PostgreSQL
+docker compose up -d
+
+# 2. Apply migrations (if needed)
+cd src/CraftNow.API
+dotnet ef database update
+
+# 3. Start API (port 5000)
+cd ../..
+dotnet run --project src/CraftNow.API
+
+# 4. Start frontend (port 3000) — in a new terminal
+cd src/web
+npm run dev
+```
+
+### URLs
+- Frontend: http://localhost:3000
+- API: http://localhost:5000
+- Swagger: http://localhost:5000/swagger
+- Admin panel: http://localhost:3000/admin
+
+### Run Tests
+```bash
+dotnet test tests/CraftNow.API.Tests
+```
+
+---
+
+## Key Entities
+
+| Entity | Description |
+|--------|-------------|
+| ApplicationUser | Extends IdentityUser<Guid>. Has Role (Customer/Craftsman), Trades, Bio, IsVerified, IsBanned, PortfolioUrls, AvailabilityScheduleJson |
+| Booking | Direct booking: Customer → Craftsman. Status workflow: Pending → Accepted/Rejected → Completed/Cancelled |
+| JobRequest | Customer posts a job, craftsmen bid. Status: Open → InProgress → Completed/Cancelled. Has SubCategory, Address, ImageUrls, PreferredDate |
+| Bid | Craftsman's offer on a JobRequest. Has Price, Message, ProposedDate |
+| Review | 1-5 rating with optional comment. Links to either Booking or JobRequest |
+| Favorite | Customer bookmarks a craftsman |
+| Conversation | Chat between two users (User1Id, User2Id) |
+| Message | Chat message within a Conversation |
+
+## Enums
+- **TradeType:** Plumber=1, Electrician=2, Carpenter=3, DrainCleaning=4, Handyman=5, HVAC=6, Finisher=7
+- **BookingStatus:** Pending=1, Accepted=2, Rejected=3, Completed=4, Cancelled=5
+- **JobRequestStatus:** Open=1, InProgress=2, Completed=3, Cancelled=4
+- **BidStatus:** Pending=1, Accepted=2, Rejected=3
+- **UserRole:** Customer=1, Craftsman=2 (Admin=3 on frontend only; backend uses Identity roles)
+- **UrgencyLevel:** Flexible=1, Within3Days=2, Urgent=3
+- **VerificationStatus:** None=0, Pending=1, Approved=2, Denied=3
+
+---
+
+## Roles & Access
+
+| Role | Description | Access |
+|------|-------------|--------|
+| Customer | Books craftsmen, posts job requests | Browse, book, post jobs, review, chat |
+| Craftsman | Accepts bookings, bids on jobs | Dashboard with stats, portfolio, verification |
+| Admin | Platform management | /admin/* — full CRUD on users, bookings, jobs, reviews. Verify/ban users. One-way messaging to users. |
+
+**Admin login:** Seeded on first startup. Credentials in appsettings.json (do NOT hardcode in CLAUDE.md). Check Program.cs for seed logic.
+
+**Admin messaging is one-way:** Admin can message users (verification decisions, warnings). Users cannot message admin — they use /contact form instead.
+
+---
+
+## Core User Flows
+
+### Flow A: Guided Service Request (Primary)
+1. Homepage → Click trade → `/services/[trade]` (subcategory selection)
+2. Click subcategory → Inline form appears (description, photos, address, phone, date)
+3. Submit → Creates JobRequest with SubCategory → Goes to open work
+4. Craftsmen see it in /jobs → Place bids with price + proposed date
+5. Customer accepts a bid → Status: InProgress
+6. Customer marks as done → Status: Completed → Can leave review
+
+### Flow B: Direct Booking
+1. Browse /craftsmen → Click craftsman profile
+2. Click "Book" → Modal form (trade, description, photos, address, phone, date)
+3. Craftsman sees in dashboard → Accept/Reject
+4. Complete → Review
+
+### Verification Flow
+1. Craftsman uploads document in /settings → Status: Pending
+2. Admin sees in /admin/verifications → Approve or Deny with reason
+3. Decision sends real-time in-app message to craftsman via SignalR
+4. Approved: verified badge appears. Denied: reason shown in settings + message.
+
+---
+
+## Coding Conventions
+
+### Backend (.NET)
+- Controllers in `Controllers/V1/` — route pattern: `/api/v1/[controller]`
+- Services implement interfaces (IAuthService → AuthService)
+- All services registered as Scoped in Program.cs
+- DTOs in `Models/DTOs/{Feature}/` — separate Create/Update/Response DTOs
+- Entity changes require EF migration: `dotnet ef migrations add [Name] && dotnet ef database update`
+- DateTime: `AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true)` is set — handles UTC/Unspecified
+- File uploads: POST /api/v1/files/upload — saves to wwwroot/uploads/{type}/ — returns full URL
+- **After ANY backend change (service signature, DTO field, entity, controller endpoint, enum value, validation rule) you MUST update `tests/CraftNow.API.Tests/` in the same change.** Add new tests for new behavior; fix existing tests whose setup/assertions are now wrong. Do not leave the test project broken "to fix later" — a red test suite is treated as a failing build.
+
+### Frontend (Next.js)
+- App Router — pages in `src/app/`
+- `'use client'` on any component with hooks, state, or event handlers
+- API calls: use `api.{namespace}.{method}()` from `lib/api.ts` — never raw fetch
+- Auth: `useAuth()` hook — provides user, token, login, register, logout, isAdmin
+- i18n: `useLanguage()` hook — `t('key.path')` for all UI text. NEVER hardcode Georgian strings in JSX.
+- Images: always use `imageUrl(url)` from utils — prepends API host for relative paths
+- Dates: always use `formatDate(iso)` or `timeAgo(iso, locale)` — handles UTC normalization
+- Design system: warm light theme (cream `#FFFDF7` + stone palette + amber `#f59e0b` accents) with a dark-mode toggle (stone-950 / stone-800 / amber on dark). Managed via `ThemeProvider` in `lib/theme-context.tsx` + Tailwind `dark:` variant classes. NO glassmorphism — that design was removed. Icons are Lucide (`lucide-react`), NOT emoji.
+- All text must be bilingual — add keys to `lib/i18n/translations.ts` in BOTH `ka` and `en` sections.
+- New pages for craftsmen browsing, jobs, etc. need `Suspense` wrapper if using `useSearchParams()`
+
+### Translations Pattern
+```typescript
+// In translations.ts (BOTH ka and en sections):
+sectionName: {
+  keyName: 'Georgian text here',  // ka
+  keyName: 'English text here',   // en
+}
+
+// In components:
+const { t } = useLanguage();
+<span>{t('sectionName.keyName')}</span>
+```
+
+### Subcategories
+- Defined in `lib/subcategories.ts` as static constants — NOT in the database
+- Each has: id (slug), nameKey (translation key), icon (emoji), gradient, priceRange
+- Price ranges are market-researched for Tbilisi (GEL)
+- To add a new subcategory: add to SUBCATEGORIES + add translations + add price
+
+### Adding New Trades
+No DB migration needed — trades are enum values stored in the comma-joined `Trades` column. Checklist of every place to update (missing any breaks type-exhaustiveness):
+
+1. **Backend enum:** `src/CraftNow.API/Models/Enums/TradeType.cs`
+2. **Frontend enum mirror:** `src/web/src/lib/types.ts` — must match backend exactly
+3. **`src/web/src/lib/constants.ts`:** add entry to ALL of these records — `TRADE_LABELS`, `TRADE_ICON_NAMES`, `TRADE_ICON_COLORS`, `TRADE_BANNER_COLORS`, `TRADE_ICONS` (emoji fallback), `TRADE_KEYS`, and append to `ALL_TRADES`
+4. **`src/web/src/lib/subcategories.ts`:** add `SUBCATEGORIES[TradeType.X]` entry + `TRADE_SLUGS`, `TRADE_TO_SLUG`, `TRADE_HERO_GRADIENTS`
+5. **`src/web/src/components/ui/TradeIcon.tsx`:** import Lucide icon and add to `TRADE_LUCIDE_ICONS`
+6. **`src/web/src/lib/i18n/translations.ts`:** add entries in BOTH `ka` and `en` blocks across `trades`, `tradeDescriptions`, `subDescriptions`, and `subcategories` objects
+7. **`src/web/src/app/admin/jobs/page.tsx`:** has a hardcoded `TRADES` array (does NOT use `ALL_TRADES`) — append there too
+
+---
+
+## Testing
+
+- xUnit + FluentAssertions + Moq + EF InMemory
+- InMemory EF Core for service tests, Moq for controller tests
+- Test helpers: `TestDbContextFactory.Create()`, `TestDataSeeder.*`, `ControllerTestHelper.SetUserClaims()`
+- Pattern: `MethodName_Scenario_ExpectedResult`
+- **Test-update rule (see also Coding Conventions → Backend):** every backend change must be accompanied by matching test updates in the same change. This includes: new service methods → add tests; changed signatures/fields → fix existing tests; new DTO validation → add boundary tests; new controller endpoint → add at least happy-path + auth-failure tests. Run `dotnet test tests/CraftNow.API.Tests` before considering a backend task complete.
+
+---
+
+## Git Workflow
+
+- **Main branch:** `main` (production-ready)
+- **Development:** Create feature branches, merge via PR to main
+- **DO NOT** create git worktrees — work directly on branches
+- **DO NOT** amend published commits
+- Commit messages: concise, descriptive (e.g., "add craftsman portfolio gallery")
+- All documentation and comments in English
+
+---
+
+## Known Issues & Technical Debt
+
+### Bugs
+- White dropdown styling on some admin pages — native `<select>` options don't fully respect dark theme in all browsers
+- `AgentDebugLog` code in AuthService.cs and AuthController.cs — leftover debug logging from a previous session, should be removed
+- `debug-458be9.log` in project root — delete this file
+
+### Missing Features (Planned)
+- Email notifications (Brevo/SMTP integration)
+- Payment processing (BOG iPay / TBC Pay)
+- Mobile app (React Native wrapper)
+- Repeat booking ("Book again" button)
+- Invoice/receipt PDF generation
+- Craftsman badges (Top Rated, Fast Responder)
+
+### Technical Debt
+- N+1 query in CraftsmanService.GetCraftsmenAsync — loops through craftsmen, queries reviews per craftsman
+- No pagination on some admin endpoints
+- No rate limiting on API
+- No soft deletes — hard deletes only
+- JWT doesn't include craftsman-specific claims (trades, verified status)
+- The `Trades` value converter (List<TradeType> → comma string) doesn't support `Contains()` in LINQ-to-SQL — filtering happens client-side after fetch
+- Test coverage gap: ChatHub not unit tested (requires integration test setup)
+- SignalR connection tracking uses static Dictionary — works for single server only
+
+### Security Notes
+- Admin credentials are seeded in Program.cs — change password after first login
+- File uploads limited to 5MB, allowed types: jpg/jpeg/png/webp/pdf
+- CORS restricted to localhost:3000 — update for production
+- Banned users are blocked at login but existing JWT tokens remain valid until expiry (7 days)
+
+---
+
+## Quick Reference — Key Commands
+
+```bash
+# Build backend
+dotnet build src/CraftNow.API
+
+# Build frontend
+cd src/web && npm run build
+
+# Run all tests
+dotnet test tests/CraftNow.API.Tests
+
+# Create migration
+cd src/CraftNow.API && dotnet ef migrations add [MigrationName]
+
+# Apply migration
+cd src/CraftNow.API && dotnet ef database update
+
+# Start PostgreSQL
+docker compose up -d
+
+# Stop PostgreSQL (keeps data)
+docker compose down
+
+# Stop PostgreSQL (DELETES ALL DATA)
+docker compose down -v
+
+# Start API
+dotnet run --project src/CraftNow.API
+
+# Start frontend
+cd src/web && npm run dev
+```
+
+---
+
+## API Endpoint Summary
+
+### Auth
+- `POST /api/v1/auth/register` — Register
+- `POST /api/v1/auth/login` — Login (checks IsBanned)
+- `PATCH /api/v1/auth/profile` [Auth] — Update profile
+- `POST /api/v1/auth/change-password` [Auth] — Change password
+
+### Craftsmen
+- `GET /api/v1/craftsmen?trade=&search=&page=&pageSize=` — Browse (paginated)
+- `GET /api/v1/craftsmen/{id}` — Profile detail
+
+### Bookings
+- `POST /api/v1/bookings` [Auth] — Create booking
+- `GET /api/v1/bookings/my` [Auth] — My bookings
+- `GET /api/v1/bookings/{id}` [Auth] — Booking detail
+- `PATCH /api/v1/bookings/{id}/status` [Auth] — Update status
+
+### Job Requests
+- `GET /api/v1/jobrequests?trade=&search=&page=&pageSize=` — Browse open jobs (paginated)
+- `GET /api/v1/jobrequests/{id}` — Job detail
+- `GET /api/v1/jobrequests/my` [Auth] — My jobs (all statuses)
+- `POST /api/v1/jobrequests` [Auth] — Post job
+- `POST /api/v1/jobrequests/{id}/bids` [Auth] — Place bid
+- `POST /api/v1/jobrequests/{jobId}/bids/{bidId}/accept` [Auth] — Accept bid
+- `POST /api/v1/jobrequests/{id}/complete` [Auth] — Mark done
+- `DELETE /api/v1/jobrequests/{id}` [Auth] — Delete (Open only)
+
+### Reviews
+- `GET /api/v1/craftsmen/{id}/reviews` — List reviews for craftsman
+- `POST /api/v1/craftsmen/{id}/reviews` [Auth] — Leave review
+
+### Favorites
+- `POST /api/v1/favorites/{craftsmanId}` [Auth] — Toggle
+- `GET /api/v1/favorites` [Auth] — List
+
+### Messages
+- `GET /api/v1/messages/conversations` [Auth] — List conversations
+- `GET /api/v1/messages/conversations/{userId}` [Auth] — Get/create conversation
+- `POST /api/v1/messages/send` [Auth] — Send (blocked to admin accounts for non-admins)
+- `GET /api/v1/messages/unread-count` [Auth] — Unread badge count
+- `POST /api/v1/messages/conversations/{id}/read` [Auth] — Mark read
+
+### Files
+- `POST /api/v1/files/upload?type=` [Auth] — Upload file (profiles/jobs/portfolio/verifications)
+
+### Admin (all require Admin role)
+- `GET /api/v1/admin/stats` — Dashboard statistics
+- `GET /api/v1/admin/users?role=&search=&page=` — User list
+- `GET /api/v1/admin/users/{id}` — User detail
+- `PATCH /api/v1/admin/users/{id}` — Update user (ban/verify/role)
+- `DELETE /api/v1/admin/users/{id}` — Delete user
+- `POST /api/v1/admin/users/{id}/make-admin` — Promote to admin
+- `GET /api/v1/admin/verifications` — Pending verifications
+- `POST /api/v1/admin/users/{id}/verify-decision` — Approve/deny (sends SignalR message)
+- `GET /api/v1/admin/bookings?status=` — All bookings
+- `PATCH /api/v1/admin/bookings/{id}/status` — Force status change
+- `GET /api/v1/admin/jobs?status=&trade=` — All jobs
+- `DELETE /api/v1/admin/jobs/{id}` — Force delete
+- `GET /api/v1/admin/reviews` — All reviews
+- `DELETE /api/v1/admin/reviews/{id}` — Delete review
+
+### SignalR Hub
+- Endpoint: `/hubs/chat?access_token={jwt}`
+- Events: `ReceiveMessage` (incoming message)
+- Methods: `SendMessage(recipientId, content)`, `MarkAsRead(conversationId)`

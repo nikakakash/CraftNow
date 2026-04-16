@@ -28,7 +28,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem('locale') as Locale;
-    if (saved === 'ka' || saved === 'en') setLocaleState(saved);
+    const initial = (saved === 'ka' || saved === 'en') ? saved : 'ka';
+    setLocaleState(initial);
+    document.body.classList.add(`lang-${initial}`);
     setMounted(true);
   }, []);
 
@@ -36,6 +38,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLocaleState(l);
     localStorage.setItem('locale', l);
     document.documentElement.lang = l;
+    document.body.classList.remove('lang-en', 'lang-ka');
+    document.body.classList.add(`lang-${l}`);
   }, []);
 
   const toggleLocale = useCallback(() => {

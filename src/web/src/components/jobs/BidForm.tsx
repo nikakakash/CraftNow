@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
@@ -42,13 +41,13 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
   };
 
   return (
-    <GlassCard className="p-5">
-      <h3 className="text-white font-semibold text-sm mb-4">
+    <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-5">
+      <h3 className="text-stone-900 dark:text-stone-100 font-semibold text-sm mb-4">
         {t('bids.sendBid')}
       </h3>
 
       {error && (
-        <div className="mb-3 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
+        <div className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">
           {error}
         </div>
       )}
@@ -65,7 +64,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
           required
         />
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
+          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
             {t('bids.message')}
           </label>
           <textarea
@@ -74,11 +73,11 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
             placeholder={t('bids.messagePlaceholder')}
             rows={3}
             required
-            className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white placeholder-slate-500 text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all resize-none"
+            className="w-full px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-[10px] text-stone-900 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
+          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
             {t('bids.proposedDate')}
           </label>
           <div className="grid grid-cols-2 gap-3">
@@ -90,7 +89,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
                 setProposedDate(e.target.value ? `${e.target.value}T${time}` : '');
               }}
               min={new Date().toISOString().split('T')[0]}
-              className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all"
+              className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
             />
             <input
               type="time"
@@ -99,7 +98,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
                 const date = proposedDate.split('T')[0] || new Date().toISOString().split('T')[0];
                 setProposedDate(e.target.value ? `${date}T${e.target.value}` : proposedDate);
               }}
-              className="w-full px-4 py-2.5 bg-navy-800/50 border border-white/10 rounded-lg text-white text-sm focus:outline-none focus:border-amber-500/50 focus:ring-1 focus:ring-amber-500/20 transition-all"
+              className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
             />
           </div>
         </div>
@@ -107,6 +106,6 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
           {loading ? t('common.loading') : t('bids.submit')}
         </Button>
       </form>
-    </GlassCard>
+    </div>
   );
 }

@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CraftsmanProfile } from '@/lib/types';
-import { TRADE_KEYS } from '@/lib/constants';
+import { TRADE_KEYS, TRADE_BANNER_COLORS } from '@/lib/constants';
 import { getInitials, imageUrl } from '@/lib/utils';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
-import { GlassCard } from '@/components/ui/GlassCard';
 import { StarRating } from '@/components/ui/StarRating';
+import { Heart, CheckCircle, Phone } from 'lucide-react';
 
 interface CraftsmanCardProps {
   craftsman: CraftsmanProfile;
@@ -38,103 +38,93 @@ export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
     }
   };
 
+  const bannerGradient = craftsman.trades[0] ? TRADE_BANNER_COLORS[craftsman.trades[0]] : 'from-stone-100 to-stone-200';
+
   return (
-    <GlassCard
-      hover
-      className="p-5 cursor-pointer relative"
+    <div
+      className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[14px] overflow-hidden shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-all duration-200 hover:shadow-md hover:-translate-y-[1px] cursor-pointer"
       onClick={() => router.push(`/craftsmen/${craftsman.id}`)}
     >
-      {user && (
-        <button
-          type="button"
-          onClick={handleFavoriteToggle}
-          className={`absolute top-3 right-3 z-10 w-8 h-8 flex items-center justify-center rounded-full transition-all duration-300 ${
-            favorited
-              ? 'bg-red-500/20'
-              : 'bg-navy-700/50 hover:bg-navy-600/50'
-          } ${animating ? 'scale-125' : 'scale-100'}`}
-          aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className={`w-4 h-4 transition-colors duration-300 ${
-              favorited ? 'text-red-500' : 'text-slate-400'
-            }`}
-            fill={favorited ? 'currentColor' : 'none'}
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
+      {/* Banner */}
+      <div className={`h-10 bg-gradient-to-br ${bannerGradient} relative`}>
+        {user && (
+          <button
+            type="button"
+            onClick={handleFavoriteToggle}
+            className={`absolute top-1.5 right-2 z-10 transition-all duration-200 ${animating ? 'scale-125' : 'scale-100'}`}
+            aria-label={favorited ? 'Remove from favorites' : 'Add to favorites'}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z"
+            <Heart
+              className={`w-4 h-4 ${favorited ? 'text-red-500 fill-red-500' : 'text-stone-400'}`}
             />
-          </svg>
-        </button>
-      )}
-
-      <div className="flex items-center gap-3 mb-3">
-        {craftsman.profilePhotoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={imageUrl(craftsman.profilePhotoUrl)}
-            alt={craftsman.fullName}
-            className="w-14 h-14 rounded-full object-cover shrink-0"
-          />
-        ) : (
-          <div className="w-12 h-12 rounded-full bg-gradient-to-br from-amber-500 to-red-500 flex items-center justify-center text-navy-900 font-bold text-sm shrink-0">
-            {getInitials(craftsman.fullName)}
-          </div>
+          </button>
         )}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <h3 className="text-white font-semibold text-sm truncate">
-              {craftsman.fullName}
-            </h3>
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                craftsman.isAvailable ? 'bg-emerald-400' : 'bg-red-400'
-              }`}
+      </div>
+
+      {/* Content */}
+      <div className="px-3.5 pb-3.5 -mt-4">
+        <div className="flex items-end gap-2.5">
+          {craftsman.profilePhotoUrl ? (
+            <img
+              src={imageUrl(craftsman.profilePhotoUrl)}
+              alt={craftsman.fullName}
+              className="w-10 h-10 rounded-full object-cover border-[3px] border-white shrink-0"
             />
-          </div>
-          <p className="text-slate-500 text-xs">{craftsman.city}</p>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        {craftsman.trades.map((trade) => (
-          <span
-            key={trade}
-            className="px-2 py-0.5 bg-navy-700/50 border border-white/5 rounded-md text-xs text-slate-400"
-          >
-            {t(`trades.${TRADE_KEYS[trade]}`)}
-          </span>
-        ))}
-      </div>
-
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          {craftsman.averageRating > 0 && (
-            <span className="text-amber-400 text-sm font-bold">{craftsman.averageRating.toFixed(1)}</span>
+          ) : (
+            <div className="w-10 h-10 rounded-full bg-amber-500 border-[3px] border-white flex items-center justify-center text-stone-900 font-bold text-xs shrink-0">
+              {getInitials(craftsman.fullName)}
+            </div>
           )}
-          <StarRating rating={craftsman.averageRating} />
-          <span className="text-slate-500 text-xs">
-            {t('craftsmen.reviews')} ({craftsman.reviewCount})
-          </span>
+          <div className="pt-5 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100 truncate">
+                {craftsman.fullName}
+              </h3>
+              {craftsman.isVerified && (
+                <CheckCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+              )}
+              <span
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  craftsman.isAvailable ? 'bg-green-500' : 'bg-red-400'
+                }`}
+              />
+            </div>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              {craftsman.trades.map((trade) => t(`trades.${TRADE_KEYS[trade]}`)).join(', ')}
+              {craftsman.city && ` · ${craftsman.city}`}
+            </p>
+          </div>
         </div>
-        {craftsman.whatsAppLink && (
-          <a
-            href={craftsman.whatsAppLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-lg text-xs font-medium hover:bg-emerald-500/30 transition-colors"
-          >
-            WhatsApp
-          </a>
-        )}
+
+        {/* Rating + price */}
+        <div className="flex items-center gap-1.5 mt-2">
+          {craftsman.averageRating > 0 && (
+            <>
+              <StarRating rating={craftsman.averageRating} size="sm" />
+              <span className="text-xs font-semibold text-stone-900 dark:text-stone-100">{craftsman.averageRating.toFixed(1)}</span>
+              <span className="text-xs text-stone-400 dark:text-stone-500">({craftsman.reviewCount})</span>
+            </>
+          )}
+        </div>
+
+        {/* Actions */}
+        <div className="flex gap-1.5 mt-2.5">
+          <button className="flex-1 bg-stone-900 text-white py-1.5 rounded-lg text-xs font-semibold hover:bg-stone-800 transition-colors">
+            {t('craftsmen.viewProfile')}
+          </button>
+          {craftsman.whatsAppLink && (
+            <a
+              href={craftsman.whatsAppLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="bg-[#F5F0E8] dark:bg-stone-800 px-2.5 py-1.5 rounded-lg flex items-center hover:bg-stone-200 dark:hover:bg-stone-700 transition-colors"
+            >
+              <Phone className="w-3.5 h-3.5 text-stone-700" />
+            </a>
+          )}
+        </div>
       </div>
-    </GlassCard>
+    </div>
   );
 }

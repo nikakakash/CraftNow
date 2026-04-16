@@ -7,5 +7,6 @@ public enum TradeType
     Carpenter = 3,
     DrainCleaning = 4,
     Handyman = 5,
-    HVAC = 6
+    HVAC = 6,
+    Finisher = 7
 }
