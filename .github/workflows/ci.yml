@@ -6,10 +6,22 @@ on:
   push:
     branches: [main]
 
+# Cancel in-progress runs on the same branch when a newer commit arrives.
+# Each workflow keeps one run per ref; older pushes don't waste minutes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Defense in depth — workflow only reads the repo. Individual jobs can opt
+# into more if they ever need it (publishing images, writing comments, etc.).
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend — build & test
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -18,6 +30,17 @@ jobs:
         with:
           dotnet-version: '9.0.x'
 
+      # NuGet package cache. Keyed on every csproj in the solution so cache
+      # invalidates whenever a dependency changes; restore-keys lets us reuse
+      # an older cache for unchanged packages while fetching only the delta.
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
       - name: Restore
         run: dotnet restore
 
@@ -25,29 +48,48 @@ jobs:
         run: dotnet build --configuration Release --no-restore
 
       - name: Test
-        run: dotnet test tests/CraftNow.API.Tests --configuration Release --no-build --verbosity normal
+        run: >
+          dotnet test tests/CraftNow.API.Tests
+          --configuration Release
+          --no-build
+          --verbosity normal
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+
+      # Publish .trx on failure so the GitHub UI surfaces the actual failing
+      # assertions, not just a red X. On success we don't need the artifact.
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: tests/CraftNow.API.Tests/TestResults/*.trx
+          retention-days: 7
 
   frontend:
-    name: Frontend — build & lint
+    name: Frontend — typecheck & build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: src/web
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node 21
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: '21.x'
+          # Node 22 is the active LTS. Node 21 (what this repo originally
+          # specified) went end-of-life in April 2025.
+          node-version: '22.x'
           cache: 'npm'
           cache-dependency-path: src/web/package-lock.json
 
       - name: Install
         run: npm ci
 
-      - name: Lint
-        run: npm run lint
+      - name: Typecheck
+        run: npx tsc --noEmit
 
       - name: Build
         run: npm run build
@@ -57,7 +99,9 @@ jobs:
   docker:
     name: Docker image builds
     runs-on: ubuntu-latest
-    needs: [backend]
+    timeout-minutes: 10
+    # No `needs:` — this job only checks that the Dockerfile builds.
+    # Test failures shouldn't block image verification; they're orthogonal.
     steps:
       - uses: actions/checkout@v4
 
@@ -71,3 +115,7 @@ jobs:
           file: src/CraftNow.API/Dockerfile
           push: false
           tags: craftnow-api:ci
+          # Buildx layer cache — same effect as NuGet cache on backend:
+          # unchanged layers don't rebuild on every run.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
