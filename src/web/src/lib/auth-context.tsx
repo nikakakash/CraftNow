@@ -8,7 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { api } from "./api";
+import { api, attemptRefresh, AUTH_EXPIRED_EVENT } from "./api";
 import { UserRole } from "./types";
 import type { LoginRequest, RegisterRequest } from "./types";
 
@@ -94,40 +94,102 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const stored = localStorage.getItem("token");
-    if (stored) {
-      const decoded = decodeToken(stored);
+    let cancelled = false;
+
+    (async () => {
+      const stored = localStorage.getItem("token");
+      if (!stored) {
+        if (!cancelled) setIsLoading(false);
+        return;
+      }
+
+      // Fast path: token is still valid, decode and mount.
+      let decoded = decodeToken(stored);
+      let effectiveToken = stored;
+
+      // Slow path: access token is expired (or malformed). If we have a refresh
+      // token, exchange it for a new access token before giving up on the session.
+      // This is the key UX improvement — a user opening the app after lunch
+      // doesn't land on a login screen as long as their refresh token is still good.
+      if (!decoded && localStorage.getItem("refreshToken")) {
+        const refreshed = await attemptRefresh();
+        if (refreshed) {
+          decoded = decodeToken(refreshed);
+          effectiveToken = refreshed;
+        }
+      }
+
+      if (cancelled) return;
+
       if (decoded) {
         const savedPhoto = localStorage.getItem("profilePhotoUrl");
         if (savedPhoto) decoded.profilePhotoUrl = savedPhoto;
-        setToken(stored);
+        setToken(effectiveToken);
         setUser(decoded);
       } else {
+        // Access token dead AND refresh failed — drop everything we kept.
         localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
         localStorage.removeItem("profilePhotoUrl");
       }
-    }
-    setIsLoading(false);
+
+      setIsLoading(false);
+    })();
+
+    return () => { cancelled = true; };
   }, []);
+
+  // Any part of the app (REST interceptor, SignalR factory) can declare the
+  // session dead by firing AUTH_EXPIRED_EVENT. We clear in-memory state and
+  // redirect once; localStorage has already been cleared by the caller.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onExpired = () => {
+      setToken(null);
+      setUser(null);
+      // Full navigation, not a client router push — we want a clean slate and
+      // the login page to read ?redirect= from current pathname cleanly.
+      const current = window.location.pathname + window.location.search;
+      if (!window.location.pathname.startsWith("/auth/")) {
+        window.location.href = `/auth/login?redirect=${encodeURIComponent(current)}`;
+      }
+    };
+    window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
+  }, []);
+
+  const persistSession = (res: {
+    accessToken?: string;
+    token?: string;
+    refreshToken?: string;
+  }) => {
+    const access = res.accessToken ?? res.token ?? "";
+    localStorage.setItem("token", access);
+    if (res.refreshToken) {
+      localStorage.setItem("refreshToken", res.refreshToken);
+    }
+    setToken(access);
+    setUser(decodeToken(access));
+  };
 
   const login = useCallback(async (data: LoginRequest) => {
     const res = await api.auth.login(data);
-    localStorage.setItem("token", res.token);
-    setToken(res.token);
-    const decoded = decodeToken(res.token);
-    setUser(decoded);
+    persistSession(res);
   }, []);
 
   const register = useCallback(async (data: RegisterRequest) => {
     const res = await api.auth.register(data);
-    localStorage.setItem("token", res.token);
-    setToken(res.token);
-    const decoded = decodeToken(res.token);
-    setUser(decoded);
+    persistSession(res);
   }, []);
 
   const logout = useCallback(() => {
+    const refreshToken = localStorage.getItem("refreshToken");
+    if (refreshToken) {
+      // Fire and forget — user experience shouldn't block on server revocation.
+      api.auth.logout(refreshToken).catch(() => {});
+    }
     localStorage.removeItem("token");
+    localStorage.removeItem("refreshToken");
     localStorage.removeItem("profilePhotoUrl");
     setToken(null);
     setUser(null);

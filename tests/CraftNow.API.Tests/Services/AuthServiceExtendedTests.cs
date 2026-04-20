@@ -6,6 +6,7 @@ using CraftNow.API.Models.DTOs.Auth;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
+using CraftNow.API.Tests.Helpers;
 
 namespace CraftNow.API.Tests.Services;
 
@@ -25,7 +26,12 @@ public class AuthServiceExtendedTests
         configMock.Setup(c => c["Jwt:Issuer"]).Returns("CraftNow");
         configMock.Setup(c => c["Jwt:Audience"]).Returns("CraftNow");
 
-        _sut = new AuthService(_userManagerMock.Object, configMock.Object);
+        _sut = new AuthService(
+            _userManagerMock.Object,
+            configMock.Object,
+            TestDoubles.NoOpRefreshTokens(),
+            TestDoubles.NoOpEmail(),
+            TestDoubles.NoOpGeocoder());
     }
 
     private ApplicationUser CreateTestUser() => new()

@@ -16,4 +16,12 @@ public class UpdateProfileRequest
     public List<string>? PortfolioUrls { get; set; }
     [MaxLength(500)] public string? VerificationDocumentUrl { get; set; }
     [MaxLength(2000)] public string? AvailabilitySchedule { get; set; }
+
+    /// <summary>
+    /// Free-text location query used to set the craftsman's service coord. Empty
+    /// string ("") explicitly clears the existing coord (used when a craftsman wants
+    /// to opt out of distance sorting). Null leaves the current coord alone.
+    /// Typical values: "Tbilisi", "Vake, Tbilisi", "Chavchavadze 40, Tbilisi".
+    /// </summary>
+    [MaxLength(300)] public string? ServiceLocationQuery { get; set; }
 }

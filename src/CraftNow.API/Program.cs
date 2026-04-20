@@ -1,141 +1,122 @@
-using System.Text;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
 using CraftNow.API.Data;
 using CraftNow.API.Hubs;
-using CraftNow.API.Models.Entities;
-using CraftNow.API.Models.Enums;
-using CraftNow.API.Services;
+using CraftNow.API.Infrastructure.Email;
+using CraftNow.API.Infrastructure.ErrorHandling;
+using CraftNow.API.Infrastructure.Payments;
+using CraftNow.API.Infrastructure.Security;
+using CraftNow.API.Infrastructure.Startup;
+using CraftNow.API.Infrastructure.Storage;
+using Serilog;
 
+// Npgsql treats `DateTime` with Unspecified kind as UTC — without this, saving
+// Unspecified timestamps throws at write time. Keep as the very first line.
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
-var builder = WebApplication.CreateBuilder(args);
+CraftNowLoggingExtensions.InstallBootstrapLogger();
 
-// Database
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
 
-// Identity
-builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
-{
-    options.Password.RequireDigit = true;
-    options.Password.RequiredLength = 6;
-    options.Password.RequireNonAlphanumeric = false;
-    options.Password.RequireUppercase = false;
-    options.User.RequireUniqueEmail = false;
-})
-.AddEntityFrameworkStores<ApplicationDbContext>()
-.AddDefaultTokenProviders();
+    builder.AddCraftNowLogging();
 
-// JWT Authentication
-var jwtKey = builder.Configuration["Jwt:Key"]!;
-builder.Services.AddAuthentication(options =>
-{
-    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
-    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
-})
-.AddJwtBearer(options =>
-{
-    options.TokenValidationParameters = new TokenValidationParameters
+    builder.Services.AddDbContext<ApplicationDbContext>(options =>
+        options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+    builder.Services.AddCraftNowAuth(builder.Configuration);
+    builder.Services.AddCraftNowServices();
+
+    // Pluggable infrastructure (selector driven by config; default = local + console + no-op).
+    builder.Services.AddFileStorage(builder.Configuration);
+    builder.Services.AddEmailSender(builder.Configuration);
+    builder.Services.AddPaymentGateway(builder.Configuration);
+
+    builder.Services.AddSignalR();
+    builder.Services.AddControllers();
+    builder.Services.AddCraftNowSwagger();
+    builder.Services.AddProblemDetails(options =>
     {
-        ValidateIssuer = true,
-        ValidateAudience = true,
-        ValidateLifetime = true,
-        ValidateIssuerSigningKey = true,
-        ValidIssuer = builder.Configuration["Jwt:Issuer"],
-        ValidAudience = builder.Configuration["Jwt:Audience"],
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
-    };
-    options.Events = new JwtBearerEvents
-    {
-        OnMessageReceived = context =>
+        options.CustomizeProblemDetails = ctx =>
         {
-            var accessToken = context.Request.Query["access_token"];
-            var path = context.HttpContext.Request.Path;
-            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
-            {
-                context.Token = accessToken;
-            }
-            return Task.CompletedTask;
-        }
-    };
-});
-
-// Services
-builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<ICraftsmanService, CraftsmanService>();
-builder.Services.AddScoped<IBookingService, BookingService>();
-builder.Services.AddScoped<IJobRequestService, JobRequestService>();
-builder.Services.AddScoped<IReviewService, ReviewService>();
-builder.Services.AddScoped<IFavoriteService, FavoriteService>();
-builder.Services.AddScoped<IMessageService, MessageService>();
-builder.Services.AddSignalR();
-
-// Controllers + Swagger
-builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-// CORS — allow Next.js frontend
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("Frontend", policy =>
-        policy.WithOrigins("http://localhost:3000")
-              .AllowAnyHeader()
-              .AllowAnyMethod()
-              .AllowCredentials());
-});
-
-var app = builder.Build();
-
-// Seed roles on startup
-using (var scope = app.Services.CreateScope())
-{
-    var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
-    string[] roles = ["Customer", "Craftsman", "Admin"];
-    foreach (var role in roles)
-    {
-        if (!await roleManager.RoleExistsAsync(role))
-            await roleManager.CreateAsync(new IdentityRole<Guid>(role));
-    }
-
-    // Seed default admin
-    var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-    var adminEmail = "admin@craftnow.ge";
-    var adminUser = await userManager.FindByEmailAsync(adminEmail);
-    if (adminUser is null)
-    {
-        adminUser = new ApplicationUser
-        {
-            UserName = adminEmail,
-            Email = adminEmail,
-            FirstName = "Admin",
-            LastName = "CraftNow",
-            Role = UserRole.Customer, // Role enum doesn't have Admin, but the Identity role handles access
-            EmailConfirmed = true,
-            PhoneNumber = "+995500000000",
+            ctx.ProblemDetails.Extensions["traceId"] =
+                System.Diagnostics.Activity.Current?.Id ?? ctx.HttpContext.TraceIdentifier;
+            ctx.ProblemDetails.Extensions["requestId"] = ctx.HttpContext.TraceIdentifier;
         };
-        var result = await userManager.CreateAsync(adminUser, "Admin123!");
-        if (result.Succeeded)
-        {
-            await userManager.AddToRoleAsync(adminUser, "Admin");
-        }
+    });
+    builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+    builder.Services.AddCraftNowCors(builder.Configuration);
+    builder.Services.AddCraftNowRateLimits();
+
+    builder.Services.AddHealthChecks()
+        .AddDbContextCheck<ApplicationDbContext>(name: "database", tags: ["ready"]);
+
+    builder.Services.AddHsts(options =>
+    {
+        options.IncludeSubDomains = true;
+        options.Preload = true;
+        options.MaxAge = TimeSpan.FromDays(365);
+    });
+
+    builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options =>
+    {
+        // Slight slack above FilesController's 5MB check to give a clean 400 rather than a form-parse error.
+        options.MultipartBodyLengthLimit = 6 * 1024 * 1024;
+    });
+
+    var app = builder.Build();
+
+    // `dotnet run -- --seed`: populate demo data and exit.
+    if (await app.TryRunDemoSeedAsync(args)) return;
+
+    await app.SeedRolesAndAdminAsync();
+
+    // --- HTTP pipeline: order matters. Read top-to-bottom. ---------------
+    app.UseForwardedHeaders();
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+    app.UseCraftNowRequestLogging();
+
+    if (app.Environment.IsDevelopment())
+    {
+        app.UseSwagger();
+        app.UseSwaggerUI();
     }
-}
+    else
+    {
+        app.UseHsts();
+        app.UseHttpsRedirection();
+    }
 
-if (app.Environment.IsDevelopment())
+    app.UseCraftNowSecurityHeaders();
+    app.UseCors(CraftNowCorsExtensions.FrontendPolicy);
+    app.UseStaticFiles();
+    app.UseRouting();
+    app.UseRateLimiter();
+    app.UseAuthentication();
+    app.UseMiddleware<BanEnforcementMiddleware>();
+    app.UseAuthorization();
+
+    app.MapHealthChecks("/healthz");
+    app.MapHealthChecks("/readyz", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+    {
+        Predicate = check => check.Tags.Contains("ready")
+    });
+    app.MapControllers();
+    app.MapHub<ChatHub>("/hubs/chat");
+
+    Log.Information("Starting CraftNow.API ({Environment})", app.Environment.EnvironmentName);
+    await app.RunAsync();
+}
+catch (Exception ex)
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
+    Log.Fatal(ex, "CraftNow.API terminated unexpectedly");
+    throw;
+}
+finally
+{
+    Log.CloseAndFlush();
 }
 
-app.UseCors("Frontend");
-app.UseStaticFiles();
-app.UseAuthentication();
-app.UseAuthorization();
-app.MapControllers();
-app.MapHub<ChatHub>("/hubs/chat");
-
-app.Run();
+// Expose Program for WebApplicationFactory in integration tests.
+public partial class Program { }

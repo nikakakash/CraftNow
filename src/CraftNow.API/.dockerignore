@@ -1,0 +1,17 @@
+**/.git
+**/.github
+**/.idea
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/node_modules
+**/*.user
+**/*.suo
+**/appsettings.Development.json
+**/appsettings.Local.json
+src/web
+tests
+docs
+*.md
+debug-*.log

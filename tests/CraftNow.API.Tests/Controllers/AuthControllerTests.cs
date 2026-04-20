@@ -38,7 +38,8 @@ public class AuthControllerTests
             Role = UserRole.Customer,
             Token = "test-token"
         };
-        _authServiceMock.Setup(s => s.RegisterAsync(request)).ReturnsAsync(expectedResponse);
+        _authServiceMock.Setup(s => s.RegisterAsync(request, It.IsAny<string?>(), It.IsAny<string?>()))
+            .ReturnsAsync(expectedResponse);
 
         // Act
         var result = await _controller.Register(request);
@@ -60,7 +61,7 @@ public class AuthControllerTests
             Password = "password123",
             Role = UserRole.Customer
         };
-        _authServiceMock.Setup(s => s.RegisterAsync(request))
+        _authServiceMock.Setup(s => s.RegisterAsync(request, It.IsAny<string?>(), It.IsAny<string?>()))
             .ThrowsAsync(new InvalidOperationException("User already exists"));
 
         // Act
@@ -82,14 +83,14 @@ public class AuthControllerTests
             Password = "secure123",
             Role = UserRole.Craftsman
         };
-        _authServiceMock.Setup(s => s.RegisterAsync(request))
+        _authServiceMock.Setup(s => s.RegisterAsync(request, It.IsAny<string?>(), It.IsAny<string?>()))
             .ReturnsAsync(new AuthResponse());
 
         // Act
         await _controller.Register(request);
 
         // Assert
-        _authServiceMock.Verify(s => s.RegisterAsync(request), Times.Once);
+        _authServiceMock.Verify(s => s.RegisterAsync(request, It.IsAny<string?>(), It.IsAny<string?>()), Times.Once);
     }
 
     [Fact]
@@ -108,7 +109,8 @@ public class AuthControllerTests
             Role = UserRole.Customer,
             Token = "login-token"
         };
-        _authServiceMock.Setup(s => s.LoginAsync(request)).ReturnsAsync(expectedResponse);
+        _authServiceMock.Setup(s => s.LoginAsync(request, It.IsAny<string?>(), It.IsAny<string?>()))
+            .ReturnsAsync(expectedResponse);
 
         // Act
         var result = await _controller.Login(request);
@@ -127,7 +129,7 @@ public class AuthControllerTests
             PhoneOrEmail = "+995555123456",
             Password = "wrong-password"
         };
-        _authServiceMock.Setup(s => s.LoginAsync(request))
+        _authServiceMock.Setup(s => s.LoginAsync(request, It.IsAny<string?>(), It.IsAny<string?>()))
             .ThrowsAsync(new UnauthorizedAccessException());
 
         // Act
@@ -146,13 +148,13 @@ public class AuthControllerTests
             PhoneOrEmail = "test@example.com",
             Password = "password123"
         };
-        _authServiceMock.Setup(s => s.LoginAsync(request))
+        _authServiceMock.Setup(s => s.LoginAsync(request, It.IsAny<string?>(), It.IsAny<string?>()))
             .ReturnsAsync(new AuthResponse());
 
         // Act
         await _controller.Login(request);
 
         // Assert
-        _authServiceMock.Verify(s => s.LoginAsync(request), Times.Once);
+        _authServiceMock.Verify(s => s.LoginAsync(request, It.IsAny<string?>(), It.IsAny<string?>()), Times.Once);
     }
 }

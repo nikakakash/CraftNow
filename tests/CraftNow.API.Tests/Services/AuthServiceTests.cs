@@ -6,6 +6,7 @@ using CraftNow.API.Models.DTOs.Auth;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
+using CraftNow.API.Tests.Helpers;
 
 namespace CraftNow.API.Tests.Services;
 
@@ -30,7 +31,12 @@ public class AuthServiceTests
             .Setup(x => x.GetRolesAsync(It.IsAny<ApplicationUser>()))
             .ReturnsAsync(new List<string>());
 
-        _sut = new AuthService(_userManagerMock.Object, _configMock.Object);
+        _sut = new AuthService(
+            _userManagerMock.Object,
+            _configMock.Object,
+            TestDoubles.NoOpRefreshTokens(),
+            TestDoubles.NoOpEmail(),
+            TestDoubles.NoOpGeocoder());
     }
 
     private RegisterRequest CreateRegisterRequest(

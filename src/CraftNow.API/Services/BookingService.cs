@@ -9,8 +9,13 @@ namespace CraftNow.API.Services;
 public class BookingService : IBookingService
 {
     private readonly ApplicationDbContext _db;
+    private readonly INotificationService _notifications;
 
-    public BookingService(ApplicationDbContext db) => _db = db;
+    public BookingService(ApplicationDbContext db, INotificationService notifications)
+    {
+        _db = db;
+        _notifications = notifications;
+    }
 
     public async Task<BookingDto> CreateBookingAsync(Guid customerId, CreateBookingRequest request)
     {
@@ -29,6 +34,16 @@ public class BookingService : IBookingService
 
         _db.Bookings.Add(booking);
         await _db.SaveChangesAsync();
+
+        await _notifications.NotifyAsync(
+            userId: request.CraftsmanId,
+            type: "booking.created",
+            title: "You have a new booking request",
+            body: request.Description,
+            link: $"/dashboard#booking-{booking.Id}",
+            metadata: new { bookingId = booking.Id },
+            alsoEmail: true,
+            emailSubject: "New booking request on CraftNow");
 
         return await GetBookingByIdAsync(booking.Id)
                ?? throw new InvalidOperationException("Failed to create booking.");
@@ -72,6 +87,23 @@ public class BookingService : IBookingService
         booking.Status = status;
         booking.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
+
+        var (title, type) = status switch
+        {
+            BookingStatus.Accepted  => ("Your booking was accepted",  "booking.accepted"),
+            BookingStatus.Rejected  => ("Your booking was declined",  "booking.rejected"),
+            BookingStatus.Completed => ("Your booking was completed", "booking.completed"),
+            BookingStatus.Cancelled => ("Your booking was cancelled", "booking.cancelled"),
+            _                       => ("Booking status updated",    "booking.updated"),
+        };
+        await _notifications.NotifyAsync(
+            userId: booking.CustomerId,
+            type: type,
+            title: title,
+            body: $"{booking.Craftsman.FullName}: {booking.Description}",
+            link: $"/dashboard#booking-{booking.Id}",
+            metadata: new { bookingId = booking.Id, status = (int)status },
+            alsoEmail: status is BookingStatus.Accepted or BookingStatus.Completed);
 
         return MapToDto(booking);
     }

@@ -20,6 +20,18 @@ public class JobRequestDto
     public List<string> ImageUrls { get; set; } = [];
     public int BidCount { get; set; }
     public List<BidDto> Bids { get; set; } = [];
+
+    // Geocoded from Address at submission time. Both null when the address couldn't
+    // be resolved (uncommon) — the UI should hide any distance indicator in that case.
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+    /// <summary>
+    /// Distance in km from the *viewing craftsman's* service location to this job.
+    /// Populated server-side only when the viewer is authenticated, has a service
+    /// location set, and the job was successfully geocoded. Anonymous and customer
+    /// viewers receive <c>null</c>.
+    /// </summary>
+    public double? DistanceKm { get; set; }
 }
 
 public class BidDto

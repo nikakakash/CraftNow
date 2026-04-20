@@ -1,12 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using CraftNow.API.Models.DTOs.Auth;
 using CraftNow.API.Services;
-
-// #region agent log
-using System.Text.Json;
-// #endregion
 
 namespace CraftNow.API.Controllers.V1;
 
@@ -19,45 +16,74 @@ public class AuthController : ControllerBase
     public AuthController(IAuthService authService) => _authService = authService;
 
     [HttpPost("register")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
     {
         try
         {
-            var response = await _authService.RegisterAsync(request);
+            var response = await _authService.RegisterAsync(request, GetClientIp(), GetUserAgent());
             return Ok(response);
         }
         catch (InvalidOperationException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
-        catch (Exception ex)
-        {
-            // #region agent log
-            AuthControllerAgentLog.Write("AuthController.cs:Register:unhandled", "unexpected exception", "H4", new { type = ex.GetType().Name, message = ex.Message });
-            // #endregion
-            throw;
-        }
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting("auth")]
     public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request)
     {
         try
         {
-            var response = await _authService.LoginAsync(request);
+            var response = await _authService.LoginAsync(request, GetClientIp(), GetUserAgent());
             return Ok(response);
         }
         catch (UnauthorizedAccessException ex)
         {
             return Unauthorized(new { error = ex.Message });
         }
-        catch (Exception ex)
-        {
-            // #region agent log
-            AuthControllerAgentLog.Write("AuthController.cs:Login:unhandled", "unexpected exception", "H4", new { type = ex.GetType().Name, message = ex.Message });
-            // #endregion
-            throw;
-        }
+    }
+
+    [HttpPost("refresh")]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshTokenRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return BadRequest(new { error = "Refresh token is required." });
+
+        var response = await _authService.RefreshAsync(request.RefreshToken, GetClientIp(), GetUserAgent());
+        if (response is null)
+            return Unauthorized(new { error = "Refresh token is invalid or expired." });
+
+        return Ok(response);
+    }
+
+    [HttpPost("logout")]
+    public async Task<ActionResult> Logout([FromBody] RefreshTokenRequest request)
+    {
+        await _authService.LogoutAsync(request.RefreshToken ?? string.Empty);
+        return Ok(new { message = "Logged out." });
+    }
+
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+    {
+        await _authService.RequestPasswordResetAsync(request.Email);
+        return Ok(new { message = "If the email is registered, a reset link has been sent." });
+    }
+
+    [HttpPost("reset-password")]
+    [EnableRateLimiting("auth")]
+    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.NewPassword))
+            return BadRequest(new { error = "New password is required." });
+
+        var ok = await _authService.ResetPasswordAsync(request.Email, request.Token, request.NewPassword);
+        if (!ok) return BadRequest(new { error = "Reset link is invalid or has expired." });
+        return Ok(new { message = "Password reset successfully." });
     }
 
     [Authorize]
@@ -99,23 +125,10 @@ public class AuthController : ControllerBase
             return NotFound(new { error = ex.Message });
         }
     }
-}
 
-// #region agent log
-internal static class AuthControllerAgentLog
-{
-    public static void Write(string location, string message, string hypothesisId, object? data)
-    {
-        try
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CraftNow.sln")))
-                dir = dir.Parent;
-            var root = dir?.FullName ?? AppContext.BaseDirectory;
-            var line = JsonSerializer.Serialize(new { sessionId = "458be9", timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), location, message, hypothesisId, data });
-            File.AppendAllText(Path.Combine(root, "debug-458be9.log"), line + "\n");
-        }
-        catch { }
-    }
+    private string? GetClientIp()
+        => HttpContext?.Connection?.RemoteIpAddress?.ToString();
+
+    private string? GetUserAgent()
+        => HttpContext?.Request?.Headers.UserAgent.ToString();
 }
-// #endregion

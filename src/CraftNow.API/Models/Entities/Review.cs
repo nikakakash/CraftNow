@@ -11,6 +11,10 @@ public class Review
     public string? Comment { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    // Soft-delete
+    public bool IsDeleted { get; set; } = false;
+    public DateTime? DeletedAt { get; set; }
+
     // Navigation
     public ApplicationUser Reviewer { get; set; } = null!;
     public ApplicationUser Craftsman { get; set; } = null!;

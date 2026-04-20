@@ -20,7 +20,7 @@ export function getInitials(name: string): string {
     .toUpperCase();
 }
 
-export function timeAgo(iso: string, locale: 'ka' | 'en' = 'ka'): string {
+export function timeAgo(iso: string, locale: 'ka' | 'en' | 'ru' = 'ka'): string {
   const now = Date.now();
   const normalized = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z';
   const then = new Date(normalized).getTime();
@@ -40,6 +40,20 @@ export function timeAgo(iso: string, locale: 'ka' | 'en' = 'ka'): string {
     return `${years}y ago`;
   }
 
+  if (locale === 'ru') {
+    if (seconds < 60) return 'только что';
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes} мин назад`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} ч назад`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days} дн назад`;
+    const months = Math.floor(days / 30);
+    if (months < 12) return `${months} мес назад`;
+    const years = Math.floor(months / 12);
+    return `${years} г назад`;
+  }
+
   if (seconds < 60) return 'ახლახან';
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} წუთის წინ`;
@@ -57,7 +71,9 @@ export function cn(...classes: (string | undefined | false | null)[]): string {
   return classes.filter(Boolean).join(" ");
 }
 
+import { API_ORIGIN } from "./constants";
+
 export function imageUrl(url: string): string {
   if (url.startsWith("http")) return url;
-  return `http://localhost:5000${url}`;
+  return `${API_ORIGIN}${url}`;
 }

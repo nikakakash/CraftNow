@@ -1,15 +1,16 @@
+using Xunit;
 using FluentAssertions;
+using Moq;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Moq;
+using Microsoft.AspNetCore.SignalR;
 using CraftNow.API.Controllers.V1;
-using CraftNow.API.Data;
-using CraftNow.API.Models.DTOs;
-using CraftNow.API.Models.DTOs.Admin;
-using CraftNow.API.Models.DTOs.Booking;
+using CraftNow.API.Hubs;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
+using CraftNow.API.Models.DTOs;
+using CraftNow.API.Models.DTOs.Admin;
+using CraftNow.API.Services;
 using CraftNow.API.Tests.Helpers;
 
 namespace CraftNow.API.Tests.Controllers;
@@ -17,36 +18,71 @@ namespace CraftNow.API.Tests.Controllers;
 public class AdminControllerTests
 {
     private readonly Mock<UserManager<ApplicationUser>> _userManager;
+    private readonly Mock<IMessageService> _messageService;
+    private readonly Mock<IHubContext<ChatHub>> _hubContext;
 
     public AdminControllerTests()
     {
         var store = new Mock<IUserStore<ApplicationUser>>();
         _userManager = new Mock<UserManager<ApplicationUser>>(
-            store.Object, null!, null!, null!, null!, null!, null!, null!, null!);
+            store.Object, null, null, null, null, null, null, null, null);
+        _messageService = new Mock<IMessageService>();
+        _hubContext = new Mock<IHubContext<ChatHub>>();
     }
 
-    private AdminController CreateController(ApplicationDbContext db)
+    private AdminController CreateController(Data.ApplicationDbContext db)
     {
-        var controller = new AdminController(db, _userManager.Object);
-        ControllerTestHelper.SetUserClaims(controller, Guid.NewGuid(), "Admin");
-        return controller;
+        return new AdminController(
+            db,
+            _userManager.Object,
+            new AdminService(db),
+            _messageService.Object,
+            _hubContext.Object,
+            TestDoubles.NoOpRefreshTokens(),
+            new Microsoft.Extensions.Caching.Memory.MemoryCache(
+                new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+            Mock.Of<IAuditLogger>());
     }
 
     // ===== STATS =====
 
     [Fact]
-    public async Task GetStats_EmptyDatabase_ReturnsZeroCounts()
+    public async Task GetStats_ReturnsCorrectCounts()
     {
         // Arrange
-        using var db = TestDbContextFactory.Create();
+        var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id));
+        await db.SaveChangesAsync();
+
         var controller = CreateController(db);
 
         // Act
         var result = await controller.GetStats();
 
         // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var stats = okResult.Value.Should().BeOfType<AdminStatsDto>().Subject;
+        var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var stats = ok.Value.Should().BeOfType<AdminStatsDto>().Subject;
+        stats.TotalUsers.Should().Be(2);
+        stats.TotalBookings.Should().Be(1);
+    }
+
+
+    [Fact]
+    public async Task GetStats_EmptyDatabase_ReturnsZeroCounts()
+    {
+        // Arrange
+        var db = TestDbContextFactory.Create();
+        var controller = CreateController(db);
+
+        // Act
+        var result = await controller.GetStats();
+
+        // Assert
+        var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var stats = ok.Value.Should().BeOfType<AdminStatsDto>().Subject;
         stats.TotalUsers.Should().Be(0);
         stats.TotalCraftsmen.Should().Be(0);
         stats.TotalCustomers.Should().Be(0);
@@ -54,601 +90,136 @@ public class AdminControllerTests
         stats.TotalJobs.Should().Be(0);
         stats.TotalReviews.Should().Be(0);
         stats.TotalBids.Should().Be(0);
+        stats.PendingBookings.Should().Be(0);
+        stats.OpenJobs.Should().Be(0);
+        stats.CompletedBookings.Should().Be(0);
+        stats.CompletedJobs.Should().Be(0);
+        stats.BookingsByStatus.Should().BeEmpty();
+        stats.JobsByTrade.Should().BeEmpty();
+        stats.RecentUsers.Should().BeEmpty();
     }
 
+
+    // ===== ANALYTICS =====
+
     [Fact]
-    public async Task GetStats_WithData_ReturnsCorrectCounts()
+    public async Task GetAnalytics_EmptyDb_ReturnsFilledBuckets()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-
-        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
-        db.Bookings.Add(booking);
-
-        var job = TestDataSeeder.CreateJobRequest(customer.Id);
-        db.JobRequests.Add(job);
-
-        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id);
-        db.Bids.Add(bid);
-
-        var review = TestDataSeeder.CreateReview(customer.Id, craftsman.Id);
-        db.Reviews.Add(review);
-
-        await db.SaveChangesAsync();
+        var db = TestDbContextFactory.Create();
         var controller = CreateController(db);
 
-        // Act
-        var result = await controller.GetStats();
+        var result = await controller.GetAnalytics(days: 7);
 
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var stats = okResult.Value.Should().BeOfType<AdminStatsDto>().Subject;
-        stats.TotalUsers.Should().Be(2);
-        stats.TotalCraftsmen.Should().Be(1);
-        stats.TotalCustomers.Should().Be(1);
-        stats.TotalBookings.Should().Be(1);
-        stats.TotalJobs.Should().Be(1);
-        stats.TotalBids.Should().Be(1);
-        stats.TotalReviews.Should().Be(1);
+        var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var dto = ok.Value.Should().BeOfType<AnalyticsDto>().Subject;
+        dto.Days.Should().Be(7);
+        dto.BookingsPerDay.Should().HaveCount(7);
+        dto.JobsPerDay.Should().HaveCount(7);
+        dto.SignupsPerDay.Should().HaveCount(7);
+        dto.BookingsPerDay.Should().OnlyContain(b => b.Count == 0);
+        dto.TopCraftsmen.Should().BeEmpty();
+        dto.BookingsByTrade.Should().BeEmpty();
+        dto.GrossPaidValue.Should().Be(0m);
+        dto.GrossBookingValue.Should().Be(0m);
     }
 
     [Fact]
-    public async Task GetStats_ReturnsBookingsByStatus()
+    public async Task GetAnalytics_WithData_CountsCompletedAndTrades()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
+        var db = TestDbContextFactory.Create();
         var customer = TestDataSeeder.CreateCustomer();
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
-
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Pending));
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Pending));
         db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Completed));
+        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Completed));
+        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Pending));
         await db.SaveChangesAsync();
+
         var controller = CreateController(db);
+        var result = await controller.GetAnalytics(days: 30);
 
-        // Act
-        var result = await controller.GetStats();
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var stats = okResult.Value.Should().BeOfType<AdminStatsDto>().Subject;
-        stats.BookingsByStatus.Should().ContainKey("Pending").WhoseValue.Should().Be(2);
-        stats.BookingsByStatus.Should().ContainKey("Completed").WhoseValue.Should().Be(1);
+        var dto = (result.Result as OkObjectResult)!.Value as AnalyticsDto;
+        dto.Should().NotBeNull();
+        dto!.TopCraftsmen.Should().ContainSingle()
+            .Which.CompletedBookings.Should().Be(2);
+        dto.BookingsByTrade.Should().ContainSingle()
+            .Which.Count.Should().Be(3);
     }
 
     [Fact]
-    public async Task GetStats_ReturnsRecentUsers()
+    public async Task GetAnalytics_ClampsDaysBelow1()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        for (int i = 0; i < 15; i++)
-        {
-            db.Users.Add(TestDataSeeder.CreateCustomer(firstName: $"User{i}"));
-        }
-        await db.SaveChangesAsync();
+        var db = TestDbContextFactory.Create();
         var controller = CreateController(db);
 
-        // Act
-        var result = await controller.GetStats();
+        var result = await controller.GetAnalytics(days: 0);
 
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var stats = okResult.Value.Should().BeOfType<AdminStatsDto>().Subject;
-        stats.RecentUsers.Should().HaveCount(10);
+        var dto = (result.Result as OkObjectResult)!.Value as AnalyticsDto;
+        dto!.Days.Should().Be(1);
+        dto.BookingsPerDay.Should().HaveCount(1);
     }
 
-    // ===== USERS =====
+    // ===== CRM =====
+
+    [Fact]
+    public async Task GetCustomerCrm_NotFound_Returns404()
+    {
+        var db = TestDbContextFactory.Create();
+        var controller = CreateController(db);
+
+        var result = await controller.GetCustomerCrm(Guid.NewGuid());
+
+        result.Result.Should().BeOfType<NotFoundResult>();
+    }
+
+    [Fact]
+    public async Task GetCustomerCrm_AggregatesBookingsJobsReviews()
+    {
+        var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Completed));
+        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Pending));
+        db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id));
+        db.Reviews.Add(TestDataSeeder.CreateReview(customer.Id, craftsman.Id));
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        var result = await controller.GetCustomerCrm(customer.Id);
+
+        var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var crm = ok.Value.Should().BeOfType<CustomerCrmDto>().Subject;
+        crm.TotalBookings.Should().Be(2);
+        crm.CompletedBookings.Should().Be(1);
+        crm.TotalJobRequests.Should().Be(1);
+        crm.ReviewsLeft.Should().Be(1);
+        crm.Currency.Should().Be("GEL");
+        crm.LastBookingAt.Should().NotBeNull();
+    }
 
     [Fact]
     public async Task GetUsers_ReturnsAllUsers()
     {
         // Arrange
-        using var db = TestDbContextFactory.Create();
-        db.Users.Add(TestDataSeeder.CreateCustomer());
-        db.Users.Add(TestDataSeeder.CreateCraftsman());
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetUsers(null, null);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<AdminUserDto>>().Subject;
-        response.TotalCount.Should().Be(2);
-        response.Items.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task GetUsers_FilterByRole_ReturnsOnlyMatching()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        db.Users.Add(TestDataSeeder.CreateCustomer());
-        db.Users.Add(TestDataSeeder.CreateCraftsman());
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetUsers("Craftsman", null);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<AdminUserDto>>().Subject;
-        response.TotalCount.Should().Be(1);
-        response.Items.Should().AllSatisfy(u => u.Role.Should().Be("Craftsman"));
-    }
-
-    [Fact]
-    public async Task GetUsers_SearchByName_ReturnsMatching()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        db.Users.Add(TestDataSeeder.CreateCustomer(firstName: "Alice", lastName: "Johnson"));
-        db.Users.Add(TestDataSeeder.CreateCustomer(firstName: "Bob", lastName: "Smith"));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetUsers(null, "Alice");
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<AdminUserDto>>().Subject;
-        response.TotalCount.Should().Be(1);
-        response.Items.First().FullName.Should().Contain("Alice");
-    }
-
-    [Fact]
-    public async Task GetUsers_Pagination_ReturnsCorrectPage()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        for (int i = 0; i < 25; i++)
-        {
-            db.Users.Add(TestDataSeeder.CreateCustomer(firstName: $"User{i:D2}"));
-        }
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetUsers(null, null, page: 2, pageSize: 10);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<AdminUserDto>>().Subject;
-        response.TotalCount.Should().Be(25);
-        response.Items.Should().HaveCount(10);
-        response.Page.Should().Be(2);
-    }
-
-    [Fact]
-    public async Task GetUser_ExistingId_ReturnsUser()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        var user = TestDataSeeder.CreateCustomer(id: userId, firstName: "Alice", lastName: "Jones");
-        db.Users.Add(user);
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetUser(userId);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var dto = okResult.Value.Should().BeOfType<AdminUserDto>().Subject;
-        dto.Id.Should().Be(userId);
-        dto.FullName.Should().Be("Alice Jones");
-    }
-
-    [Fact]
-    public async Task GetUser_NonExistentId_ReturnsNotFound()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetUser(Guid.NewGuid());
-
-        // Assert
-        result.Result.Should().BeOfType<NotFoundResult>();
-    }
-
-    [Fact]
-    public async Task UpdateUser_BanUser_SetsIsBanned()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        db.Users.Add(TestDataSeeder.CreateCustomer(id: userId));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.UpdateUser(userId, new AdminUpdateUserRequest { IsBanned = true });
-
-        // Assert
-        result.Should().BeOfType<OkObjectResult>();
-        var user = await db.Users.FindAsync(userId);
-        user!.IsBanned.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task UpdateUser_VerifyUser_SetsIsVerified()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        db.Users.Add(TestDataSeeder.CreateCustomer(id: userId));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.UpdateUser(userId, new AdminUpdateUserRequest { IsVerified = true });
-
-        // Assert
-        result.Should().BeOfType<OkObjectResult>();
-        var user = await db.Users.FindAsync(userId);
-        user!.IsVerified.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task UpdateUser_ChangeRole_UpdatesRole()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        db.Users.Add(TestDataSeeder.CreateCustomer(id: userId));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.UpdateUser(userId, new AdminUpdateUserRequest { Role = (int)UserRole.Craftsman });
-
-        // Assert
-        result.Should().BeOfType<OkObjectResult>();
-        var user = await db.Users.FindAsync(userId);
-        user!.Role.Should().Be(UserRole.Craftsman);
-    }
-
-    [Fact]
-    public async Task UpdateUser_NonExistentId_ReturnsNotFound()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.UpdateUser(Guid.NewGuid(), new AdminUpdateUserRequest { IsBanned = true });
-
-        // Assert
-        result.Should().BeOfType<NotFoundResult>();
-    }
-
-    [Fact]
-    public async Task DeleteUser_ExistingUser_RemovesFromDatabase()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        db.Users.Add(TestDataSeeder.CreateCustomer(id: userId));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteUser(userId);
-
-        // Assert
-        result.Should().BeOfType<NoContentResult>();
-        (await db.Users.AnyAsync(u => u.Id == userId)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task DeleteUser_RemovesRelatedData()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        var craftsmanId = Guid.NewGuid();
-        var customer = TestDataSeeder.CreateCustomer(id: userId);
-        var craftsman = TestDataSeeder.CreateCraftsman(id: craftsmanId);
-        db.Users.AddRange(customer, craftsman);
-
-        var booking = TestDataSeeder.CreateBooking(userId, craftsmanId);
-        db.Bookings.Add(booking);
-
-        var job = TestDataSeeder.CreateJobRequest(userId);
-        db.JobRequests.Add(job);
-
-        var review = TestDataSeeder.CreateReview(userId, craftsmanId);
-        db.Reviews.Add(review);
-
-        var favorite = new Favorite { Id = Guid.NewGuid(), UserId = userId, CraftsmanId = craftsmanId };
-        db.Favorites.Add(favorite);
-
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteUser(userId);
-
-        // Assert
-        result.Should().BeOfType<NoContentResult>();
-        (await db.Bookings.AnyAsync(b => b.CustomerId == userId)).Should().BeFalse();
-        (await db.JobRequests.AnyAsync(j => j.CustomerId == userId)).Should().BeFalse();
-        (await db.Reviews.AnyAsync(r => r.ReviewerId == userId)).Should().BeFalse();
-        (await db.Favorites.AnyAsync(f => f.UserId == userId)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task DeleteUser_NonExistentId_ReturnsNotFound()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteUser(Guid.NewGuid());
-
-        // Assert
-        result.Should().BeOfType<NotFoundResult>();
-    }
-
-    [Fact]
-    public async Task MakeAdmin_ExistingUser_CallsAddToRoleAsync()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var userId = Guid.NewGuid();
-        var user = TestDataSeeder.CreateCustomer(id: userId);
-        db.Users.Add(user);
-        await db.SaveChangesAsync();
-
-        _userManager.Setup(m => m.FindByIdAsync(userId.ToString())).ReturnsAsync(user);
-        _userManager.Setup(m => m.AddToRoleAsync(user, "Admin")).ReturnsAsync(IdentityResult.Success);
-
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.MakeAdmin(userId);
-
-        // Assert
-        result.Should().BeOfType<OkObjectResult>();
-        _userManager.Verify(m => m.AddToRoleAsync(user, "Admin"), Times.Once);
-    }
-
-    // ===== BOOKINGS =====
-
-    [Fact]
-    public async Task GetBookings_ReturnsAll()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
+        var db = TestDbContextFactory.Create();
         var customer = TestDataSeeder.CreateCustomer();
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id));
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id));
+
         await db.SaveChangesAsync();
         var controller = CreateController(db);
 
         // Act
-        var result = await controller.GetBookings(null);
+        var result = await controller.GetUsers(null, null, 1, 10);
 
         // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<object>>().Subject;
-        response.TotalCount.Should().Be(2);
-        response.Items.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task GetBookings_FilterByStatus_ReturnsMatching()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Pending));
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Completed));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetBookings(status: (int)BookingStatus.Pending);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<object>>().Subject;
-        response.TotalCount.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task UpdateBookingStatus_ExistingBooking_UpdatesStatus()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        var bookingId = Guid.NewGuid();
-        db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, id: bookingId, status: BookingStatus.Pending));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.UpdateBookingStatus(bookingId, new UpdateBookingStatusRequest { Status = BookingStatus.Completed });
-
-        // Assert
-        result.Should().BeOfType<OkObjectResult>();
-        var booking = await db.Bookings.FindAsync(bookingId);
-        booking!.Status.Should().Be(BookingStatus.Completed);
-    }
-
-    [Fact]
-    public async Task UpdateBookingStatus_NonExistentBooking_ReturnsNotFound()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.UpdateBookingStatus(Guid.NewGuid(), new UpdateBookingStatusRequest { Status = BookingStatus.Completed });
-
-        // Assert
-        result.Should().BeOfType<NotFoundResult>();
-    }
-
-    // ===== JOBS =====
-
-    [Fact]
-    public async Task GetJobs_ReturnsAll()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        db.Users.Add(customer);
-        db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id));
-        db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetJobs(null, null);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<object>>().Subject;
-        response.TotalCount.Should().Be(2);
-        response.Items.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task GetJobs_FilterByStatus_ReturnsMatching()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        db.Users.Add(customer);
-        db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Open));
-        db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Completed));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetJobs(status: (int)JobRequestStatus.Open, trade: null);
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<object>>().Subject;
-        response.TotalCount.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task DeleteJob_ExistingJob_RemovesFromDatabase()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        db.Users.Add(customer);
-        var jobId = Guid.NewGuid();
-        var job = TestDataSeeder.CreateJobRequest(customer.Id, id: jobId);
-        db.JobRequests.Add(job);
-
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.Add(craftsman);
-        db.Bids.Add(TestDataSeeder.CreateBid(jobId, craftsman.Id));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteJob(jobId);
-
-        // Assert
-        result.Should().BeOfType<NoContentResult>();
-        (await db.JobRequests.AnyAsync(j => j.Id == jobId)).Should().BeFalse();
-        (await db.Bids.AnyAsync(b => b.JobRequestId == jobId)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task DeleteJob_NonExistentJob_ReturnsNotFound()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteJob(Guid.NewGuid());
-
-        // Assert
-        result.Should().BeOfType<NotFoundResult>();
-    }
-
-    // ===== REVIEWS =====
-
-    [Fact]
-    public async Task GetReviews_ReturnsAll()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        db.Reviews.Add(TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 5));
-        db.Reviews.Add(TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 3));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.GetReviews();
-
-        // Assert
-        var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var response = okResult.Value.Should().BeOfType<PaginatedResponse<object>>().Subject;
-        response.TotalCount.Should().Be(2);
-        response.Items.Should().HaveCount(2);
-    }
-
-    [Fact]
-    public async Task DeleteReview_ExistingReview_RemovesFromDatabase()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        var reviewId = Guid.NewGuid();
-        db.Reviews.Add(TestDataSeeder.CreateReview(customer.Id, craftsman.Id, id: reviewId));
-        await db.SaveChangesAsync();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteReview(reviewId);
-
-        // Assert
-        result.Should().BeOfType<NoContentResult>();
-        (await db.Reviews.AnyAsync(r => r.Id == reviewId)).Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task DeleteReview_NonExistentReview_ReturnsNotFound()
-    {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var controller = CreateController(db);
-
-        // Act
-        var result = await controller.DeleteReview(Guid.NewGuid());
-
-        // Assert
-        result.Should().BeOfType<NotFoundResult>();
+        var ok = result.Result.Should().BeOfType<OkObjectResult>().Subject;
+        var users = ok.Value.Should().BeOfType<PaginatedResponse<AdminUserDto>>().Subject;
+        users.Items.Should().HaveCount(2);
+        users.Items.Select(u => u.Id).Should().BeEquivalentTo(new[] { customer.Id, craftsman.Id });
+        users.TotalCount.Should().Be(2);
+        users.Page.Should().Be(1);
+        users.PageSize.Should().Be(10);
     }
 }

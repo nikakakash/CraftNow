@@ -39,6 +39,7 @@ public class MessagesController : ControllerBase
     }
 
     [HttpPost("send")]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("messaging")]
     public async Task<ActionResult<MessageDto>> SendMessage([FromBody] SendMessageRequest request)
     {
         var userId = GetUserId();
@@ -53,14 +54,8 @@ public class MessagesController : ControllerBase
         try
         {
             var message = await _messageService.SendMessageAsync(userId, request.RecipientId, request.Content);
-
-            // Push real-time via SignalR to recipient
-            var recipientConnectionId = ChatHub.GetConnectionId(request.RecipientId.ToString());
-            if (recipientConnectionId != null)
-            {
-                await _hubContext.Clients.Client(recipientConnectionId).SendAsync("ReceiveMessage", message);
-            }
-
+            // Fan out to every device the recipient has connected (no-op if they're offline — the message is persisted).
+            await _hubContext.Clients.User(request.RecipientId.ToString()).SendAsync("ReceiveMessage", message);
             return Ok(message);
         }
         catch (Exception ex)

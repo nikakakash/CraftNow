@@ -1,9 +1,10 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
+using CraftNow.API.Infrastructure.Email;
+using CraftNow.API.Infrastructure.Geocoding;
 using CraftNow.API.Models.DTOs.Auth;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -14,18 +15,26 @@ public class AuthService : IAuthService
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _config;
+    private readonly IRefreshTokenService _refreshTokens;
+    private readonly IEmailSender _email;
+    private readonly IGeocoder _geocoder;
 
-    public AuthService(UserManager<ApplicationUser> userManager, IConfiguration config)
+    public AuthService(
+        UserManager<ApplicationUser> userManager,
+        IConfiguration config,
+        IRefreshTokenService refreshTokens,
+        IEmailSender email,
+        IGeocoder geocoder)
     {
         _userManager = userManager;
         _config = config;
+        _refreshTokens = refreshTokens;
+        _email = email;
+        _geocoder = geocoder;
     }
 
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
+    public async Task<AuthResponse> RegisterAsync(RegisterRequest request, string? ip = null, string? userAgent = null)
     {
-        // #region agent log
-        AgentDebugLog.Write("AuthService.cs:RegisterAsync:entry", "register entered", "H2", new { role = request.Role.ToString(), phoneLen = request.PhoneNumber?.Length ?? 0, hasEmail = !string.IsNullOrEmpty(request.Email) });
-        // #endregion
         var user = new ApplicationUser
         {
             UserName = request.PhoneNumber,
@@ -45,33 +54,15 @@ public class AuthService : IAuthService
             throw new InvalidOperationException($"Registration failed: {errors}");
         }
 
-        // #region agent log
-        AgentDebugLog.Write("AuthService.cs:RegisterAsync:afterCreate", "CreateAsync succeeded", "H2", new { userId = user.Id.ToString() });
-        // #endregion
-        var roleResult = await _userManager.AddToRoleAsync(user, request.Role.ToString());
-        // #region agent log
-        AgentDebugLog.Write("AuthService.cs:RegisterAsync:afterAddRole", "AddToRoleAsync completed", "H2", new { succeeded = roleResult.Succeeded, errors = roleResult.Errors.Select(e => e.Description).ToArray() });
-        // #endregion
+        await _userManager.AddToRoleAsync(user, request.Role.ToString());
 
-        return new AuthResponse
-        {
-            UserId = user.Id,
-            FullName = user.FullName,
-            Role = user.Role,
-            Token = await GenerateJwtTokenAsync(user)
-        };
+        return await BuildAuthResponseAsync(user, ip, userAgent);
     }
 
-    public async Task<AuthResponse> LoginAsync(LoginRequest request)
+    public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip = null, string? userAgent = null)
     {
-        // #region agent log
-        AgentDebugLog.Write("AuthService.cs:LoginAsync:entry", "login entered", "H3", new { identifierLen = request.PhoneOrEmail?.Length ?? 0 });
-        // #endregion
         var user = await _userManager.FindByNameAsync(request.PhoneOrEmail)
                    ?? await _userManager.FindByEmailAsync(request.PhoneOrEmail);
-        // #region agent log
-        AgentDebugLog.Write("AuthService.cs:LoginAsync:afterLookup", "user lookup", "H3", new { found = user != null, userId = user?.Id.ToString() });
-        // #endregion
 
         if (user is null || !await _userManager.CheckPasswordAsync(user, request.Password))
             throw new UnauthorizedAccessException("Invalid credentials.");
@@ -79,13 +70,87 @@ public class AuthService : IAuthService
         if (user.IsBanned)
             throw new UnauthorizedAccessException("Your account has been suspended.");
 
+        return await BuildAuthResponseAsync(user, ip, userAgent);
+    }
+
+    public async Task<AuthResponse?> RefreshAsync(string refreshToken, string? ip = null, string? userAgent = null)
+    {
+        var result = await _refreshTokens.RotateAsync(refreshToken, ip, userAgent);
+        if (result is null) return null;
+
+        var (user, newToken) = result.Value;
+        var expiresMinutes = AccessTokenMinutes();
+        var accessToken = GenerateJwtToken(user, await _userManager.GetRolesAsync(user), expiresMinutes);
+
         return new AuthResponse
         {
             UserId = user.Id,
             FullName = user.FullName,
             Role = user.Role,
-            Token = await GenerateJwtTokenAsync(user)
+            AccessToken = accessToken,
+            RefreshToken = newToken.RawToken,
+            ExpiresInSeconds = expiresMinutes * 60
         };
+    }
+
+    public Task LogoutAsync(string refreshToken)
+        => _refreshTokens.RevokeAsync(refreshToken);
+
+    public async Task RequestPasswordResetAsync(string email)
+    {
+        // Intentionally opaque: we do the work if the user exists, but never reveal
+        // to the caller whether the address is registered (prevents user enumeration).
+        if (string.IsNullOrWhiteSpace(email)) return;
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null) return;
+
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        var encoded = Uri.EscapeDataString(token);
+        var frontendUrl = _config["Frontend:BaseUrl"]?.TrimEnd('/') ?? "http://localhost:3000";
+        var link = $"{frontendUrl}/auth/reset-password?email={Uri.EscapeDataString(email)}&token={encoded}";
+
+        var html = $@"
+<p>Hi {System.Net.WebUtility.HtmlEncode(user.FullName)},</p>
+<p>Someone (hopefully you) requested a password reset for your CraftNow account.</p>
+<p><a href=""{link}"">Reset your password</a></p>
+<p>If you didn't request this, ignore this email. The link expires in a short while.</p>
+<p>— CraftNow</p>";
+        var text = $"Reset your CraftNow password: {link}";
+
+        try
+        {
+            await _email.SendAsync(new EmailMessage
+            {
+                ToAddress = email,
+                ToName = user.FullName,
+                Subject = "Reset your CraftNow password",
+                HtmlBody = html,
+                TextBody = text,
+                Template = "password-reset"
+            });
+        }
+        catch
+        {
+            // Never surface email transport errors to the caller in the reset flow.
+        }
+    }
+
+    public async Task<bool> ResetPasswordAsync(string email, string token, string newPassword)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+            return false;
+
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user is null) return false;
+
+        var result = await _userManager.ResetPasswordAsync(user, token, newPassword);
+        if (!result.Succeeded) return false;
+
+        // Security: invalidate every outstanding refresh token so stolen sessions are cut.
+        await _refreshTokens.RevokeAllForUserAsync(user.Id);
+
+        return true;
     }
 
     public async Task UpdateProfileAsync(Guid userId, UpdateProfileRequest request)
@@ -110,6 +175,25 @@ public class AuthService : IAuthService
         }
         if (request.AvailabilitySchedule is not null) user.AvailabilityScheduleJson = request.AvailabilitySchedule;
 
+        // Service location: null = leave alone, "" = clear, anything else = geocode.
+        // A geocode failure quietly clears the coord rather than erroring the whole
+        // profile save — the craftsman will just see "no service location set" in the UI.
+        if (request.ServiceLocationQuery is not null)
+        {
+            var query = request.ServiceLocationQuery.Trim();
+            if (query.Length == 0)
+            {
+                user.ServiceLatitude = null;
+                user.ServiceLongitude = null;
+            }
+            else
+            {
+                var coords = await _geocoder.GeocodeAsync(query);
+                user.ServiceLatitude = coords?.Latitude;
+                user.ServiceLongitude = coords?.Longitude;
+            }
+        }
+
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {
@@ -129,32 +213,55 @@ public class AuthService : IAuthService
             var errors = string.Join(", ", result.Errors.Select(e => e.Description));
             throw new InvalidOperationException($"Password change failed: {errors}");
         }
+
+        // Security best practice: invalidate every outstanding session on password change.
+        user.MustChangePassword = false;
+        await _userManager.UpdateAsync(user);
+        await _refreshTokens.RevokeAllForUserAsync(user.Id);
     }
 
-    private async Task<string> GenerateJwtTokenAsync(ApplicationUser user)
+    private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user, string? ip, string? userAgent)
     {
-        // #region agent log
-        var jwtKey = _config["Jwt:Key"];
-        AgentDebugLog.Write("AuthService.cs:GenerateJwtToken", "jwt config presence", "H1", new { hasKey = !string.IsNullOrEmpty(jwtKey), keyLen = jwtKey?.Length ?? 0, hasIssuer = !string.IsNullOrEmpty(_config["Jwt:Issuer"]), hasAudience = !string.IsNullOrEmpty(_config["Jwt:Audience"]) });
-        // #endregion
-        var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(jwtKey!));
+        var roles = await _userManager.GetRolesAsync(user);
+        var expiresMinutes = AccessTokenMinutes();
+        var accessToken = GenerateJwtToken(user, roles, expiresMinutes);
 
-        // Get all Identity roles for this user
-        var identityRoles = await _userManager.GetRolesAsync(user);
+        var issued = await _refreshTokens.IssueAsync(user.Id, ip, userAgent);
+
+        return new AuthResponse
+        {
+            UserId = user.Id,
+            FullName = user.FullName,
+            Role = user.Role,
+            AccessToken = accessToken,
+            RefreshToken = issued.RawToken,
+            ExpiresInSeconds = expiresMinutes * 60
+        };
+    }
+
+    private int AccessTokenMinutes()
+        => int.TryParse(_config["Jwt:AccessTokenMinutes"], out var m) && m > 0 ? m : 15;
+
+    private string GenerateJwtToken(ApplicationUser user, IList<string> identityRoles, int expiresMinutes)
+    {
+        var jwtKey = _config["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is not configured.");
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
 
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Role, user.Role.ToString()),
-            new("phone", user.PhoneNumber ?? "")
+            new("phone", user.PhoneNumber ?? ""),
+            new("isVerified", user.IsVerified ? "true" : "false"),
+            new("trades", string.Join(",", user.Trades.Select(t => (int)t)))
         };
 
-        // Add Identity roles (e.g., "Admin") as additional role claims
         foreach (var role in identityRoles)
         {
-            if (role != user.Role.ToString()) // avoid duplicate
+            if (role != user.Role.ToString())
                 claims.Add(new Claim(ClaimTypes.Role, role));
         }
 
@@ -162,37 +269,10 @@ public class AuthService : IAuthService
             issuer: _config["Jwt:Issuer"],
             audience: _config["Jwt:Audience"],
             claims: claims,
-            expires: DateTime.UtcNow.AddDays(7),
+            expires: DateTime.UtcNow.AddMinutes(expiresMinutes),
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         );
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }
-
-// #region agent log
-internal static class AgentDebugLog
-{
-    public static void Write(string location, string message, string hypothesisId, object? data)
-    {
-        try
-        {
-            var dir = new DirectoryInfo(AppContext.BaseDirectory);
-            while (dir != null && !File.Exists(Path.Combine(dir.FullName, "CraftNow.sln")))
-                dir = dir.Parent;
-            var root = dir?.FullName ?? AppContext.BaseDirectory;
-            var line = JsonSerializer.Serialize(new
-            {
-                sessionId = "458be9",
-                timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
-                location,
-                message,
-                hypothesisId,
-                data
-            });
-            File.AppendAllText(Path.Combine(root, "debug-458be9.log"), line + "\n");
-        }
-        catch { /* ignore debug log failures */ }
-    }
-}
-// #endregion

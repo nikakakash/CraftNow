@@ -19,7 +19,10 @@ public class JobRequestsControllerTests
     public JobRequestsControllerTests()
     {
         _jobRequestServiceMock = new Mock<IJobRequestService>();
-        _controller = new JobRequestsController(_jobRequestServiceMock.Object);
+        // DbContext only exposed for the viewer-coord lookup in GetOpenJobRequests;
+        // tests here stub the service layer directly so no rows are needed.
+        var db = TestDbContextFactory.Create();
+        _controller = new JobRequestsController(_jobRequestServiceMock.Object, db);
         ControllerTestHelper.SetUserClaims(_controller, _userId);
     }
 
@@ -39,7 +42,7 @@ public class JobRequestsControllerTests
             PageSize = 20
         };
         _jobRequestServiceMock
-            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20))
+            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>()))
             .ReturnsAsync(jobs);
 
         // Act
@@ -57,14 +60,16 @@ public class JobRequestsControllerTests
         // Arrange
         var trade = TradeType.Electrician;
         _jobRequestServiceMock
-            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20))
+            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>()))
             .ReturnsAsync(new PaginatedResponse<JobRequestDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
         await _controller.GetOpenJobRequests(trade, null, 1, 20);
 
         // Assert
-        _jobRequestServiceMock.Verify(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20), Times.Once);
+        _jobRequestServiceMock.Verify(
+            s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>()),
+            Times.Once);
     }
 
     [Fact]

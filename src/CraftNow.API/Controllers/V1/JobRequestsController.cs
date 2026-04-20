@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using CraftNow.API.Data;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.JobRequest;
 using CraftNow.API.Models.Enums;
@@ -13,8 +15,13 @@ namespace CraftNow.API.Controllers.V1;
 public class JobRequestsController : ControllerBase
 {
     private readonly IJobRequestService _jobRequestService;
+    private readonly ApplicationDbContext _db;
 
-    public JobRequestsController(IJobRequestService jobRequestService) => _jobRequestService = jobRequestService;
+    public JobRequestsController(IJobRequestService jobRequestService, ApplicationDbContext db)
+    {
+        _jobRequestService = jobRequestService;
+        _db = db;
+    }
 
     [HttpGet]
     public async Task<ActionResult<PaginatedResponse<JobRequestDto>>> GetOpenJobRequests(
@@ -23,7 +30,24 @@ public class JobRequestsController : ControllerBase
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20)
     {
-        var jobs = await _jobRequestService.GetOpenJobRequestsAsync(trade, search, page, pageSize);
+        // If the viewer is an authenticated craftsman with a service location set, populate
+        // DistanceKm on each job so the frontend can show "X.X km away" badges. Anonymous
+        // viewers and craftsmen without a service location set see null distances.
+        double? viewerLat = null;
+        double? viewerLng = null;
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            var userId = GetUserId();
+            var coords = await _db.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.ServiceLatitude, u.ServiceLongitude })
+                .FirstOrDefaultAsync();
+            viewerLat = coords?.ServiceLatitude;
+            viewerLng = coords?.ServiceLongitude;
+        }
+
+        var jobs = await _jobRequestService.GetOpenJobRequestsAsync(
+            trade, search, page, pageSize, viewerLat, viewerLng);
         return Ok(jobs);
     }
 

@@ -12,14 +12,24 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | null>(null);
 
-function getTranslation(locale: Locale, key: string): string {
-  const keys = key.split('.');
+function lookup(locale: Locale, keys: string[]): string | undefined {
   let value: unknown = translations[locale];
   for (const k of keys) {
     value = (value as Record<string, unknown>)?.[k];
-    if (value === undefined) return key;
+    if (value === undefined) return undefined;
   }
-  return typeof value === 'string' ? value : key;
+  return typeof value === 'string' ? value : undefined;
+}
+
+function getTranslation(locale: Locale, key: string): string {
+  const keys = key.split('.');
+  const primary = lookup(locale, keys);
+  if (primary !== undefined) return primary;
+  if (locale === 'ru') {
+    const fallback = lookup('en', keys);
+    if (fallback !== undefined) return fallback;
+  }
+  return key;
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -28,7 +38,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem('locale') as Locale;
-    const initial = (saved === 'ka' || saved === 'en') ? saved : 'ka';
+    const initial = (saved === 'ka' || saved === 'en' || saved === 'ru') ? saved : 'ka';
     setLocaleState(initial);
     document.body.classList.add(`lang-${initial}`);
     setMounted(true);
@@ -38,12 +48,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLocaleState(l);
     localStorage.setItem('locale', l);
     document.documentElement.lang = l;
-    document.body.classList.remove('lang-en', 'lang-ka');
+    document.body.classList.remove('lang-en', 'lang-ka', 'lang-ru');
     document.body.classList.add(`lang-${l}`);
   }, []);
 
   const toggleLocale = useCallback(() => {
-    setLocale(locale === 'ka' ? 'en' : 'ka');
+    const next: Locale = locale === 'ka' ? 'en' : locale === 'en' ? 'ru' : 'ka';
+    setLocale(next);
   }, [locale, setLocale]);
 
   const t = useCallback(

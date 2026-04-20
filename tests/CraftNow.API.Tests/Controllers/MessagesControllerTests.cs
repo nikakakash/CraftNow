@@ -25,6 +25,7 @@ public class MessagesControllerTests
         var mockClients = new Mock<IHubClients>();
         var mockClient = new Mock<ISingleClientProxy>();
         mockClients.Setup(c => c.Client(It.IsAny<string>())).Returns(mockClient.Object);
+        mockClients.Setup(c => c.User(It.IsAny<string>())).Returns(mockClient.Object);
         _hubContext.Setup(h => h.Clients).Returns(mockClients.Object);
 
         _controller = new MessagesController(_messageService.Object, _hubContext.Object);

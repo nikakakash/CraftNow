@@ -20,7 +20,7 @@ CraftNow is a craftsman booking marketplace for the Georgian market (Tbilisi). C
 | Frontend | Next.js 16 + TypeScript + Tailwind CSS v4 |
 | Database | PostgreSQL 16 (via Docker Compose) |
 | ORM | Entity Framework Core 9 |
-| Auth | ASP.NET Identity + JWT (7-day expiry) |
+| Auth | ASP.NET Identity + short-lived JWT (60-min access) + rotating refresh token (30-day) |
 | Real-time | SignalR (WebSocket chat) |
 | API Docs | Swagger (Swashbuckle 6.9.0) |
 | Testing | xUnit + FluentAssertions + Moq + EF InMemory |
@@ -159,6 +159,51 @@ dotnet test tests/CraftNow.API.Tests
 
 ---
 
+## Authentication & Session Lifecycle
+
+Short-lived access tokens + long-lived rotating refresh tokens. Users never see a re-login prompt as long as they open the app at least once every 30 days.
+
+| Token | Lifetime | Where |
+|---|---|---|
+| Access (JWT) | **60 minutes** (dev) / 60-180 min recommended prod | `localStorage["token"]`, sent as `Authorization: Bearer …` and in SignalR `?access_token=…` |
+| Refresh | **30 days** | `localStorage["refreshToken"]`, opaque string hashed + stored in `RefreshTokens` table. One-time use (rotated on every `/auth/refresh`). |
+
+### Silent refresh flow (frontend)
+
+- `src/web/src/lib/api.ts` exports:
+  - `attemptRefresh()` — singleton-promise wrapper over `POST /auth/refresh`. Concurrent 401s all await the same refresh, then retry. On refresh failure, clears storage and dispatches `AUTH_EXPIRED_EVENT` on `window`.
+  - `getValidAccessToken()` — reads the stored token, decodes `exp`, and proactively refreshes if dead or <30s from expiry. Used wherever the 401-retry interceptor can't (notably SignalR).
+- `apiFetch` auto-retries any non-`/auth/` request once on 401 after calling `attemptRefresh`.
+- `auth-context.tsx`:
+  - On mount with an expired access token **but a valid refresh token**, exchanges the refresh before deciding the user is logged out. (The common case after lunch.)
+  - Listens for `AUTH_EXPIRED_EVENT` and redirects to `/auth/login?redirect=<current>` when the session is truly dead.
+- `chat-context.tsx` passes `accessTokenFactory: getValidAccessToken` to SignalR so reconnects after a long idle don't 401.
+
+### Security posture (why short + rotating)
+
+- Leaked access token → attacker has ≤60 min, not 7 days.
+- Leaked refresh token → still single-use; next legitimate refresh revokes the attacker's copy automatically.
+- Password change → `RevokeAllForUserAsync` kills every outstanding refresh token (see `AuthService.ChangePasswordAsync`). Access tokens still live up to 60 min but can't renew.
+- Ban → `BanEnforcementMiddleware` checks `IsBanned` on every request + revokes refresh tokens immediately (see `AdminController.UpdateUser`). Access tokens valid for ≤60 min; no stale access past that.
+
+### Endpoints
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/v1/auth/login` | Returns `accessToken` + `refreshToken` |
+| POST | `/api/v1/auth/register` | Same as login |
+| POST | `/api/v1/auth/refresh` | Body: `{ refreshToken }`. Returns new pair. Rate-limited under `"auth"` policy. |
+| POST | `/api/v1/auth/logout` | Body: `{ refreshToken }`. Revokes the refresh token server-side. Frontend fires this on logout (fire-and-forget). |
+
+### When changing the auth contract
+
+If you touch JWT claims, `Jwt:Key`, access-token lifetime, or the refresh endpoint, also:
+1. Bump every existing user's sessions by revoking all refresh tokens (they'll silently log in next time if they have a password manager).
+2. Update `decodeToken` in `auth-context.tsx` if claim names changed.
+3. Update this section so the next maintainer isn't guessing.
+
+---
+
 ## Core User Flows
 
 ### Flow A: Guided Service Request (Primary)
@@ -289,7 +334,7 @@ No DB migration needed — trades are enum values stored in the comma-joined `Tr
 - Admin credentials are seeded in Program.cs — change password after first login
 - File uploads limited to 5MB, allowed types: jpg/jpeg/png/webp/pdf
 - CORS restricted to localhost:3000 — update for production
-- Banned users are blocked at login but existing JWT tokens remain valid until expiry (7 days)
+- Banned users are blocked at login. Existing access tokens stay valid up to 60 min; their refresh tokens are revoked immediately so they can't renew. `BanEnforcementMiddleware` additionally rejects every authenticated request from a banned user within a few seconds (memory cache TTL).
 
 ---
 
@@ -332,10 +377,14 @@ cd src/web && npm run dev
 ## API Endpoint Summary
 
 ### Auth
-- `POST /api/v1/auth/register` — Register
-- `POST /api/v1/auth/login` — Login (checks IsBanned)
-- `PATCH /api/v1/auth/profile` [Auth] — Update profile
-- `POST /api/v1/auth/change-password` [Auth] — Change password
+- `POST /api/v1/auth/register` — Register; returns `{ accessToken, refreshToken }`
+- `POST /api/v1/auth/login` — Login (checks IsBanned); returns `{ accessToken, refreshToken }`
+- `POST /api/v1/auth/refresh` — Body `{ refreshToken }` → new pair. Rotates on use. Frontend auto-calls this on 401.
+- `POST /api/v1/auth/logout` — Body `{ refreshToken }` → revokes server-side
+- `POST /api/v1/auth/forgot-password` — Body `{ email }` → always 200 (prevents email enumeration)
+- `POST /api/v1/auth/reset-password` — Body `{ email, token, newPassword }`; revokes all refresh tokens for the user
+- `PATCH /api/v1/auth/profile` [Auth] — Update profile (inc. `serviceLocationQuery` for craftsmen)
+- `POST /api/v1/auth/change-password` [Auth] — Change password; revokes all refresh tokens
 
 ### Craftsmen
 - `GET /api/v1/craftsmen?trade=&search=&page=&pageSize=` — Browse (paginated)

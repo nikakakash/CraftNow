@@ -8,11 +8,13 @@ import { useLanguage } from '@/lib/i18n';
 
 const navItems = [
   { key: 'dashboard', href: '/admin', icon: '\uD83D\uDCCA' },
+  { key: 'analytics', href: '/admin/analytics', icon: '\uD83D\uDCC8' },
   { key: 'users', href: '/admin/users', icon: '\uD83D\uDC65' },
   { key: 'bookings', href: '/admin/bookings', icon: '\uD83D\uDCCB' },
   { key: 'jobs', href: '/admin/jobs', icon: '\uD83D\uDCBC' },
   { key: 'reviews', href: '/admin/reviews', icon: '\u2B50' },
   { key: 'verifications', href: '/admin/verifications', icon: '\u2713' },
+  { key: 'audit', href: '/admin/audit', icon: '\uD83D\uDCDC' },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

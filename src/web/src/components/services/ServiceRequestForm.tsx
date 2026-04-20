@@ -169,7 +169,7 @@ export function ServiceRequestForm({
           onChange={(e) => setAddress(e.target.value)}
           required
           className={inputClass}
-          placeholder="მაგ: ვაკე, ჭავჭავაძის 12"
+          placeholder={t('jobNew.addressPlaceholder')}
         />
       </div>
 

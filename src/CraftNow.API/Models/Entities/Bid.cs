@@ -13,6 +13,10 @@ public class Bid
     public BidStatus Status { get; set; } = BidStatus.Pending;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    // Concurrency token — mapped to Postgres system column `xmin`.
+    // Prevents two craftsmen racing to be accepted.
+    public uint RowVersion { get; set; }
+
     // Navigation
     public JobRequest JobRequest { get; set; } = null!;
     public ApplicationUser Craftsman { get; set; } = null!;

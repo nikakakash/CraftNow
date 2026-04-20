@@ -72,6 +72,11 @@ export function JobRequestRow({ job, isOwner, onAcceptBid, onComplete, onDelete 
                 {t('dashboard.deleteJob')}
               </button>
             )}
+            {job.distanceKm != null && (
+              <span className="text-emerald-600 dark:text-emerald-400 text-xs font-medium">
+                {job.distanceKm.toFixed(1)} {t('jobs.kmAway')}
+              </span>
+            )}
             <span className="text-stone-400 text-xs">
               {job.bidCount} {t('jobs.bidCount')}
             </span>

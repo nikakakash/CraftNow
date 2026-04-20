@@ -9,6 +9,7 @@ import { getInitials, imageUrl } from '@/lib/utils';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
 import { useChat } from '@/lib/chat-context';
 import { MobileMenu } from './MobileMenu';
+import { NotificationBell } from './NotificationBell';
 import { MessageSquare, Menu, Heart, Sun, Moon } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
 
@@ -78,6 +79,7 @@ export function Navbar() {
               {theme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
             </button>
             <LanguageToggle />
+            {user && <NotificationBell />}
             {user && (
               <Link href="/messages" className="relative p-2 text-stone-400 hover:text-white transition-colors hidden md:inline-flex">
                 <MessageSquare className="w-5 h-5" />

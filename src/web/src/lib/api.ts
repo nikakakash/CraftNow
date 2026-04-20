@@ -22,6 +22,20 @@ import type {
   ConversationDto,
   MessageDto,
   SendMessageRequest,
+  AuditEntryDto,
+  AnalyticsDto,
+  CustomerCrmDto,
+  NotificationDto,
+  PaymentDto,
+  CreatePaymentRequest,
+  RefundRequestDto,
+  QuoteDto,
+  CreateQuoteRequest,
+  AvailabilitySlotDto,
+  SetAvailabilityRequest,
+  TimeOffDto,
+  CreateTimeOffRequest,
+  ReferralCodeDto,
 } from "./types";
 
 export class ApiError extends Error {
@@ -34,9 +48,93 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Event dispatched on <c>window</c> when the refresh token has failed (expired,
+ * revoked, server-side user deleted, etc.) and the session is unrecoverable.
+ * <see cref="AuthProvider"/> listens and clears state + redirects to login.
+ */
+export const AUTH_EXPIRED_EVENT = "auth:expired";
+
+let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Exchanges the stored refresh token for a fresh access token. Singleton-promise:
+ * concurrent 401s from multiple in-flight requests all await the same refresh,
+ * preventing races where the first refresh rotates the token before the second
+ * can use it (Cursor's backend rotates on every refresh).
+ *
+ * On failure: storage is cleared and <see cref="AUTH_EXPIRED_EVENT"/> fires so
+ * the UI can reset. Returns <c>null</c>; callers should surface a normal 401 to the user.
+ */
+export async function attemptRefresh(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const refreshToken = localStorage.getItem("refreshToken");
+  if (!refreshToken) return null;
+
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) {
+          localStorage.removeItem("token");
+          localStorage.removeItem("refreshToken");
+          window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+          return null;
+        }
+        const body = (await res.json()) as {
+          accessToken?: string;
+          token?: string;
+          refreshToken?: string;
+        };
+        const newAccess = body.accessToken ?? body.token ?? null;
+        if (newAccess) localStorage.setItem("token", newAccess);
+        if (body.refreshToken)
+          localStorage.setItem("refreshToken", body.refreshToken);
+        return newAccess;
+      } catch {
+        // Network failure during refresh. Don't clear storage — the user may be
+        // offline, not logged out. Next request will try again.
+        return null;
+      } finally {
+        refreshInFlight = null;
+      }
+    })();
+  }
+
+  return refreshInFlight;
+}
+
+/**
+ * Returns a non-expired access token, refreshing if the stored one is near
+ * expiry (within 30s) or already dead. Used by code paths that can't rely on
+ * the REST 401-retry interceptor — notably SignalR, which attaches the token
+ * at negotiate time and has no cheap retry-with-new-token semantics.
+ */
+export async function getValidAccessToken(): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+  const stored = localStorage.getItem("token");
+  if (!stored) return null;
+
+  try {
+    const payload = JSON.parse(atob(stored.split(".")[1]));
+    const expMs = typeof payload.exp === "number" ? payload.exp * 1000 : 0;
+    // Refresh if dead or within 30s of dying — covers network round-trip + clock skew.
+    if (expMs - Date.now() > 30_000) return stored;
+  } catch {
+    // Unparseable token: let attemptRefresh decide what to do with it.
+  }
+
+  return await attemptRefresh();
+}
+
 async function apiFetch<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit = {},
+  retry = true
 ): Promise<T> {
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -54,6 +152,13 @@ async function apiFetch<T>(
     ...options,
     headers,
   });
+
+  if (res.status === 401 && retry && token && !path.startsWith("/auth/")) {
+    const newToken = await attemptRefresh();
+    if (newToken) {
+      return apiFetch<T>(path, options, false);
+    }
+  }
 
   if (!res.ok) {
     let message = res.statusText;
@@ -87,7 +192,8 @@ async function apiUpload(file: File, type: string = "jobs"): Promise<string> {
   });
 
   if (!res.ok) {
-    throw new ApiError(res.status, "ფაილის ატვირთვა ვერ მოხერხდა");
+    // Throw in English; callers translate at the UI layer.
+    throw new ApiError(res.status, "File upload failed");
   }
 
   const data = await res.json();
@@ -105,6 +211,16 @@ export const api = {
       apiFetch<AuthResponse>("/auth/register", {
         method: "POST",
         body: JSON.stringify(data),
+      }),
+    refresh: (refreshToken: string) =>
+      apiFetch<AuthResponse>("/auth/refresh", {
+        method: "POST",
+        body: JSON.stringify({ refreshToken }),
+      }),
+    logout: (refreshToken: string) =>
+      apiFetch<void>("/auth/logout", {
+        method: "POST",
+        body: JSON.stringify({ refreshToken }),
       }),
     updateProfile: (data: UpdateProfileRequest) =>
       apiFetch<void>("/auth/profile", {
@@ -208,6 +324,64 @@ export const api = {
     upload: apiUpload,
   },
 
+  referrals: {
+    mine: () => apiFetch<ReferralCodeDto>('/referrals/me'),
+    myRedemptions: () => apiFetch<ReferralCodeDto[]>('/referrals/me/redemptions'),
+    redeem: (code: string) =>
+      apiFetch<{ code: string; reward: number; currency: string }>('/referrals/redeem', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      }),
+  },
+
+  availability: {
+    getFor: (craftsmanId: string) =>
+      apiFetch<AvailabilitySlotDto[]>(`/availability/craftsmen/${craftsmanId}`),
+    setMine: (data: SetAvailabilityRequest) =>
+      apiFetch<void>('/availability/me', { method: 'PUT', body: JSON.stringify(data) }),
+    myTimeOff: () => apiFetch<TimeOffDto[]>('/availability/me/time-off'),
+    createTimeOff: (data: CreateTimeOffRequest) =>
+      apiFetch<TimeOffDto>('/availability/me/time-off', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+    deleteTimeOff: (id: string) =>
+      apiFetch<void>(`/availability/me/time-off/${id}`, { method: 'DELETE' }),
+  },
+
+  quotes: {
+    create: (data: CreateQuoteRequest) =>
+      apiFetch<QuoteDto>('/quotes', { method: 'POST', body: JSON.stringify(data) }),
+    get: (id: string) => apiFetch<QuoteDto>(`/quotes/${id}`),
+    mineAsCraftsman: () => apiFetch<QuoteDto[]>('/quotes/mine/craftsman'),
+    mineAsCustomer: () => apiFetch<QuoteDto[]>('/quotes/mine/customer'),
+    send: (id: string) => apiFetch<QuoteDto>(`/quotes/${id}/send`, { method: 'POST' }),
+    accept: (id: string) => apiFetch<QuoteDto>(`/quotes/${id}/accept`, { method: 'POST' }),
+    reject: (id: string) => apiFetch<QuoteDto>(`/quotes/${id}/reject`, { method: 'POST' }),
+    pdfUrl: (id: string) => `${API_BASE}/quotes/${id}/pdf`,
+  },
+
+  payments: {
+    create: (data: CreatePaymentRequest) =>
+      apiFetch<PaymentDto>('/payments', { method: 'POST', body: JSON.stringify(data) }),
+    get: (id: string) => apiFetch<PaymentDto>(`/payments/${id}`),
+    listForBooking: (bookingId: string) =>
+      apiFetch<PaymentDto[]>(`/payments/booking/${bookingId}`),
+    my: () => apiFetch<PaymentDto[]>('/payments/my'),
+    requestRefund: (data: RefundRequestDto) =>
+      apiFetch<{ id: string; status: string }>('/payments/refund', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
+  },
+
+  notifications: {
+    list: (take = 50) => apiFetch<NotificationDto[]>(`/notifications?take=${take}`),
+    unreadCount: () => apiFetch<{ count: number }>('/notifications/unread-count'),
+    markRead: (id: string) => apiFetch<void>(`/notifications/${id}/read`, { method: 'POST' }),
+    markAllRead: () => apiFetch<void>('/notifications/read-all', { method: 'POST' }),
+  },
+
   messages: {
     conversations: () => apiFetch<ConversationDto[]>('/messages/conversations'),
     conversation: (otherUserId: string) => apiFetch<{ conversationId: string; messages: MessageDto[] }>(`/messages/conversations/${otherUserId}`),
@@ -269,5 +443,16 @@ export const api = {
     },
     verifyDecision: (userId: string, data: { approved: boolean; reason?: string }) =>
       apiFetch<void>(`/admin/users/${userId}/verify-decision`, { method: 'POST', body: JSON.stringify(data) }),
+    analytics: (days = 30) => apiFetch<AnalyticsDto>(`/admin/analytics?days=${days}`),
+    customerCrm: (id: string) => apiFetch<CustomerCrmDto>(`/admin/customers/${id}/crm`),
+    audit: (params?: { page?: number; pageSize?: number; adminId?: string; targetType?: string }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set('page', String(params.page));
+      if (params?.pageSize) q.set('pageSize', String(params.pageSize));
+      if (params?.adminId) q.set('adminId', params.adminId);
+      if (params?.targetType) q.set('targetType', params.targetType);
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<AuditEntryDto>>(`/admin/audit${qs ? `?${qs}` : ''}`);
+    },
   },
 };

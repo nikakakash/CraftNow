@@ -12,54 +12,67 @@ public class CraftsmanService : ICraftsmanService
 
     public CraftsmanService(ApplicationDbContext db) => _db = db;
 
-    public async Task<PaginatedResponse<CraftsmanProfileDto>> GetCraftsmenAsync(TradeType? trade = null, string? search = null, int page = 1, int pageSize = 20)
+    public async Task<PaginatedResponse<CraftsmanProfileDto>> GetCraftsmenAsync(
+        TradeType? trade = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20)
     {
-        var allCraftsmen = await _db.Users
-            .Where(u => u.Role == UserRole.Craftsman)
-            .ToListAsync();
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var craftsmen = trade.HasValue
-            ? allCraftsmen.Where(u => u.Trades.Contains(trade.Value)).ToList()
-            : allCraftsmen;
+        var query = _db.Users
+            .AsNoTracking()
+            .Where(u => u.Role == UserRole.Craftsman);
+
+        if (trade.HasValue)
+        {
+            var tradeInt = (int)trade.Value;
+            query = query.Where(u => u.TradeIds.Contains(tradeInt));
+        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            craftsmen = craftsmen.Where(u =>
-                u.FirstName.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-                u.LastName.Contains(search, StringComparison.OrdinalIgnoreCase)
-            ).ToList();
+            var pattern = $"%{search}%";
+            query = query.Where(u =>
+                EF.Functions.ILike(u.FirstName, pattern) ||
+                EF.Functions.ILike(u.LastName, pattern));
         }
 
-        var totalCount = craftsmen.Count;
-        var paged = craftsmen.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+        var totalCount = await query.CountAsync();
 
-        var result = new List<CraftsmanProfileDto>();
-        foreach (var c in paged)
-        {
-            var reviews = await _db.Reviews.Where(r => r.CraftsmanId == c.Id).ToListAsync();
-            result.Add(new CraftsmanProfileDto
+        var raw = await query
+            .OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(u => new CraftsmanProjection
             {
-                Id = c.Id,
-                FullName = c.FullName,
-                PhoneNumber = c.PhoneNumber ?? "",
-                WhatsAppLink = c.WhatsAppLink,
-                City = c.City,
-                Trades = c.Trades,
-                Bio = c.Bio,
-                ProfilePhotoUrl = c.ProfilePhotoUrl,
-                IsAvailable = c.IsAvailable,
-                AvailabilityNote = c.AvailabilityNote,
-                AverageRating = reviews.Count > 0 ? reviews.Average(r => r.Rating) : 0,
-                ReviewCount = reviews.Count,
-                PortfolioUrls = c.PortfolioUrls,
-                IsVerified = c.IsVerified,
-                AvailabilitySchedule = c.AvailabilityScheduleJson,
-            });
-        }
+                Id = u.Id,
+                FirstName = u.FirstName,
+                LastName = u.LastName,
+                PhoneNumber = u.PhoneNumber,
+                City = u.City,
+                TradeIds = u.TradeIds,
+                Bio = u.Bio,
+                ProfilePhotoUrl = u.ProfilePhotoUrl,
+                IsAvailable = u.IsAvailable,
+                AvailabilityNote = u.AvailabilityNote,
+                AverageRating = _db.Reviews
+                    .Where(r => r.CraftsmanId == u.Id)
+                    .Select(r => (double?)r.Rating)
+                    .Average() ?? 0,
+                ReviewCount = _db.Reviews.Count(r => r.CraftsmanId == u.Id),
+                PortfolioUrls = u.PortfolioUrls,
+                IsVerified = u.IsVerified,
+                AvailabilitySchedule = u.AvailabilityScheduleJson,
+            })
+            .ToListAsync();
+
+        var items = raw.Select(MapToDto).ToList();
 
         return new PaginatedResponse<CraftsmanProfileDto>
         {
-            Items = result,
+            Items = items,
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize
@@ -68,28 +81,72 @@ public class CraftsmanService : ICraftsmanService
 
     public async Task<CraftsmanProfileDto?> GetCraftsmanByIdAsync(Guid id)
     {
-        var c = await _db.Users.FirstOrDefaultAsync(u => u.Id == id && u.Role == UserRole.Craftsman);
-        if (c is null) return null;
+        var raw = await _db.Users
+            .AsNoTracking()
+            .Where(u => u.Id == id && u.Role == UserRole.Craftsman)
+            .Select(u => new CraftsmanProjection
+            {
+                Id = u.Id,
+                FirstName = u.FirstName,
+                LastName = u.LastName,
+                PhoneNumber = u.PhoneNumber,
+                City = u.City,
+                TradeIds = u.TradeIds,
+                Bio = u.Bio,
+                ProfilePhotoUrl = u.ProfilePhotoUrl,
+                IsAvailable = u.IsAvailable,
+                AvailabilityNote = u.AvailabilityNote,
+                AverageRating = _db.Reviews
+                    .Where(r => r.CraftsmanId == u.Id)
+                    .Select(r => (double?)r.Rating)
+                    .Average() ?? 0,
+                ReviewCount = _db.Reviews.Count(r => r.CraftsmanId == u.Id),
+                PortfolioUrls = u.PortfolioUrls,
+                IsVerified = u.IsVerified,
+                AvailabilitySchedule = u.AvailabilityScheduleJson,
+            })
+            .FirstOrDefaultAsync();
 
-        var reviews = await _db.Reviews.Where(r => r.CraftsmanId == c.Id).ToListAsync();
+        return raw is null ? null : MapToDto(raw);
+    }
 
-        return new CraftsmanProfileDto
-        {
-            Id = c.Id,
-            FullName = c.FullName,
-            PhoneNumber = c.PhoneNumber ?? "",
-            WhatsAppLink = c.WhatsAppLink,
-            City = c.City,
-            Trades = c.Trades,
-            Bio = c.Bio,
-            ProfilePhotoUrl = c.ProfilePhotoUrl,
-            IsAvailable = c.IsAvailable,
-            AvailabilityNote = c.AvailabilityNote,
-            AverageRating = reviews.Count > 0 ? reviews.Average(r => r.Rating) : 0,
-            ReviewCount = reviews.Count,
-            PortfolioUrls = c.PortfolioUrls,
-            IsVerified = c.IsVerified,
-            AvailabilitySchedule = c.AvailabilityScheduleJson,
-        };
+    private static CraftsmanProfileDto MapToDto(CraftsmanProjection p) => new()
+    {
+        Id = p.Id,
+        FullName = p.FirstName + " " + p.LastName,
+        PhoneNumber = p.PhoneNumber ?? "",
+        WhatsAppLink = p.PhoneNumber != null
+            ? "https://wa.me/" + p.PhoneNumber.Replace("+", "").Replace(" ", "")
+            : string.Empty,
+        City = p.City,
+        Trades = p.TradeIds.Select(i => (TradeType)i).ToList(),
+        Bio = p.Bio,
+        ProfilePhotoUrl = p.ProfilePhotoUrl,
+        IsAvailable = p.IsAvailable,
+        AvailabilityNote = p.AvailabilityNote,
+        AverageRating = p.AverageRating,
+        ReviewCount = p.ReviewCount,
+        PortfolioUrls = p.PortfolioUrls,
+        IsVerified = p.IsVerified,
+        AvailabilitySchedule = p.AvailabilitySchedule,
+    };
+
+    private sealed class CraftsmanProjection
+    {
+        public Guid Id { get; set; }
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string? PhoneNumber { get; set; }
+        public string City { get; set; } = string.Empty;
+        public List<int> TradeIds { get; set; } = [];
+        public string? Bio { get; set; }
+        public string? ProfilePhotoUrl { get; set; }
+        public bool IsAvailable { get; set; }
+        public string? AvailabilityNote { get; set; }
+        public double AverageRating { get; set; }
+        public int ReviewCount { get; set; }
+        public List<string> PortfolioUrls { get; set; } = [];
+        public bool IsVerified { get; set; }
+        public string? AvailabilitySchedule { get; set; }
     }
 }

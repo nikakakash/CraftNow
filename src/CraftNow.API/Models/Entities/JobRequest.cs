@@ -20,6 +20,16 @@ public class JobRequest
     public string? ContactPhone { get; set; }
     public List<string> ImageUrls { get; set; } = [];
 
+    // Geocoded from Address at submission time. Null when Address is absent or
+    // the geocode failed. Never re-computed (the address a job was posted with
+    // is immutable by design — customers re-post rather than edit).
+    public double? Latitude { get; set; }
+    public double? Longitude { get; set; }
+
+    // Soft-delete
+    public bool IsDeleted { get; set; } = false;
+    public DateTime? DeletedAt { get; set; }
+
     // Navigation
     public ApplicationUser Customer { get; set; } = null!;
     public ICollection<Bid> Bids { get; set; } = [];

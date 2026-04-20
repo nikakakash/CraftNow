@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
-import type { AdminUserDto } from '@/lib/types';
+import type { AdminUserDto, CustomerCrmDto } from '@/lib/types';
+import { formatGEL } from '@/lib/utils';
 
 export default function AdminUserDetailPage() {
   const { t } = useLanguage();
@@ -12,6 +13,7 @@ export default function AdminUserDetailPage() {
   const params = useParams();
   const userId = params.id as string;
   const [user, setUser] = useState<AdminUserDto | null>(null);
+  const [crm, setCrm] = useState<CustomerCrmDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -19,6 +21,14 @@ export default function AdminUserDetailPage() {
     try {
       const res = await api.admin.getUser(userId);
       setUser(res);
+      if (res.role === 'Customer') {
+        try {
+          const crmRes = await api.admin.customerCrm(userId);
+          setCrm(crmRes);
+        } catch {
+          setCrm(null);
+        }
+      }
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -186,6 +196,45 @@ export default function AdminUserDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* CRM panel (customers only) */}
+      {crm && user.role === 'Customer' && (
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
+          <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.crmTitle')}</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div>
+              <div className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                {t('admin.lifetimeSpend')}
+              </div>
+              <div className="text-xl font-bold text-amber-600 dark:text-amber-400">
+                {formatGEL(crm.lifetimeSpend)}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                {t('admin.totalBookings')}
+              </div>
+              <div className="text-xl font-bold text-stone-900 dark:text-stone-100">
+                {crm.completedBookings} / {crm.totalBookings}
+              </div>
+            </div>
+            <div>
+              <div className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                {t('admin.reviewsLeft')}
+              </div>
+              <div className="text-xl font-bold text-stone-900 dark:text-stone-100">{crm.reviewsLeft}</div>
+            </div>
+            <div>
+              <div className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                {t('admin.lastBooking')}
+              </div>
+              <div className="text-sm font-medium text-stone-700 dark:text-stone-300">
+                {crm.lastBookingAt ? new Date(crm.lastBookingAt).toLocaleDateString() : '—'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats */}
       <div className="grid grid-cols-3 gap-4">

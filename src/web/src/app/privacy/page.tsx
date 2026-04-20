@@ -11,6 +11,7 @@ export default function PrivacyPage() {
     { titleKey: 'privacy.section3Title', contentKey: 'privacy.section3Content' },
     { titleKey: 'privacy.section4Title', contentKey: 'privacy.section4Content' },
     { titleKey: 'privacy.section5Title', contentKey: 'privacy.section5Content' },
+    { titleKey: 'privacy.section6Title', contentKey: 'privacy.section6Content' },
   ];
 
   return (

@@ -3,10 +3,22 @@ import {
   BookingStatus,
   JobRequestStatus,
   BidStatus,
-  UrgencyLevel,
 } from "./types";
 
-export const API_BASE = "http://localhost:5000/api/v1";
+/**
+ * Base URL of the backend API (including the /api/v1 suffix).
+ * Configured via NEXT_PUBLIC_API_URL environment variable.
+ * Default fallback is http://localhost:5000/api/v1 so `npm run dev` works out of the box.
+ */
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api/v1";
+
+/**
+ * Origin of the backend (no /api/v1 suffix). Used to resolve relative upload
+ * URLs like /uploads/profiles/abc.jpg. Derived from API_BASE so there is a
+ * single source of truth.
+ */
+export const API_ORIGIN = API_BASE.replace(/\/api\/v1\/?$/, "");
 
 export const TRADE_LABELS: Record<TradeType, string> = {
   [TradeType.Plumber]: "\u10E1\u10D0\u10DC\u10E2\u10D4\u10E5\u10DC\u10D8\u10D9\u10D8",
@@ -118,14 +130,3 @@ export const ALL_TRADES: TradeType[] = [
   TradeType.Finisher,
 ];
 
-export const URGENCY_LABELS: Record<UrgencyLevel, string> = {
-  [UrgencyLevel.Flexible]: "მოქნილი",
-  [UrgencyLevel.Within3Days]: "3 დღეში",
-  [UrgencyLevel.Urgent]: "სასწრაფო",
-};
-
-export const URGENCY_COLORS: Record<UrgencyLevel, string> = {
-  [UrgencyLevel.Flexible]: "bg-stone-100 text-stone-500",
-  [UrgencyLevel.Within3Days]: "bg-amber-50 text-amber-600",
-  [UrgencyLevel.Urgent]: "bg-red-50 text-red-600",
-};

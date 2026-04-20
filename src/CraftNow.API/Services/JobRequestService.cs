@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Infrastructure.Geocoding;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.JobRequest;
 using CraftNow.API.Models.Entities;
@@ -10,8 +11,15 @@ namespace CraftNow.API.Services;
 public class JobRequestService : IJobRequestService
 {
     private readonly ApplicationDbContext _db;
+    private readonly INotificationService _notifications;
+    private readonly IGeocoder _geocoder;
 
-    public JobRequestService(ApplicationDbContext db) => _db = db;
+    public JobRequestService(ApplicationDbContext db, INotificationService notifications, IGeocoder geocoder)
+    {
+        _db = db;
+        _notifications = notifications;
+        _geocoder = geocoder;
+    }
 
     public async Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request)
     {
@@ -30,6 +38,18 @@ public class JobRequestService : IJobRequestService
             ImageUrls = request.ImageUrls
         };
 
+        // Best-effort geocode. The request's address is free-text — a failed
+        // geocode just means no distance badge on this job, not a rejected post.
+        if (!string.IsNullOrWhiteSpace(request.Address))
+        {
+            var coords = await _geocoder.GeocodeAsync(request.Address + ", Tbilisi, Georgia");
+            if (coords is { } c)
+            {
+                jobRequest.Latitude = c.Latitude;
+                jobRequest.Longitude = c.Longitude;
+            }
+        }
+
         _db.JobRequests.Add(jobRequest);
         await _db.SaveChangesAsync();
 
@@ -37,7 +57,13 @@ public class JobRequestService : IJobRequestService
                ?? throw new InvalidOperationException("Failed to create job request.");
     }
 
-    public async Task<PaginatedResponse<JobRequestDto>> GetOpenJobRequestsAsync(TradeType? trade = null, string? search = null, int page = 1, int pageSize = 20)
+    public async Task<PaginatedResponse<JobRequestDto>> GetOpenJobRequestsAsync(
+        TradeType? trade = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        double? viewerLat = null,
+        double? viewerLng = null)
     {
         var query = _db.JobRequests
             .Include(j => j.Customer)
@@ -58,9 +84,11 @@ public class JobRequestService : IJobRequestService
             .Take(pageSize)
             .ToListAsync();
 
+        var items = jobs.Select(j => MapToDto(j, viewerLat, viewerLng)).ToList();
+
         return new PaginatedResponse<JobRequestDto>
         {
-            Items = jobs.Select(MapToDto).ToList(),
+            Items = items,
             TotalCount = totalCount,
             Page = page,
             PageSize = pageSize
@@ -116,6 +144,20 @@ public class JobRequestService : IJobRequestService
         _db.Bids.Add(bid);
         await _db.SaveChangesAsync();
 
+        var jobForNotify = await _db.JobRequests.AsNoTracking()
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId);
+        if (jobForNotify is not null)
+        {
+            await _notifications.NotifyAsync(
+                userId: jobForNotify.CustomerId,
+                type: "bid.placed",
+                title: "New bid on your job",
+                body: request.Message,
+                link: $"/jobs/{jobRequestId}",
+                metadata: new { jobRequestId, bidId = bid.Id, price = request.Price },
+                alsoEmail: true);
+        }
+
         return await GetJobRequestByIdAsync(jobRequestId)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
@@ -141,6 +183,26 @@ public class JobRequestService : IJobRequestService
         jobRequest.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();
+
+        await _notifications.NotifyAsync(
+            userId: bid.CraftsmanId,
+            type: "bid.accepted",
+            title: "Your bid was accepted",
+            body: null,
+            link: $"/jobs/{jobRequestId}",
+            metadata: new { jobRequestId, bidId },
+            alsoEmail: true,
+            emailSubject: "Your CraftNow bid was accepted");
+
+        foreach (var other in jobRequest.Bids.Where(b => b.Id != bidId))
+        {
+            await _notifications.NotifyAsync(
+                userId: other.CraftsmanId,
+                type: "bid.rejected",
+                title: "Another craftsman was chosen for this job",
+                link: $"/jobs/{jobRequestId}",
+                metadata: new { jobRequestId, bidId = other.Id });
+        }
 
         return await GetJobRequestByIdAsync(jobRequestId)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
@@ -184,9 +246,17 @@ public class JobRequestService : IJobRequestService
         await _db.SaveChangesAsync();
     }
 
-    private JobRequestDto MapToDto(JobRequest j)
+    private JobRequestDto MapToDto(JobRequest j) => MapToDto(j, null, null);
+
+    private JobRequestDto MapToDto(JobRequest j, double? viewerLat, double? viewerLng)
     {
-        var reviews = _db.Reviews.Where(r => true); // for rating lookup
+        double? distanceKm = null;
+        if (viewerLat is { } vLat && viewerLng is { } vLng
+            && j.Latitude is { } jLat && j.Longitude is { } jLng)
+        {
+            distanceKm = Haversine.DistanceKm(vLat, vLng, jLat, jLng);
+        }
+
         return new JobRequestDto
         {
             Id = j.Id,
@@ -203,6 +273,9 @@ public class JobRequestService : IJobRequestService
             Urgency = j.Urgency,
             ContactPhone = j.ContactPhone,
             ImageUrls = j.ImageUrls,
+            Latitude = j.Latitude,
+            Longitude = j.Longitude,
+            DistanceKm = distanceKm,
             BidCount = j.Bids.Count,
             Bids = j.Bids.Select(b => new BidDto
             {

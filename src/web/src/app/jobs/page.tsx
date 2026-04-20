@@ -31,6 +31,21 @@ function JobsContent() {
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [sortMode, setSortMode] = useState<'newest' | 'nearest'>('newest');
+
+  // "Nearest" is only meaningful when the viewing craftsman has a service
+  // location set (the server populates distanceKm only in that case). The
+  // backend sends distanceKm: null (not omitted), so we compare with != null.
+  const hasDistances = jobs.some((j) => j.distanceKm != null);
+
+  const sortedJobs = sortMode === 'nearest' && hasDistances
+    ? [...jobs].sort((a, b) => {
+        // Jobs with no distance sink to the bottom so nearest-first doesn't hide them.
+        if (a.distanceKm == null) return 1;
+        if (b.distanceKm == null) return -1;
+        return a.distanceKm - b.distanceKm;
+      })
+    : jobs;
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
@@ -86,8 +101,24 @@ function JobsContent() {
           )}
         </div>
 
-        {/* Trade filter */}
-        <TradeFilter selected={selectedTrade} onSelect={setSelectedTrade} />
+        {/* Trade filter + sort */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex-1 min-w-0">
+            <TradeFilter selected={selectedTrade} onSelect={setSelectedTrade} />
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="text-xs text-stone-500 dark:text-stone-400">{t('jobs.sortBy')}:</label>
+            <select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as 'newest' | 'nearest')}
+              className="bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-2 py-1 text-sm text-stone-900 dark:text-stone-100"
+              title={hasDistances ? undefined : t('jobs.sortNearestHint')}
+            >
+              <option value="newest">{t('jobs.sortNewest')}</option>
+              <option value="nearest" disabled={!hasDistances}>{t('jobs.sortNearest')}</option>
+            </select>
+          </div>
+        </div>
 
         {/* Content */}
         {loading ? (
@@ -101,7 +132,7 @@ function JobsContent() {
           />
         ) : (
           <div className="grid md:grid-cols-2 gap-6 mt-8">
-            {jobs.map((job) => (
+            {sortedJobs.map((job) => (
               <div key={job.id} className="flex flex-col gap-3">
                 <JobRequestCard
                   job={job}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
 import { api } from '@/lib/api';
@@ -9,7 +10,18 @@ import { TradeFilter } from '@/components/craftsmen/TradeFilter';
 import { CraftsmanCard } from '@/components/craftsmen/CraftsmanCard';
 import { EmptyState } from '@/components/ui/EmptyState';
 
+const CraftsmenMap = dynamic(
+  () => import('@/components/craftsmen/CraftsmenMap').then((m) => m.CraftsmenMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-[520px] bg-stone-100 dark:bg-stone-800 rounded-xl animate-pulse" />
+    ),
+  },
+);
+
 type SortOption = 'rating' | 'name' | 'reviews';
+type ViewMode = 'list' | 'map';
 
 function CraftsmenContent() {
   const searchParams = useSearchParams();
@@ -25,6 +37,7 @@ function CraftsmenContent() {
   const [debouncedSearch, setDebouncedSearch] = useState(searchParam);
   const [sortBy, setSortBy] = useState<SortOption>('rating');
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -136,7 +149,7 @@ function CraftsmenContent() {
       {/* Trade filter */}
       <TradeFilter selected={selectedTrade} onSelect={handleTradeSelect} />
 
-      {/* Availability filter + result count */}
+      {/* Availability filter + view toggle + result count */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 mb-6">
         <label className="flex items-center gap-2 cursor-pointer group">
           <input
@@ -150,11 +163,44 @@ function CraftsmenContent() {
           </span>
         </label>
 
-        {!loading && (
-          <span className="text-sm text-stone-400 dark:text-stone-500">
-            {t('craftsmen.found')} {filteredAndSorted.length} {t('craftsmen.craftsmenCount')}
-          </span>
-        )}
+        <div className="flex items-center gap-3">
+          <div
+            role="tablist"
+            aria-label="view mode"
+            className="inline-flex rounded-xl overflow-hidden border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800"
+          >
+            <button
+              role="tab"
+              aria-selected={viewMode === 'list'}
+              onClick={() => setViewMode('list')}
+              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+                viewMode === 'list'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800/60'
+              }`}
+            >
+              {t('craftsmen.listView')}
+            </button>
+            <button
+              role="tab"
+              aria-selected={viewMode === 'map'}
+              onClick={() => setViewMode('map')}
+              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+                viewMode === 'map'
+                  ? 'bg-amber-500 text-white'
+                  : 'text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800/60'
+              }`}
+            >
+              {t('craftsmen.mapView')}
+            </button>
+          </div>
+
+          {!loading && (
+            <span className="text-sm text-stone-400 dark:text-stone-500">
+              {t('craftsmen.found')} {filteredAndSorted.length} {t('craftsmen.craftsmenCount')}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Results */}
@@ -171,6 +217,8 @@ function CraftsmenContent() {
             message={t('craftsmen.notFound')}
           />
         </div>
+      ) : viewMode === 'map' ? (
+        <CraftsmenMap craftsmen={filteredAndSorted} />
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredAndSorted.map((c) => (

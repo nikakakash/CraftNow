@@ -221,7 +221,7 @@ export default function NewJobPage() {
               label={`${t('jobNew.address')} *`}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="მაგ: ვაკე, ჭავჭავაძის 12"
+              placeholder={t('jobNew.addressPlaceholder')}
               required
             />
 

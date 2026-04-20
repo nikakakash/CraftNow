@@ -26,6 +26,20 @@ Thumbs.db
 ## Docker
 docker-compose.override.yml
 
+## Local secrets / dev settings
+src/CraftNow.API/appsettings.Development.json
+src/CraftNow.API/appsettings.Local.json
+*.env
+.env
+!.env.example
+
+## Debug artifacts
+debug-*.log
+
+## Runtime logs (Serilog rolling files)
+logs/
+src/CraftNow.API/logs/
+
 
 #claude
 .claude/
@@ -34,4 +48,4 @@ CLAUDE.md
 
 .superpowers/
 
-docs/
+docs/superpowers/
