@@ -194,6 +194,30 @@ public class AuthService : IAuthService
             }
         }
 
+        // Map presence mode transitions. Parsing is explicit so an unknown value
+        // (maybe from a stale/rogue client) produces a clean 400 instead of silently
+        // writing garbage. Switching TO Static requires a service coord — otherwise
+        // the craftsman would opt in with nothing to pin. Switching AWAY from Live
+        // defensively clears OnlineUntil so the next stale heartbeat is rejected.
+        if (request.MapPresenceMode is not null)
+        {
+            if (!Enum.TryParse<MapPresenceMode>(request.MapPresenceMode, ignoreCase: true, out var nextMode))
+                throw new InvalidOperationException("Invalid MapPresenceMode — must be Off, Static, or Live.");
+
+            if (nextMode == MapPresenceMode.Static
+                && (user.ServiceLatitude is null || user.ServiceLongitude is null))
+            {
+                throw new InvalidOperationException("Set your workshop location before enabling static map visibility.");
+            }
+
+            if (user.MapPresenceMode == MapPresenceMode.Live && nextMode != MapPresenceMode.Live)
+            {
+                user.OnlineUntil = null;
+            }
+
+            user.MapPresenceMode = nextMode;
+        }
+
         var result = await _userManager.UpdateAsync(user);
         if (!result.Succeeded)
         {

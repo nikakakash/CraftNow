@@ -48,6 +48,11 @@ export interface UpdateProfileRequest {
    * it alone. Used by the "Service location" row in /settings.
    */
   serviceLocationQuery?: string;
+  /**
+   * Craftsman's map-visibility choice. Undefined = leave unchanged. Switching
+   * to "Static" without a coord set server-side returns 400.
+   */
+  mapPresenceMode?: 'Off' | 'Static' | 'Live';
 }
 
 export interface ChangePasswordRequest {

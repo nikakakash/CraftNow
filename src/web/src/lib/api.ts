@@ -6,6 +6,7 @@ import type {
   UpdateProfileRequest,
   ChangePasswordRequest,
   CraftsmanProfile,
+  CraftsmanMapPin,
   PaginatedResponse,
   BookingDto,
   CreateBookingRequest,
@@ -247,6 +248,27 @@ export const api = {
       );
     },
     get: (id: string) => apiFetch<CraftsmanProfile>(`/craftsmen/${id}`),
+
+    /** Public discovery-map pins. Unpaginated. Anonymous callers allowed. */
+    mapPins: (params?: { trade?: TradeType; verifiedOnly?: boolean; availableOnly?: boolean }) => {
+      const q = new URLSearchParams();
+      if (params?.trade) q.set("trade", String(params.trade));
+      if (params?.verifiedOnly) q.set("verifiedOnly", "true");
+      if (params?.availableOnly) q.set("availableOnly", "true");
+      const qs = q.toString();
+      return apiFetch<CraftsmanMapPin[]>(`/craftsmen/map${qs ? `?${qs}` : ""}`);
+    },
+
+    /** Craftsman heartbeat — POSTs current GPS coord, server TTL refreshes to 15 min. */
+    presence: (latitude: number, longitude: number) =>
+      apiFetch<void>("/craftsmen/me/presence", {
+        method: "POST",
+        body: JSON.stringify({ latitude, longitude }),
+      }),
+
+    /** Explicit toggle-off. Also called via sendBeacon on tab close. */
+    presenceOffline: () =>
+      apiFetch<void>("/craftsmen/me/presence/offline", { method: "POST" }),
   },
 
   bookings: {

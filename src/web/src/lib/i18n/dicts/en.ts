@@ -14,6 +14,8 @@ const en: TranslationDict = {
       login: 'Login',
       register: 'Register',
       logout: 'Logout',
+      goOnline: 'Go online',
+      onlineUntil: 'Online until',
     },
 
     trades: {
@@ -121,6 +123,7 @@ const en: TranslationDict = {
       sortByName: 'By Name',
       sortByReviews: 'By Reviews',
       availableOnly: 'Available only',
+      verifiedOnly: 'Verified only',
       found: 'Found',
       craftsmenCount: 'craftsmen',
       featured: 'Top Craftsmen',
@@ -128,6 +131,16 @@ const en: TranslationDict = {
       viewProfile: 'View Profile',
       listView: 'List',
       mapView: 'Map',
+    },
+
+    map: {
+      useMyLocation: 'Use my location',
+      locationDenied: 'Location access denied',
+      locationUnavailable: 'Location not available',
+      noCraftsmenNearby: 'No craftsmen on the map right now',
+      verified: 'Verified',
+      liveNow: 'Online now',
+      atWorkshop: 'At workshop',
     },
 
     craftsmanProfile: {
@@ -271,8 +284,20 @@ const en: TranslationDict = {
     },
 
     settings: {
+      mapPresence: {
+        title: 'How customers find you on the map',
+        privacyNote: 'Location is rounded to ~250m for privacy. You can change this anytime.',
+        off: "Don't show me on the map",
+        offDesc: 'Nobody finds you through the map. (Default)',
+        static: 'Show my workshop',
+        staticDesc: 'Static pin at the address you enter below.',
+        live: 'Show my live location',
+        liveDesc: 'GPS while you\u2019re online in the app.',
+        needLocationFirst: 'Set an address below first.',
+        saved: 'Map visibility saved',
+      },
       serviceLocation: 'Service location',
-      serviceLocationDesc: 'Used to surface nearby jobs first. Not shown to customers.',
+      serviceLocationDesc: 'Used for the static map pin and job-distance calculations. Customers don\u2019t see your exact address.',
       serviceLocationCity: 'City',
       serviceLocationCustom: 'Address',
       serviceLocationAddress: 'Street and number',

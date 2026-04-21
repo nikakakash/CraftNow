@@ -14,6 +14,8 @@ const ru: TranslationDict = {
       dashboard: 'Кабинет',
       settings: 'Настройки',
       logout: 'Выйти',
+      goOnline: 'Выйти в онлайн',
+      onlineUntil: 'Онлайн до',
     },
 
     home: {
@@ -88,6 +90,18 @@ const ru: TranslationDict = {
       reviews: 'Отзывы',
       verified: 'Проверен',
       rating: 'Рейтинг',
+      availableOnly: 'Только доступные',
+      verifiedOnly: 'Только проверенные',
+    },
+
+    map: {
+      useMyLocation: 'Моё местоположение',
+      locationDenied: 'Доступ к местоположению запрещён',
+      locationUnavailable: 'Местоположение недоступно',
+      noCraftsmenNearby: 'Сейчас на карте нет мастеров',
+      verified: 'Проверен',
+      liveNow: 'Онлайн',
+      atWorkshop: 'В мастерской',
     },
 
     jobNew: {
@@ -213,8 +227,20 @@ const ru: TranslationDict = {
     },
 
     settings: {
+      mapPresence: {
+        title: 'Как вас находят на карте',
+        privacyNote: 'Локация округляется до ~250 м для приватности. Можно отключить в любой момент.',
+        off: 'Не показывать на карте',
+        offDesc: 'Никто не найдёт вас через карту. (По умолчанию)',
+        static: 'Показать мою мастерскую',
+        staticDesc: 'Статичный пин на указанном ниже адресе.',
+        live: 'Показывать моё живое местоположение',
+        liveDesc: 'GPS, пока вы онлайн в приложении.',
+        needLocationFirst: 'Сначала укажите адрес ниже.',
+        saved: 'Видимость на карте сохранена',
+      },
       serviceLocation: 'Рабочая локация',
-      serviceLocationDesc: 'Используется, чтобы показывать ближайшие заявки первыми. Не видно клиентам.',
+      serviceLocationDesc: 'Используется для статичного пина на карте и расчёта расстояния до заявок. Точный адрес клиентам не виден.',
       serviceLocationCity: 'Город',
       serviceLocationCustom: 'Адрес',
       serviceLocationAddress: 'Улица и номер',

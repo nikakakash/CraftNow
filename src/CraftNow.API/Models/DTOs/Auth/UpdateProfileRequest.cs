@@ -24,4 +24,10 @@ public class UpdateProfileRequest
     /// Typical values: "Tbilisi", "Vake, Tbilisi", "Chavchavadze 40, Tbilisi".
     /// </summary>
     [MaxLength(300)] public string? ServiceLocationQuery { get; set; }
+
+    /// <summary>
+    /// Map visibility choice. Sent as one of "Off" | "Static" | "Live" to match
+    /// the backend enum names. Null leaves the current mode alone.
+    /// </summary>
+    [MaxLength(10)] public string? MapPresenceMode { get; set; }
 }

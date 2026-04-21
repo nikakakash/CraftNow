@@ -15,6 +15,8 @@ const ka: TranslationDict = {
       login: '\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0',
       register: '\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D0\u10EA\u10D8\u10D0',
       logout: '\u10D2\u10D0\u10E1\u10D5\u10DA\u10D0',
+      goOnline: 'ონლაინში გასვლა',
+      onlineUntil: 'ონლაინ:',
     },
 
     // ===== TRADES =====
@@ -131,6 +133,7 @@ const ka: TranslationDict = {
       sortByName: 'სახელით',
       sortByReviews: 'შეფასებებით',
       availableOnly: 'მხოლოდ ხელმისაწვდომი',
+      verifiedOnly: 'მხოლოდ ვერიფიცირებული',
       found: 'ნაპოვნია',
       craftsmenCount: 'ხელოსანი',
       featured: '\u10E1\u10D0\u10E3\u10D9\u10D4\u10D7\u10D4\u10E1\u10DD \u10EE\u10D4\u10DA\u10DD\u10E1\u10DC\u10D4\u10D1\u10D8',
@@ -138,6 +141,17 @@ const ka: TranslationDict = {
       viewProfile: '\u10DE\u10E0\u10DD\u10E4\u10D8\u10DA\u10D8\u10E1 \u10DC\u10D0\u10EE\u10D5\u10D0',
       listView: '\u10E1\u10D8\u10D0',
       mapView: '\u10E0\u10E3\u10D9\u10D0',
+    },
+
+    // ===== DISCOVERY MAP =====
+    map: {
+      useMyLocation: 'ჩემი ადგილმდებარეობა',
+      locationDenied: 'ადგილმდებარეობაზე წვდომა უარყოფილია',
+      locationUnavailable: 'ადგილმდებარეობა ვერ განისაზღვრა',
+      noCraftsmenNearby: 'ამ მომენტისთვის ხელოსნები რუკაზე არ ჩანან',
+      verified: 'ვერიფიცირებული',
+      liveNow: 'ონლაინ',
+      atWorkshop: 'სახელოსნოში',
     },
 
     // ===== CRAFTSMAN PROFILE =====
@@ -290,8 +304,20 @@ const ka: TranslationDict = {
 
     // ===== SETTINGS =====
     settings: {
+      mapPresence: {
+        title: 'როგორ გპოვონ რუკაზე',
+        privacyNote: 'მდებარეობა დამრგვალდება ~250 მეტრამდე ანონიმურობისთვის. ნებისმიერ დროს შეგიძლიათ გამორთოთ.',
+        off: 'ნუ მაჩვენებ რუკაზე',
+        offDesc: 'ვერავინ გპოულობს რუკიდან. (ნაგულისხმევი)',
+        static: 'აჩვენე ჩემი სახელოსნო',
+        staticDesc: 'სტატიკური პინი ქვემოთ მითითებულ მისამართზე.',
+        live: 'აჩვენე ჩემი ცოცხალი ადგილმდებარეობა',
+        liveDesc: 'GPS-ით ჩანხარ როცა აპში ხარ.',
+        needLocationFirst: 'ჯერ შეიყვანე მისამართი ქვემოთ.',
+        saved: 'რუკაზე გამოჩენა შენახულია',
+      },
       serviceLocation: 'სამუშაო მდებარეობა',
-      serviceLocationDesc: 'გამოიყენება იმისთვის, რომ ახლო სამუშაოები გამოჩნდეს ჯერ. მომხმარებლებს არ უჩანს.',
+      serviceLocationDesc: 'გამოიყენება სტატიკური პინისთვის რუკაზე და სამუშაოების მანძილის გამოსათვლელად. მომხმარებლებს ზუსტი მისამართი არ უჩანს.',
       serviceLocationCity: 'ქალაქი',
       serviceLocationCustom: 'მისამართი',
       serviceLocationAddress: 'ქუჩა და ნომერი',

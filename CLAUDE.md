@@ -338,6 +338,50 @@ No DB migration needed — trades are enum values stored in the comma-joined `Tr
 
 ---
 
+## Craftsman Discovery Map
+
+`/craftsmen?view=map` shows a Leaflet + OpenStreetMap view of craftsmen with opt-in visibility. Two pin types + a privacy layer:
+
+### Data model (on `ApplicationUser`)
+
+| Field | Purpose |
+|---|---|
+| `MapPresenceMode` (enum) | `Off` (default) / `Static` / `Live` — craftsman's choice, set in `/settings` |
+| `ServiceLatitude/Longitude` | Home base. Pin source for Static mode. Also used by job-distance badges on `/jobs` (Option C feature) |
+| `CurrentLatitude/Longitude` | Live GPS coord from the browser — only used when in Live mode |
+| `OnlineUntil` (UTC) | TTL for Live-mode visibility. Each heartbeat bumps this by 15 min |
+
+### Client contract
+
+| Caller | Calls | Lifecycle |
+|---|---|---|
+| Customer on `/craftsmen?view=map` | `GET /api/v1/craftsmen/map` | Anonymous; just renders pins |
+| Craftsman toggling "Go online" | `POST /craftsmen/me/presence` with `{ lat, lng }` | Every 5 min while tab is open (via `PresenceProvider`) |
+| Craftsman toggling off / closing tab | `POST /craftsmen/me/presence/offline` | Also fired on `beforeunload` via `fetch(..., { keepalive: true })` |
+
+### Privacy: the 250m jitter
+
+All coords returned by `GET /craftsmen/map` pass through `Infrastructure/Geocoding/MapCoordJitter.Round`, which snaps to a 0.00225° grid (~250m at Tbilisi's latitude). Deterministic — same input always produces the same output so pins don't "jump" between requests. The raw coord stays server-side. If the DB is compromised, the raw coord is exposed; this is acceptable given the feature's scope (anyone can already find a craftsman by seeing the jittered pin).
+
+### Known limitations
+
+1. **iOS Safari backgrounded tab throttles heartbeats to near-zero.** A craftsman who backgrounds the tab drops off the map within 15 min (TTL) even if they intended to stay online. Only fix is a native mobile app with background-location permission. Document this for craftsmen.
+2. **Desktop laptop geolocation accuracy is 1–5 km** (Wi-Fi database, not GPS). The 250m jitter blunts this somewhat; still expect some pins to land in the wrong neighborhood on laptop-only users.
+3. **`beforeunload` offline beacon is best-effort.** Browsers occasionally kill the request mid-flight. 15-min TTL is the backstop — craftsmen will drop off by then regardless.
+4. **No scheduled cleanup job** removes expired `OnlineUntil` rows. Not strictly needed (the map query filters them out) but nightly batch update of `OnlineUntil = NULL WHERE OnlineUntil < NOW() - 30min` would keep the table tidy and make analytics simpler.
+
+### Files
+
+- `src/CraftNow.API/Infrastructure/Geocoding/MapCoordJitter.cs` — the grid-snap helper
+- `src/CraftNow.API/Services/CraftsmanService.cs` — `GetMapPinsAsync`, `UpdatePresenceAsync`, `GoOfflineAsync`
+- `src/CraftNow.API/Controllers/V1/CraftsmenController.cs` — the three map/presence endpoints
+- `src/web/src/components/craftsmen/CraftsmenMap.tsx` — Leaflet component, fetches pins, renders static vs live icons, handles "Use my location"
+- `src/web/src/lib/presence-context.tsx` — heartbeat loop + beforeunload beacon
+- `src/web/src/components/layout/PresenceToggle.tsx` — nav-level online/offline toggle
+- `src/web/src/components/settings/ServiceLocationSection.tsx` — 3-way mode radio + workshop address input
+
+---
+
 ## Quick Reference — Key Commands
 
 ```bash
@@ -388,7 +432,10 @@ cd src/web && npm run dev
 
 ### Craftsmen
 - `GET /api/v1/craftsmen?trade=&search=&page=&pageSize=` — Browse (paginated)
-- `GET /api/v1/craftsmen/{id}` — Profile detail
+- `GET /api/v1/craftsmen/{id}` — Profile detail (includes `mapPresenceMode` for the viewing craftsman's own UI)
+- `GET /api/v1/craftsmen/map?trade=&verifiedOnly=&availableOnly=` — Public discovery-map pins. Only returns craftsmen who've opted in (Static with coord, or Live with unexpired TTL). Coordinates are server-side jittered to ~250m via `MapCoordJitter`.
+- `POST /api/v1/craftsmen/me/presence` [Auth] — Live-presence heartbeat. Body `{ latitude, longitude }`. Sets `CurrentLat/Lng` and bumps `OnlineUntil` by 15 min. Returns 403 if the caller isn't in Live mode. Rate-limited under `"messaging"` (30/min/user).
+- `POST /api/v1/craftsmen/me/presence/offline` [Auth] — Explicit toggle-off; clears `OnlineUntil`. Also fired via `fetch(..., { keepalive: true })` on tab close.
 
 ### Bookings
 - `POST /api/v1/bookings` [Auth] — Create booking

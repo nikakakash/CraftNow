@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Noto_Sans_Georgian } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
 import { ChatProvider } from "@/lib/chat-context";
+import { PresenceProvider } from "@/lib/presence-context";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme-context";
 import { Navbar } from "@/components/layout/Navbar";
@@ -89,10 +90,12 @@ export default function RootLayout({
           <LanguageProvider>
             <AuthProvider>
               <ChatProvider>
-                <Navbar />
-                <main className="flex-1 pt-16">{children}</main>
-                <Footer />
-                <ServiceWorkerRegistrar />
+                <PresenceProvider>
+                  <Navbar />
+                  <main className="flex-1 pt-16">{children}</main>
+                  <Footer />
+                  <ServiceWorkerRegistrar />
+                </PresenceProvider>
               </ChatProvider>
             </AuthProvider>
           </LanguageProvider>

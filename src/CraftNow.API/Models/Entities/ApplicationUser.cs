@@ -52,13 +52,35 @@ public class ApplicationUser : IdentityUser<Guid>
     public string? AvailabilityScheduleJson { get; set; }
 
     /// <summary>
-    /// Craftsman service location — used for distance-sorting open jobs. Private:
-    /// never returned in public craftsman-profile responses. Set explicitly via
-    /// <c>/settings</c> (city dropdown optionally refined by a street address) or
-    /// implicitly seeded from <see cref="City"/> on first migration.
+    /// Craftsman home base — used for distance-sorting open jobs (Option C
+    /// feature on <c>/jobs</c>) and as the pin coord when <see cref="MapPresenceMode"/>
+    /// is <see cref="Enums.MapPresenceMode.Static"/>. Raw value is private; the
+    /// public map endpoint jitters it through <c>MapCoordJitter.Round</c>.
     /// </summary>
     public double? ServiceLatitude { get; set; }
     public double? ServiceLongitude { get; set; }
+
+    /// <summary>
+    /// Craftsman's choice for map visibility. Default <see cref="Enums.MapPresenceMode.Off"/>
+    /// — opt-in required. See <see cref="Enums.MapPresenceMode"/> for semantics.
+    /// </summary>
+    public MapPresenceMode MapPresenceMode { get; set; } = MapPresenceMode.Off;
+
+    /// <summary>
+    /// Live location, set by the browser on "Go online" and refreshed every
+    /// ~5 min via <c>POST /api/v1/craftsmen/me/presence</c>. Only used when
+    /// <see cref="MapPresenceMode"/> is <see cref="Enums.MapPresenceMode.Live"/>
+    /// and <see cref="OnlineUntil"/> is in the future.
+    /// </summary>
+    public double? CurrentLatitude { get; set; }
+    public double? CurrentLongitude { get; set; }
+
+    /// <summary>
+    /// UTC timestamp after which the live presence is considered expired.
+    /// Each heartbeat resets this to <c>now + 15 min</c>. Null = craftsman is
+    /// offline (or never went online).
+    /// </summary>
+    public DateTime? OnlineUntil { get; set; }
 
     // Navigation properties
     public ICollection<Booking> CustomerBookings { get; set; } = [];

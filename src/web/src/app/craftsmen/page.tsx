@@ -37,6 +37,7 @@ function CraftsmenContent() {
   const [debouncedSearch, setDebouncedSearch] = useState(searchParam);
   const [sortBy, setSortBy] = useState<SortOption>('rating');
   const [availableOnly, setAvailableOnly] = useState(false);
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,6 +98,11 @@ function CraftsmenContent() {
       result = result.filter(c => c.isAvailable);
     }
 
+    // Verification filter — client-side on list view; the map endpoint accepts it server-side.
+    if (verifiedOnly) {
+      result = result.filter(c => c.isVerified);
+    }
+
     // Sort
     switch (sortBy) {
       case 'rating':
@@ -111,7 +117,7 @@ function CraftsmenContent() {
     }
 
     return result;
-  }, [craftsmen, availableOnly, sortBy]);
+  }, [craftsmen, availableOnly, verifiedOnly, sortBy]);
 
   return (
     <>
@@ -149,19 +155,33 @@ function CraftsmenContent() {
       {/* Trade filter */}
       <TradeFilter selected={selectedTrade} onSelect={handleTradeSelect} />
 
-      {/* Availability filter + view toggle + result count */}
+      {/* Filter chips + view toggle + result count */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 mb-6">
-        <label className="flex items-center gap-2 cursor-pointer group">
-          <input
-            type="checkbox"
-            checked={availableOnly}
-            onChange={(e) => setAvailableOnly(e.target.checked)}
-            className="w-4 h-4 rounded border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
-          />
-          <span className="text-sm text-stone-500 dark:text-stone-400 group-hover:text-stone-900 dark:group-hover:text-stone-100 transition-colors">
-            {t('craftsmen.availableOnly')}
-          </span>
-        </label>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2 cursor-pointer group">
+            <input
+              type="checkbox"
+              checked={availableOnly}
+              onChange={(e) => setAvailableOnly(e.target.checked)}
+              className="w-4 h-4 rounded border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
+            />
+            <span className="text-sm text-stone-500 dark:text-stone-400 group-hover:text-stone-900 dark:group-hover:text-stone-100 transition-colors">
+              {t('craftsmen.availableOnly')}
+            </span>
+          </label>
+
+          <label className="flex items-center gap-2 cursor-pointer group">
+            <input
+              type="checkbox"
+              checked={verifiedOnly}
+              onChange={(e) => setVerifiedOnly(e.target.checked)}
+              className="w-4 h-4 rounded border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
+            />
+            <span className="text-sm text-stone-500 dark:text-stone-400 group-hover:text-stone-900 dark:group-hover:text-stone-100 transition-colors">
+              {t('craftsmen.verifiedOnly')}
+            </span>
+          </label>
+        </div>
 
         <div className="flex items-center gap-3">
           <div
@@ -218,7 +238,11 @@ function CraftsmenContent() {
           />
         </div>
       ) : viewMode === 'map' ? (
-        <CraftsmenMap craftsmen={filteredAndSorted} />
+        <CraftsmenMap
+          trade={selectedTrade}
+          verifiedOnly={verifiedOnly}
+          availableOnly={availableOnly}
+        />
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredAndSorted.map((c) => (

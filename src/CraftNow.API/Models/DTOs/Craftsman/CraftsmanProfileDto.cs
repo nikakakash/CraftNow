@@ -19,4 +19,12 @@ public class CraftsmanProfileDto
     public List<string> PortfolioUrls { get; set; } = [];
     public bool IsVerified { get; set; }
     public string? AvailabilitySchedule { get; set; }
+
+    /// <summary>
+    /// Craftsman's current map-visibility choice. Exposed (as a string name, not
+    /// the numeric enum) so the craftsman's own client can decide whether to
+    /// render the "Go online" toggle. Not sensitive — the map endpoint is public
+    /// and already reveals who's visible; this just makes the UI consistent.
+    /// </summary>
+    public string MapPresenceMode { get; set; } = "Off";
 }

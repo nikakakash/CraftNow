@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Infrastructure.Geocoding;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Craftsman;
 using CraftNow.API.Models.Enums;
@@ -65,6 +66,7 @@ public class CraftsmanService : ICraftsmanService
                 PortfolioUrls = u.PortfolioUrls,
                 IsVerified = u.IsVerified,
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
+                MapPresenceMode = u.MapPresenceMode,
             })
             .ToListAsync();
 
@@ -104,10 +106,129 @@ public class CraftsmanService : ICraftsmanService
                 PortfolioUrls = u.PortfolioUrls,
                 IsVerified = u.IsVerified,
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
+                MapPresenceMode = u.MapPresenceMode,
             })
             .FirstOrDefaultAsync();
 
         return raw is null ? null : MapToDto(raw);
+    }
+
+    public async Task<List<CraftsmanMapPinDto>> GetMapPinsAsync(
+        TradeType? trade = null,
+        bool verifiedOnly = false,
+        bool availableOnly = false,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+
+        // Composite visibility predicate. Static craftsmen need a ServiceLat coord
+        // and are always shown; Live craftsmen need a CurrentLat coord AND an
+        // unexpired TTL. Off craftsmen and any row missing the needed coord drop out.
+        var query = _db.Users
+            .AsNoTracking()
+            .Where(u => u.Role == UserRole.Craftsman)
+            .Where(u => !u.IsBanned && !u.IsDeleted)
+            .Where(u =>
+                (u.MapPresenceMode == MapPresenceMode.Static && u.ServiceLatitude != null && u.ServiceLongitude != null)
+                ||
+                (u.MapPresenceMode == MapPresenceMode.Live
+                    && u.CurrentLatitude != null && u.CurrentLongitude != null
+                    && u.OnlineUntil != null && u.OnlineUntil > now));
+
+        if (trade.HasValue)
+        {
+            var tradeInt = (int)trade.Value;
+            query = query.Where(u => u.TradeIds.Contains(tradeInt));
+        }
+
+        if (verifiedOnly) query = query.Where(u => u.IsVerified);
+        if (availableOnly) query = query.Where(u => u.IsAvailable);
+
+        // Project to a minimal shape. Rating + review count are subqueries to
+        // avoid pulling the whole Reviews table per user. Coord fields are both
+        // candidates flattened here; jitter + pin-type selection happens in-memory
+        // after the query returns so we don't bloat the SQL.
+        var raw = await query
+            .Select(u => new MapPinProjection
+            {
+                Id = u.Id,
+                FirstName = u.FirstName,
+                LastName = u.LastName,
+                ProfilePhotoUrl = u.ProfilePhotoUrl,
+                TradeIds = u.TradeIds,
+                AverageRating = _db.Reviews
+                    .Where(r => r.CraftsmanId == u.Id)
+                    .Select(r => (double?)r.Rating)
+                    .Average() ?? 0,
+                ReviewCount = _db.Reviews.Count(r => r.CraftsmanId == u.Id),
+                IsVerified = u.IsVerified,
+                IsAvailable = u.IsAvailable,
+                PresenceMode = u.MapPresenceMode,
+                ServiceLatitude = u.ServiceLatitude,
+                ServiceLongitude = u.ServiceLongitude,
+                CurrentLatitude = u.CurrentLatitude,
+                CurrentLongitude = u.CurrentLongitude,
+            })
+            .ToListAsync(ct);
+
+        return raw.Select(p =>
+        {
+            // Safe to assume non-null because the SQL WHERE already filtered out
+            // anyone with a null coord in the relevant column for their mode.
+            var (lat, lng) = p.PresenceMode == MapPresenceMode.Live
+                ? (p.CurrentLatitude!.Value, p.CurrentLongitude!.Value)
+                : (p.ServiceLatitude!.Value, p.ServiceLongitude!.Value);
+
+            var (jLat, jLng) = MapCoordJitter.Round(lat, lng);
+
+            return new CraftsmanMapPinDto
+            {
+                Id = p.Id,
+                FullName = p.FirstName + " " + p.LastName,
+                ProfilePhotoUrl = p.ProfilePhotoUrl,
+                Trades = p.TradeIds.Select(i => (TradeType)i).ToList(),
+                AverageRating = p.AverageRating,
+                ReviewCount = p.ReviewCount,
+                IsVerified = p.IsVerified,
+                IsAvailable = p.IsAvailable,
+                Latitude = jLat,
+                Longitude = jLng,
+                PinType = p.PresenceMode == MapPresenceMode.Live ? "live" : "static",
+            };
+        }).ToList();
+    }
+
+    public async Task<ICraftsmanService.PresenceUpdateResult> UpdatePresenceAsync(
+        Guid craftsmanId,
+        double latitude,
+        double longitude,
+        CancellationToken ct = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == craftsmanId, ct);
+        if (user is null) return ICraftsmanService.PresenceUpdateResult.NotFound;
+        if (user.MapPresenceMode != MapPresenceMode.Live)
+            return ICraftsmanService.PresenceUpdateResult.NotLiveMode;
+
+        user.CurrentLatitude = latitude;
+        user.CurrentLongitude = longitude;
+        user.OnlineUntil = DateTime.UtcNow.AddMinutes(15);
+        await _db.SaveChangesAsync(ct);
+        return ICraftsmanService.PresenceUpdateResult.Success;
+    }
+
+    public async Task<ICraftsmanService.PresenceUpdateResult> GoOfflineAsync(
+        Guid craftsmanId,
+        CancellationToken ct = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == craftsmanId, ct);
+        if (user is null) return ICraftsmanService.PresenceUpdateResult.NotFound;
+
+        // Leave CurrentLat/Lng — they're not sensitive once OnlineUntil has passed.
+        // Clearing only OnlineUntil keeps the code narrow and makes "re-go-online"
+        // cheap (no need to re-set coord until the next heartbeat).
+        user.OnlineUntil = null;
+        await _db.SaveChangesAsync(ct);
+        return ICraftsmanService.PresenceUpdateResult.Success;
     }
 
     private static CraftsmanProfileDto MapToDto(CraftsmanProjection p) => new()
@@ -129,6 +250,7 @@ public class CraftsmanService : ICraftsmanService
         PortfolioUrls = p.PortfolioUrls,
         IsVerified = p.IsVerified,
         AvailabilitySchedule = p.AvailabilitySchedule,
+        MapPresenceMode = p.MapPresenceMode.ToString(),
     };
 
     private sealed class CraftsmanProjection
@@ -148,5 +270,24 @@ public class CraftsmanService : ICraftsmanService
         public List<string> PortfolioUrls { get; set; } = [];
         public bool IsVerified { get; set; }
         public string? AvailabilitySchedule { get; set; }
+        public MapPresenceMode MapPresenceMode { get; set; }
+    }
+
+    private sealed class MapPinProjection
+    {
+        public Guid Id { get; set; }
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string? ProfilePhotoUrl { get; set; }
+        public List<int> TradeIds { get; set; } = [];
+        public double AverageRating { get; set; }
+        public int ReviewCount { get; set; }
+        public bool IsVerified { get; set; }
+        public bool IsAvailable { get; set; }
+        public MapPresenceMode PresenceMode { get; set; }
+        public double? ServiceLatitude { get; set; }
+        public double? ServiceLongitude { get; set; }
+        public double? CurrentLatitude { get; set; }
+        public double? CurrentLongitude { get; set; }
     }
 }

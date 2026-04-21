@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { api, attemptRefresh, AUTH_EXPIRED_EVENT } from "./api";
+import { clearCachedPresenceMode } from "./craftsman-presence-cache";
 import { UserRole } from "./types";
 import type { LoginRequest, RegisterRequest } from "./types";
 
@@ -145,6 +146,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onExpired = () => {
+      // Clear the presence-mode cache while we still have the userId.
+      if (user?.userId) clearCachedPresenceMode(user.userId);
       setToken(null);
       setUser(null);
       // Full navigation, not a client router push — we want a clean slate and
@@ -156,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
-  }, []);
+  }, [user]);
 
   const persistSession = (res: {
     accessToken?: string;
@@ -188,12 +191,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Fire and forget — user experience shouldn't block on server revocation.
       api.auth.logout(refreshToken).catch(() => {});
     }
+    // Clear the craftsman-presence-mode cache before nulling the user so we
+    // still have the userId to scope the key. Safe on customers (cache key
+    // simply doesn't exist).
+    const prevUserId = user?.userId;
+    if (prevUserId) clearCachedPresenceMode(prevUserId);
+
     localStorage.removeItem("token");
     localStorage.removeItem("refreshToken");
     localStorage.removeItem("profilePhotoUrl");
     setToken(null);
     setUser(null);
-  }, []);
+  }, [user]);
 
   const updateProfilePhoto = useCallback((url: string) => {
     localStorage.setItem("profilePhotoUrl", url);
