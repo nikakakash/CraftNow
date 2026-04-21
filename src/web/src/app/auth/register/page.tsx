@@ -49,7 +49,7 @@ export default function RegisterPage() {
         firstName,
         lastName,
         phoneNumber,
-        email: email || undefined,
+        email,
         password,
         role,
         trades: role === UserRole.Craftsman ? trades : undefined,
@@ -136,11 +136,12 @@ export default function RegisterPage() {
             </div>
           </div>
           <Input
-            label={t('register.emailOptional')}
+            label={t('register.email')}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="user@email.com"
+            required
           />
           <Input
             label={t('register.password')}

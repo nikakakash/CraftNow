@@ -1,18 +1,58 @@
 import type { Metadata } from "next";
-import { Noto_Sans_Georgian } from "next/font/google";
+import {
+  Noto_Sans_Georgian,
+  Noto_Serif_Georgian,
+  Instrument_Serif,
+  Inter_Tight,
+  JetBrains_Mono,
+} from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
 import { ChatProvider } from "@/lib/chat-context";
 import { PresenceProvider } from "@/lib/presence-context";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme-context";
 import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import { FooterCn } from "@/components/layout/FooterCn";
 import { ServiceWorkerRegistrar } from "@/components/layout/ServiceWorkerRegistrar";
+import { EmailCaptureGate } from "@/components/auth/EmailCaptureGate";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
-const font = Noto_Sans_Georgian({
+// Editorial-redesign font stack. Each is loaded with `variable` so global CSS
+// can consume via `font-family: var(--font-xxx)`. `display: 'swap'` keeps text
+// visible while webfonts download — acceptable for a bilingual site where the
+// Georgian fallback covers KA users during the FOIT window.
+const sans = Inter_Tight({
+  subsets: ["latin", "latin-ext"],
+  weight: ["400", "500", "600"],
+  variable: "--font-sans",
+  display: "swap",
+});
+const serif = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-serif",
+  display: "swap",
+});
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-mono",
+  display: "swap",
+});
+const georgian = Noto_Sans_Georgian({
   subsets: ["georgian", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-georgian",
+  display: "swap",
+});
+// Serif Georgian for the italic-emphasis headlines when `body.lang-ka` is active.
+// Instrument Serif is Latin-only; this is its Georgian-script counterpart.
+const georgianSerif = Noto_Serif_Georgian({
+  subsets: ["georgian", "latin"],
+  weight: ["400", "500"],
+  variable: "--font-georgian-serif",
   display: "swap",
 });
 
@@ -84,8 +124,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="ka" className="h-full antialiased" suppressHydrationWarning>
-      <body className={cn(font.className, "bg-[#FFFDF7] dark:bg-stone-950 text-stone-700 dark:text-stone-300 min-h-screen flex flex-col transition-colors duration-200")}>
+    <html
+      lang="ka"
+      className={cn(
+        "h-full antialiased",
+        sans.variable,
+        serif.variable,
+        mono.variable,
+        georgian.variable,
+        georgianSerif.variable,
+      )}
+      suppressHydrationWarning
+    >
+      <body className="min-h-screen flex flex-col">
         <ThemeProvider>
           <LanguageProvider>
             <AuthProvider>
@@ -93,8 +144,12 @@ export default function RootLayout({
                 <PresenceProvider>
                   <Navbar />
                   <main className="flex-1 pt-16">{children}</main>
-                  <Footer />
+                  <FooterCn />
                   <ServiceWorkerRegistrar />
+                  {/* Blocks legacy users (no email claim in their JWT) from
+                      interacting with the app until they supply an email.
+                      No-ops for new signups and for unauthenticated visitors. */}
+                  <EmailCaptureGate />
                 </PresenceProvider>
               </ChatProvider>
             </AuthProvider>

@@ -4,7 +4,15 @@ import { type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Spinner } from "./Spinner";
 
-type Variant = "primary" | "secondary" | "accent" | "danger" | "ghost";
+/**
+ * Editorial button. Three primary variants map to the HTML reference's
+ * .btn-primary / .btn-secondary / .btn-ghost. Legacy variants ("accent",
+ * "danger") are kept as aliases pointing at sensible replacements so older
+ * call sites don't break — phase them out gradually:
+ *   accent → primary (reads the same: dark button that hovers to terracotta)
+ *   danger → secondary + custom className if you want red
+ */
+type Variant = "primary" | "secondary" | "ghost" | "accent" | "danger";
 type Size = "sm" | "md" | "lg";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,22 +22,21 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
 }
 
-const variantClasses: Record<Variant, string> = {
-  primary:
-    "bg-stone-900 text-white font-semibold hover:bg-stone-800 hover:scale-[1.01] dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200",
-  secondary:
-    "bg-white border-[1.5px] border-stone-300 text-stone-900 hover:bg-stone-50 dark:bg-stone-800 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-700",
-  accent:
-    "bg-amber-500 text-stone-900 font-bold hover:bg-amber-600",
-  danger:
-    "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-500/10 dark:text-red-400 dark:hover:bg-red-500/20",
-  ghost: "text-stone-500 hover:text-stone-900 hover:bg-stone-100 dark:text-stone-400 dark:hover:text-stone-100 dark:hover:bg-stone-800",
+// Maps the legacy alias variants onto the three real ones so the DOM always
+// receives a single known btn-* class. Keeps CSS simple; easy to drop later.
+const variantClass: Record<Variant, string> = {
+  primary: "btn-primary",
+  secondary: "btn-secondary",
+  ghost: "btn-ghost",
+  accent: "btn-primary", // alias — same visual behaviour
+  danger: "btn-secondary", // alias — was a red ghost; callers should use className for color
 };
 
-const sizeClasses: Record<Size, string> = {
-  sm: "px-3 py-1.5 text-xs",
-  md: "px-5 py-2.5 text-sm",
-  lg: "px-7 py-3 text-base",
+// Sizes override .btn's default padding/font-size from globals.css
+const sizeClass: Record<Size, string> = {
+  sm: "px-4 py-2 text-[12px]",
+  md: "", // default from .btn — 14px 22px padding, 14px font
+  lg: "px-7 py-4 text-[15px]",
 };
 
 export function Button({
@@ -45,11 +52,10 @@ export function Button({
     <button
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 transition-all duration-150 rounded-[10px] font-medium cursor-pointer",
-        "disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100",
-        variantClasses[variant],
-        sizeClasses[size],
-        className
+        "btn",
+        variantClass[variant],
+        sizeClass[size],
+        className,
       )}
       {...props}
     >

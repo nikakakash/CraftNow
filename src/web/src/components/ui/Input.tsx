@@ -9,6 +9,12 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   icon?: ReactNode;
 }
 
+/**
+ * Editorial text input. Hairline border, transparent background, minimal focus
+ * ring — the focus state is handled by `:focus-visible` outlining in accent
+ * color from globals.css. No inner box shadow, no rounded-10px corners from
+ * the old amber-SaaS look — hairline frame, 10px corner for subtle softening.
+ */
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ label, error, icon, className, type, ...props }, ref) => {
     const [showPassword, setShowPassword] = useState(false);
@@ -17,11 +23,19 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">{label}</label>
+          <label
+            className="block text-[12px] font-medium mb-2 font-mono uppercase tracking-[0.08em]"
+            style={{ color: "var(--ink)", opacity: 0.75 }}
+          >
+            {label}
+          </label>
         )}
         <div className="relative">
           {icon && (
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500">
+            <div
+              className="absolute left-3.5 top-1/2 -translate-y-1/2"
+              style={{ color: "var(--muted)" }}
+            >
               {icon}
             </div>
           )}
@@ -29,20 +43,32 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             type={isPassword && showPassword ? "text" : type}
             className={cn(
-              "w-full bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] px-4 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500",
-              "focus:outline-none focus:ring-[3px] focus:ring-amber-500/15 dark:focus:ring-amber-500/25 focus:border-amber-500 transition-all duration-200",
+              "w-full rounded-[10px] px-4 py-2.5 text-[14px] bg-transparent transition-colors",
+              "placeholder:opacity-40 focus:outline-none",
+              "border-[1.5px]",
               icon ? "pl-10" : undefined,
               isPassword ? "pr-12" : undefined,
-              error && "border-red-500 focus:ring-red-500/15 focus:border-red-500",
-              className
+              className,
             )}
+            style={{
+              color: "var(--ink)",
+              borderColor: error ? "#D95B5B" : "var(--line-soft)",
+            }}
+            onFocus={(e) => {
+              if (!error) e.currentTarget.style.borderColor = "var(--accent)";
+            }}
+            onBlur={(e) => {
+              e.currentTarget.style.borderColor = error ? "#D95B5B" : "var(--line-soft)";
+            }}
             {...props}
           />
           {isPassword && (
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 transition-colors"
+              style={{ color: "var(--muted)" }}
+              aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? (
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -57,10 +83,14 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             </button>
           )}
         </div>
-        {error && <p className="text-red-600 dark:text-red-400 text-sm mt-1">{error}</p>}
+        {error && (
+          <p className="text-[12px] mt-1.5" style={{ color: "#D95B5B" }}>
+            {error}
+          </p>
+        )}
       </div>
     );
-  }
+  },
 );
 
 Input.displayName = "Input";

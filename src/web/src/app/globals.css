@@ -1,9 +1,75 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ==========================================================================
+   Design tokens — editorial palette
+   Source: CraftNow Redesign.html lines 13-28 (canonical)
+   ========================================================================== */
+:root {
+  /* Surfaces */
+  --ink: #0E0E0E;
+  --ink-soft: #1A1917;
+  --paper: #F4EFE6;
+  --paper-warm: #EDE6D8;
+  --paper-deep: #E3DBC9;
+
+  /* Lines */
+  --line: #1A1917;
+  --line-soft: rgba(14, 14, 14, 0.12);
+  --line-paper: rgba(244, 239, 230, 0.15);
+
+  /* Muted text */
+  --muted: #6B6760;
+  --muted-dark: #A8A29E;
+
+  /* Accent — terracotta */
+  --accent: oklch(0.58 0.18 28);
+  --accent-ink: oklch(0.35 0.14 28);
+  --accent-soft: oklch(0.92 0.06 30);
+
+  /* Separate verified-badge blue so it reads as trust, not warmth */
+  --verified: oklch(0.55 0.14 240);
+}
+
+/* Dark-mode inversions. Keep the same visual contract: paper is the page,
+   ink is the text — just swap which hex is which. */
+.dark {
+  --paper: #0E0E0E;
+  --paper-warm: #1A1917;
+  --paper-deep: #242018;
+  --ink: #F4EFE6;
+  --ink-soft: #E3DBC9;
+  --line: #F4EFE6;
+  --line-soft: rgba(244, 239, 230, 0.1);
+  --muted: #A8A29E;
+  --muted-dark: #6B6760;
+}
+
+/* ==========================================================================
+   Tailwind @theme — expose tokens as class-usable values
+   ========================================================================== */
 @theme {
+  --font-sans: var(--font-sans), "Inter Tight", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), "Instrument Serif", Georgia, serif;
+  --font-mono: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-paper: var(--paper);
+  --color-paper-warm: var(--paper-warm);
+  --color-paper-deep: var(--paper-deep);
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-verified: var(--verified);
+
+  /* Legacy stone/amber tokens kept so untouched pages keep rendering.
+     Phase-by-phase redesign expects to still find bg-stone-N and bg-amber-N
+     classes until those pages are rebuilt. */
   --color-stone-950: #0C0A09;
   --color-stone-900: #1C1917;
   --color-stone-800: #292524;
@@ -19,60 +85,302 @@
   --color-amber-400: #FBBF24;
   --color-amber-100: #FEF3C7;
   --color-amber-50: #FFFBEB;
-  --font-sans: "Noto Sans Georgian", system-ui, sans-serif;
 }
 
-/* Language-based font switching */
-.lang-en { font-family: "Inter Variable", system-ui, sans-serif; }
-.lang-ka { font-family: "Noto Sans Georgian", system-ui, sans-serif; }
+/* ==========================================================================
+   Body + locale-based font switching
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
 
-/* Animations */
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+html, body {
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  font-family: var(--font-sans), "Inter Tight", system-ui, sans-serif;
+  background: var(--paper);
+  color: var(--ink);
+  scroll-behavior: smooth;
 }
 
+/* Georgian script needs its own family; Inter/Instrument Serif are Latin-only. */
+body.lang-ka {
+  font-family: var(--font-georgian), "Noto Sans Georgian", system-ui, sans-serif;
+}
+
+/* ==========================================================================
+   Typography utilities
+   ========================================================================== */
+.serif {
+  font-family: var(--font-serif), "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* In Georgian, Instrument Serif has no glyphs — fall back to Noto Serif Georgian
+   which has the proper italic forms for accent words. */
+body.lang-ka .serif {
+  font-family: var(--font-georgian-serif), "Noto Serif Georgian", Georgia, serif;
+}
+
+.mono {
+  font-family: var(--font-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* Kicker-style mono label — uppercase, tiny, muted, wide tracking.
+   Used verbatim in section heads per reference. */
+.kicker {
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.55;
+  font-weight: 500;
+}
+
+/* ==========================================================================
+   Layout — container, marker links, ornament
+   ========================================================================== */
+.container {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+@media (max-width: 768px) {
+  .container { padding: 0 18px; }
+}
+
+/* Nav link with an accent-colored underline that sweeps left-to-right on hover. */
+.marker-link {
+  position: relative;
+  display: inline-block;
+}
+.marker-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 100%;
+  bottom: -2px;
+  height: 2px;
+  background: var(--accent);
+  transition: right 0.4s cubic-bezier(.2, .6, .2, 1);
+}
+.marker-link:hover::after { right: 0; }
+
+/* Georgian-inspired section divider — used between editorial sections.
+   Horizontal rules on either side of a small ringed dot. */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  opacity: 0.4;
+}
+.ornament::before,
+.ornament::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: currentColor;
+}
+
+/* ==========================================================================
+   Photo placeholder — striped + monospace label fallback
+   When no src is provided, shows a subtly striped warm-paper field with a
+   dev label "IMG · <description>". With src, acts as an overflow-hidden
+   frame with a tinted loading state.
+   ========================================================================== */
+.photo-ph {
+  position: relative;
+  background:
+    repeating-linear-gradient(135deg, rgba(14, 14, 14, 0.04) 0 2px, transparent 2px 10px),
+    linear-gradient(180deg, #D7CEB8 0%, #C3B89E 100%);
+  overflow: hidden;
+}
+.photo-ph.dark {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 10px),
+    linear-gradient(180deg, #2A2622 0%, #1A1714 100%);
+}
+.photo-ph .label {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 10px 12px;
+  font-family: var(--font-mono), "JetBrains Mono", monospace;
+  font-size: 10px;
+  color: rgba(14, 14, 14, 0.55);
+  letter-spacing: 0.04em;
+}
+.photo-ph.dark .label {
+  color: rgba(244, 239, 230, 0.5);
+}
+
+/* ==========================================================================
+   Scroll rows — hide scrollbar entirely for horizontal photo rails
+   ========================================================================== */
+.scroll-row::-webkit-scrollbar { display: none; }
+.scroll-row { scrollbar-width: none; }
+
+/* ==========================================================================
+   Keyframes
+   ========================================================================== */
+@keyframes fadeSlide {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.4); opacity: 0.6; }
+}
+@keyframes pageFade {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* Live-ticker status dot */
+.pulse { animation: pulse-dot 1.6s ease-in-out infinite; }
+
+/* IntersectionObserver-driven fade-up. Apply `.reveal` at mount, add `.in`
+   when the element enters the viewport — the Reveal component handles this. */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.7s cubic-bezier(.2, .6, .2, 1),
+    transform 0.7s cubic-bezier(.2, .6, .2, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Page-enter animation on route change */
+.page { animation: pageFade 0.4s cubic-bezier(.2, .6, .2, 1); }
+
+/* Infinite-scrolling stats band (stats marquee on homepage). 40s feels slow
+   enough to read but not so slow it looks stuck. */
+.marquee-track {
+  display: flex;
+  animation: marquee 40s linear infinite;
+  width: max-content;
+}
+
+/* Legacy Tailwind animations kept for already-redesigned feature pages
+   that lean on them (chat, notifications, etc.). */
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
 .animate-fade-in { animation: fadeIn 0.3s ease-out; }
 .animate-slide-up { animation: slideUp 0.3s ease-out; }
 .animate-scale-in { animation: scaleIn 0.2s ease-out; }
 
-/* Select styling */
+/* ==========================================================================
+   Buttons — editorial pill variants (source of truth for .btn-*)
+   The JSX Button component will still compose these, so the classes must
+   cover every variant that component renders.
+   ========================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 22px;
+  font-weight: 500;
+  font-size: 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: none;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+  font-family: inherit;
+}
+.btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-primary:hover {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+}
+.btn-secondary:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  padding: 10px 16px;
+}
+.btn:disabled,
+.btn[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Dark-mode button inversions — match reference behaviour. */
+.dark .btn-primary { background: var(--paper); color: var(--ink); }
+.dark .btn-primary:hover { background: var(--accent); color: #fff; }
+.dark .btn-secondary { color: var(--paper); border-color: var(--paper); }
+.dark .btn-secondary:hover { background: var(--paper); color: var(--ink); }
+
+/* ==========================================================================
+   Forms — select + scrollbar + selection color
+   ========================================================================== */
 select {
-  background-color: #ffffff;
-  color: #1C1917;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
 }
 select option {
-  background-color: #ffffff;
-  color: #1C1917;
+  background-color: var(--paper);
+  color: var(--ink);
   padding: 8px;
 }
-html.dark select {
-  background-color: #1C1917;
-  color: #E7E5E4;
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(14, 14, 14, 0.15); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(14, 14, 14, 0.3); }
+.dark ::-webkit-scrollbar-thumb { background: rgba(244, 239, 230, 0.15); }
+.dark ::-webkit-scrollbar-thumb:hover { background: rgba(244, 239, 230, 0.3); }
+
+::selection { background: var(--accent); color: #fff; }
+
+/* ==========================================================================
+   Focus ring — editorial; accent color, minimal offset
+   ========================================================================== */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-html.dark select option {
-  background-color: #1C1917;
-  color: #E7E5E4;
+
+/* ==========================================================================
+   Big numeric display (Services hero, How-it-works steps)
+   ========================================================================== */
+.big-num {
+  font-family: var(--font-serif), "Instrument Serif", serif;
+  font-size: 140px;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
 }
 
-/* Scrollbar styling */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #F5F5F4; }
-::-webkit-scrollbar-thumb { background: #D6D3D1; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #A8A29E; }
-
-html.dark ::-webkit-scrollbar-track { background: #1C1917; }
-html.dark ::-webkit-scrollbar-thumb { background: #44403C; }
-html.dark ::-webkit-scrollbar-thumb:hover { background: #78716C; }
-
-/* Selection color */
-::selection { background: rgba(245, 158, 11, 0.25); color: #1C1917; }
-html.dark ::selection { background: rgba(245, 158, 11, 0.3); color: #F5F5F4; }
+/* ==========================================================================
+   Noise overlay — used on hero/inverted sections for texture
+   ========================================================================== */
+.noise {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}

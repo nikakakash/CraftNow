@@ -3,39 +3,38 @@
 import { TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
 import { useLanguage } from '@/lib/i18n';
+import { Chip } from '@/components/cn/Chip';
 
 interface TradeFilterProps {
   selected: TradeType | null;
   onSelect: (trade: TradeType | null) => void;
+  /** Optional per-trade counts shown inline next to the label. */
+  counts?: Partial<Record<TradeType | 'all', number>>;
 }
 
-export function TradeFilter({ selected, onSelect }: TradeFilterProps) {
+/**
+ * Horizontal trade chip filter. Hides scrollbar; chips wrap on mobile.
+ * Uses the editorial `<Chip>` primitive so the active state matches the rest
+ * of the redesign (inks in, everything else hairline).
+ */
+export function TradeFilter({ selected, onSelect, counts }: TradeFilterProps) {
   const { t } = useLanguage();
 
   return (
-    <div className="flex gap-2 overflow-x-auto pb-2">
-      <button
-        onClick={() => onSelect(null)}
-        className={`px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer ${
-          selected === null
-            ? 'bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900'
-            : 'bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-stone-400'
-        }`}
-      >
+    <div className="scroll-row flex gap-2 overflow-x-auto pb-2">
+      <Chip active={selected === null} onClick={() => onSelect(null)}>
         {t('trades.all')}
-      </button>
+        {counts?.all !== undefined && (
+          <span className="opacity-50 text-[11px]">{counts.all}</span>
+        )}
+      </Chip>
       {ALL_TRADES.map((trade) => (
-        <button
-          key={trade}
-          onClick={() => onSelect(trade)}
-          className={`px-4 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all duration-200 cursor-pointer ${
-            selected === trade
-              ? 'bg-stone-900 text-white'
-              : 'bg-white border border-stone-300 text-stone-700 hover:border-stone-400'
-          }`}
-        >
+        <Chip key={trade} active={selected === trade} onClick={() => onSelect(trade)}>
           {t(`trades.${TRADE_KEYS[trade]}`)}
-        </button>
+          {counts?.[trade] !== undefined && (
+            <span className="opacity-50 text-[11px]">{counts[trade]}</span>
+          )}
+        </Chip>
       ))}
     </div>
   );

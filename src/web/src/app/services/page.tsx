@@ -1,47 +1,572 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-
-import { TRADE_ICONS, TRADE_KEYS, ALL_TRADES } from '@/lib/constants';
-import { SUBCATEGORIES, TRADE_TO_SLUG, TRADE_HERO_GRADIENTS } from '@/lib/subcategories';
+import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
+import { SUBCATEGORIES, type SubCategory } from '@/lib/subcategories';
 import { useLanguage } from '@/lib/i18n';
+import { api } from '@/lib/api';
+import type { TradeType } from '@/lib/types';
+import { Kicker } from '@/components/cn/Kicker';
+import { SectionHead } from '@/components/cn/SectionHead';
+import { Reveal } from '@/components/cn/Reveal';
+import { Photo } from '@/components/cn/Photo';
+
+/**
+ * Curated stock imagery per trade. The redesign uses real photography rather
+ * than emoji — Unsplash fills the role until / unless we shoot our own.
+ * Tints are the ones from the reference prototype's `cn/data.jsx`. They show
+ * behind the image while it loads (and in place of it if it fails to load).
+ */
+const TRADE_VISUAL: Record<TradeType, { img: string; tint: string }> = {
+  1: { img: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=1200&q=75', tint: '#B45E3A' }, // Plumber
+  2: { img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=75', tint: '#C89838' },  // Electrician
+  3: { img: 'https://images.unsplash.com/photo-1601058272747-42dec40a8114?w=1200&q=75', tint: '#8B5A3C' },  // Carpenter
+  4: { img: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1200&q=75', tint: '#4C6B7B' },  // DrainCleaning
+  5: { img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1200&q=75', tint: '#6B6354' },  // Handyman
+  6: { img: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=1200&q=75', tint: '#5B7B8C' },  // HVAC
+  7: { img: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?w=1200&q=75', tint: '#A8553E' },  // Finisher
+};
+
+// The 6 tiles that appear in the editorial bento grid. Hand-picked mix of
+// trades + specific subs, ordered so the bento reads well. Keyed by subcategory
+// `id` so the label stays consistent with the drawer.
+interface BentoItem {
+  trade: TradeType;
+  subId: string;
+  size: 'lg' | 'md';
+  img: string;
+}
+const BENTO: BentoItem[] = [
+  { trade: 1, subId: 'onkani', size: 'lg', img: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1600&q=75' },
+  { trade: 2, subId: 'sanatebi', size: 'md', img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=75' },
+  { trade: 7, subId: 'kafel-metlakhi', size: 'md', img: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?w=1200&q=75' },
+  { trade: 5, subId: 'tv-montaji', size: 'md', img: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?w=1200&q=75' },
+  { trade: 6, subId: 'kondicioneri', size: 'lg', img: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=1600&q=75' },
+  { trade: 3, subId: 'karis-montaji', size: 'md', img: 'https://images.unsplash.com/photo-1601058272747-42dec40a8114?w=1200&q=75' },
+];
+
+// Sub-services are currently fixed in `SUBCATEGORIES`. Mark a subset as
+// "in demand" for visual emphasis — derived from the subcategory id so it
+// survives copy changes. Easy to upgrade later to a real demand signal.
+const IN_DEMAND_SUB_IDS = new Set([
+  'onkani', 'karis-montaji', 'sanatebi', 'kafel-metlakhi', 'tv-montaji', 'kondicioneri',
+]);
 
 export default function ServicesPage() {
   const { t } = useLanguage();
+  const [counts, setCounts] = useState<Partial<Record<TradeType, number>>>({});
+  const [ratings, setRatings] = useState<Partial<Record<TradeType, number>>>({});
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [openTrade, setOpenTrade] = useState<TradeType | null>(null);
+
+  // Fetch craftsman counts + avg rating per trade on mount. Seven parallel
+  // fetches — fine for current scale; watch in production and batch if needed.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(
+      ALL_TRADES.map(async (trade) => {
+        try {
+          const res = await api.craftsmen.list({ trade, pageSize: 100 });
+          const available = res.items.filter((c) => c.isAvailable).length;
+          const avg = res.items.length > 0
+            ? res.items.reduce((sum, c) => sum + c.averageRating, 0) / res.items.length
+            : 0;
+          return { trade, available, avg };
+        } catch {
+          return { trade, available: 0, avg: 0 };
+        }
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      const nextCounts: Partial<Record<TradeType, number>> = {};
+      const nextRatings: Partial<Record<TradeType, number>> = {};
+      for (const r of results) {
+        nextCounts[r.trade] = r.available;
+        nextRatings[r.trade] = r.avg;
+      }
+      setCounts(nextCounts);
+      setRatings(nextRatings);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const renderPriceRange = (sub: SubCategory): string => {
+    if (!sub.priceRange) return '';
+    const { min, max, unit } = sub.priceRange;
+    return `₾${min}–${max}${unit ? ` ${unit}` : '/h'}`;
+  };
 
   return (
-    <div className="min-h-screen py-12 px-4">
-      <div className="max-w-5xl mx-auto">
-        {/* Header */}
-        <div className="text-center mb-12">
-          <h1 className="text-4xl md:text-5xl text-stone-900 dark:text-stone-100 font-extrabold">
-            {t('services.title')}
-          </h1>
-          <p className="text-stone-500 dark:text-stone-400 mt-4 text-lg">
-            {t('services.subtitle')}
-          </p>
-        </div>
-
-        {/* Trade cards grid */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-          {ALL_TRADES.map((trade) => (
-            <Link key={trade} href={`/services/${TRADE_TO_SLUG[trade]}`} className="h-full block">
-              <div
-                className={`bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-8 flex flex-col items-center justify-center text-center gap-3 cursor-pointer transition-all duration-300 hover:scale-[1.02] hover:border-amber-500/30 h-full min-h-[200px]`}
+    <div className="page" style={{ paddingTop: 88, color: 'var(--ink)' }}>
+      {/* ============ HERO ============ */}
+      <section
+        style={{
+          padding: '60px 0 40px',
+          borderBottom: '1px solid var(--line-soft)',
+        }}
+      >
+        <div className="container">
+          <div className="flex justify-between items-end gap-10 flex-wrap">
+            <div>
+              <Kicker className="mb-5">
+                {t('nav.services')} · 7
+              </Kicker>
+              <h1
+                className="serif m-0 font-normal"
+                style={{
+                  fontSize: 'clamp(64px, 8vw, 120px)',
+                  lineHeight: 0.95,
+                  letterSpacing: '-0.035em',
+                  maxWidth: 1000,
+                }}
               >
-                <span className="text-5xl">{TRADE_ICONS[trade]}</span>
-                <h2 className="text-lg md:text-xl font-bold text-stone-900 dark:text-stone-100 leading-tight">
-                  {t(`trades.${TRADE_KEYS[trade]}`)}
-                </h2>
-                <p className="text-stone-500 dark:text-stone-400 text-sm">
-                  {SUBCATEGORIES[trade].length} {t('services.nServices')}
-                </p>
-                <span className="text-stone-400 dark:text-stone-500 text-lg">&rarr;</span>
-              </div>
-            </Link>
-          ))}
+                {t('services.title')}{' '}
+                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                  {t('services.subtitle')}
+                </em>
+              </h1>
+            </div>
+
+            {/* 3-stat strip */}
+            <div className="flex gap-10">
+              {[
+                { n: ALL_TRADES.reduce((s, t) => s + SUBCATEGORIES[t].length, 0).toString(), k: t('nav.services') },
+                { n: '₾30', k: t('common.price') },
+                { n: '14′', k: t('jobs.subtitle') /* subtitle-like label "response" is good enough for placeholder */ },
+              ].map((s, i) => (
+                <div key={i}>
+                  <div
+                    className="serif"
+                    style={{ fontSize: 48, lineHeight: 1, letterSpacing: '-0.02em' }}
+                  >
+                    {s.n}
+                  </div>
+                  <div
+                    className="font-mono uppercase tracking-[0.08em] opacity-55"
+                    style={{ fontSize: 10, marginTop: 6 }}
+                  >
+                    {s.k}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      {/* ============ INDEX TABLE ============ */}
+      <section
+        style={{
+          padding: '40px 0 20px',
+          borderBottom: '1px solid var(--line-soft)',
+        }}
+      >
+        <div className="container">
+          {/* Column headers — mono, muted */}
+          <div
+            className="grid font-mono uppercase opacity-50"
+            style={{
+              gridTemplateColumns: '60px 1fr 120px 120px 120px 60px',
+              padding: '14px 0',
+              fontSize: 10,
+              letterSpacing: '0.1em',
+            }}
+          >
+            <span>№</span>
+            <span>{t('nav.services')}</span>
+            <span className="text-right">{t('craftsmen.title')}</span>
+            <span className="text-right">{t('services.nServices')}</span>
+            <span className="text-right">{t('common.price')}</span>
+            <span />
+          </div>
+
+          {ALL_TRADES.map((trade, i) => {
+            const hovered = hoverIdx === i;
+            const visual = TRADE_VISUAL[trade];
+            const subs = SUBCATEGORIES[trade];
+            const availableCount = counts[trade] ?? 0;
+            const avg = ratings[trade] ?? 0;
+            // `from` price — use the lowest min across the trade's subcategories.
+            const fromPrice = subs.reduce(
+              (min, s) => (s.priceRange && s.priceRange.min < min ? s.priceRange.min : min),
+              Infinity,
+            );
+            const fromPriceStr = Number.isFinite(fromPrice) ? `₾${fromPrice}` : '—';
+
+            return (
+              <Reveal key={trade} delay={i * 40}>
+                <div
+                  onMouseEnter={() => setHoverIdx(i)}
+                  onMouseLeave={() => setHoverIdx(null)}
+                  onClick={() => setOpenTrade(trade)}
+                  className="grid items-center cursor-pointer relative overflow-hidden transition-all"
+                  style={{
+                    gridTemplateColumns: '60px 1fr 120px 120px 120px 60px',
+                    padding: '26px 0',
+                    borderTop: '1px solid var(--line-soft)',
+                    transitionDuration: '0.35s',
+                    transitionTimingFunction: 'cubic-bezier(.2,.6,.2,1)',
+                    background: hovered ? 'rgba(14,14,14,0.03)' : 'transparent',
+                  }}
+                >
+                  <span className="font-mono text-[12px] opacity-55">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+
+                  <div className="flex items-center gap-5 min-w-0">
+                    <Photo
+                      label=""
+                      aspect="1/1"
+                      tint={visual.tint}
+                      src={visual.img}
+                      className="rounded-[10px] flex-shrink-0 transition-all"
+                      style={{
+                        width: hovered ? 88 : 56,
+                        height: hovered ? 88 : 56,
+                        transitionDuration: '0.35s',
+                        transitionTimingFunction: 'cubic-bezier(.2,.6,.2,1)',
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <h2
+                        className="serif m-0 font-normal transition-all"
+                        style={{
+                          fontSize: hovered ? 56 : 40,
+                          lineHeight: 1,
+                          letterSpacing: '-0.02em',
+                          fontStyle: hovered ? 'italic' : 'normal',
+                          color: hovered ? 'var(--accent)' : 'var(--ink)',
+                          transitionDuration: '0.35s',
+                          transitionTimingFunction: 'cubic-bezier(.2,.6,.2,1)',
+                        }}
+                      >
+                        {t(`trades.${TRADE_KEYS[trade]}`)}
+                      </h2>
+                      <div className="text-[12px] opacity-55 mt-1.5">
+                        {availableCount > 0
+                          ? `${availableCount} ${t('craftsmen.availableOnly').toLowerCase()} · avg ${avg.toFixed(2)}★`
+                          : `${subs.length} ${t('services.nServices')}`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="serif text-right" style={{ fontSize: 16 }}>
+                    {counts[trade] ?? '—'}
+                  </div>
+                  <div className="serif text-right" style={{ fontSize: 16 }}>
+                    {subs.length}
+                  </div>
+                  <div className="serif text-right" style={{ fontSize: 16 }}>
+                    {fromPriceStr}
+                    <span className="font-mono opacity-50 ml-0.5" style={{ fontSize: 10 }}>/h</span>
+                  </div>
+                  <div
+                    className="text-right"
+                    style={{ color: 'var(--accent)', fontSize: 22 }}
+                  >
+                    →
+                  </div>
+                </div>
+              </Reveal>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ============ FEATURED BENTO ============ */}
+      <section style={{ padding: '140px 0 120px' }}>
+        <div className="container">
+          <SectionHead
+            kicker={`02 — ${t('hero.popularServices')}`}
+            title={t('jobs.subtitle')}
+            em={t('services.nServices')}
+          />
+
+          <div
+            className="grid gap-3.5"
+            style={{
+              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridAutoRows: 280,
+            }}
+          >
+            {BENTO.map((item, i) => {
+              const sub = SUBCATEGORIES[item.trade].find((s) => s.id === item.subId);
+              if (!sub) return null;
+              const spanStyle = item.size === 'lg'
+                ? { gridColumn: 'span 2', gridRow: 'span 2' }
+                : { gridColumn: 'span 2' };
+
+              return (
+                <Reveal key={i} delay={(i % 3) * 80} style={spanStyle}>
+                  <Link
+                    href={`/craftsmen?trade=${item.trade}`}
+                    className="block relative overflow-hidden rounded-[16px] h-full cursor-pointer"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.img}
+                      alt={t(sub.nameKey)}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500"
+                      onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background: 'linear-gradient(180deg, transparent 45%, rgba(0,0,0,0.8) 100%)',
+                      }}
+                    />
+                    <div className="absolute top-5 left-5 right-5 flex justify-between text-white">
+                      <span className="font-mono uppercase opacity-75 tracking-[0.08em]" style={{ fontSize: 10 }}>
+                        {t(`trades.${TRADE_KEYS[item.trade]}`)}
+                      </span>
+                      {IN_DEMAND_SUB_IDS.has(sub.id) && (
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                          style={{ background: 'var(--accent)', color: '#fff' }}
+                        >
+                          {t('urgency.urgent') !== 'urgency.urgent' ? t('urgency.urgent').toLowerCase() : 'in demand'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="absolute bottom-5 left-5 right-5 text-white">
+                      <h3
+                        className="serif m-0 font-normal"
+                        style={{
+                          fontSize: item.size === 'lg' ? 44 : 28,
+                          lineHeight: 1,
+                          letterSpacing: '-0.02em',
+                        }}
+                      >
+                        {t(sub.nameKey)}
+                      </h3>
+                      <div className="flex justify-between items-end mt-3.5">
+                        <span style={{ fontSize: 13, opacity: 0.85 }}>
+                          {renderPriceRange(sub)}
+                        </span>
+                        <span
+                          className="flex items-center justify-center rounded-full"
+                          style={{ width: 32, height: 32, background: '#fff', color: 'var(--ink)', fontSize: 14 }}
+                        >
+                          →
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ============ PRICING TRANSPARENCY ============ */}
+      <section
+        style={{
+          padding: '120px 0',
+          background: 'var(--paper-warm)',
+          borderTop: '1px solid var(--line-soft)',
+          borderBottom: '1px solid var(--line-soft)',
+        }}
+      >
+        <div className="container">
+          <SectionHead
+            kicker={`03 — ${t('common.price')}`}
+            title={t('jobs.noBudget')}
+            em={t('common.price')}
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {ALL_TRADES.slice(0, 6).map((trade, i) => {
+              const subs = SUBCATEGORIES[trade];
+              const list = subs.slice(0, 5);
+              const visual = TRADE_VISUAL[trade];
+
+              return (
+                <Reveal key={trade} delay={(i % 2) * 80}>
+                  <div
+                    className="rounded-[14px] p-7 h-full"
+                    style={{
+                      background: 'var(--paper)',
+                      border: '1px solid var(--line-soft)',
+                    }}
+                  >
+                    <div className="flex items-center gap-3.5 mb-6">
+                      <span
+                        className="inline-block rounded-full"
+                        style={{ width: 10, height: 10, background: visual.tint }}
+                      />
+                      <h3
+                        className="serif m-0 font-normal"
+                        style={{ fontSize: 34, lineHeight: 1, letterSpacing: '-0.02em' }}
+                      >
+                        {t(`trades.${TRADE_KEYS[trade]}`)}
+                      </h3>
+                      <span className="font-mono text-[11px] opacity-50 ml-auto">
+                        {subs.length} {t('services.nServices')}
+                      </span>
+                    </div>
+                    {list.map((sub, j) => (
+                      <div
+                        key={sub.id}
+                        className="flex justify-between items-baseline py-3 text-[14px]"
+                        style={{ borderTop: j > 0 ? '1px solid var(--line-soft)' : 'none' }}
+                      >
+                        <span>{t(sub.nameKey)}</span>
+                        <span className="font-mono opacity-75">{renderPriceRange(sub)}</span>
+                      </div>
+                    ))}
+                    {subs.length > 5 && (
+                      <button
+                        onClick={() => setOpenTrade(trade)}
+                        className="marker-link font-mono uppercase text-[11px] mt-4 tracking-[0.08em] pb-[3px] cursor-pointer bg-transparent border-0 p-0"
+                        style={{ color: 'var(--accent)' }}
+                      >
+                        + {subs.length - 5} {t('settings.verificationNone') !== 'settings.verificationNone' ? 'more' : 'more'}
+                      </button>
+                    )}
+                  </div>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ============ CTA ============ */}
+      <section style={{ padding: '140px 0' }}>
+        <div className="container text-center">
+          <Reveal>
+            <Kicker className="mb-6 inline-block">
+              04 — {t('jobs.postJob')}
+            </Kicker>
+            <h2
+              className="serif m-0 font-normal"
+              style={{
+                fontSize: 'clamp(48px, 7vw, 110px)',
+                lineHeight: 0.95,
+                letterSpacing: '-0.03em',
+                marginBottom: 32,
+              }}
+            >
+              {t('jobs.subtitle')}{' '}
+              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                {t('jobs.postJob')}
+              </em>
+            </h2>
+            <p
+              className="opacity-70 mx-auto leading-[1.55]"
+              style={{ fontSize: 17, maxWidth: 520, marginBottom: 40 }}
+            >
+              {t('jobNew.subtitle')}
+            </p>
+            <Link
+              href="/jobs/new"
+              className="btn btn-primary"
+              style={{ fontSize: 15, padding: '16px 28px' }}
+            >
+              {t('jobs.postJob')} →
+            </Link>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ============ DRAWER ============ */}
+      {openTrade !== null && (
+        <div
+          className="fixed inset-0 z-[80]"
+          style={{ background: 'rgba(14,14,14,0.55)', backdropFilter: 'blur(6px)', animation: 'fadeSlide 0.3s ease' }}
+          onClick={() => setOpenTrade(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute top-0 right-0 bottom-0 overflow-y-auto"
+            style={{
+              width: 'min(560px, 100%)',
+              background: 'var(--paper)',
+              padding: '40px 40px 60px',
+              animation: 'slideInDrawer 0.35s cubic-bezier(.2,.6,.2,1)',
+            }}
+          >
+            <div className="flex justify-between items-center mb-8">
+              <Kicker>{t('nav.services')}</Kicker>
+              <button
+                onClick={() => setOpenTrade(null)}
+                className="rounded-full cursor-pointer bg-transparent text-[18px] flex items-center justify-center"
+                style={{
+                  width: 36, height: 36,
+                  border: '1px solid var(--line-soft)',
+                  color: 'var(--ink)',
+                }}
+                aria-label="Close"
+              >
+                ×
+              </button>
+            </div>
+            <h2
+              className="serif m-0 font-normal mb-2"
+              style={{ fontSize: 56, lineHeight: 0.95, letterSpacing: '-0.03em' }}
+            >
+              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                {t(`trades.${TRADE_KEYS[openTrade]}`)}
+              </em>
+            </h2>
+            <p className="text-[14px] opacity-60 mb-9">
+              {counts[openTrade] ?? '—'} {t('craftsmen.availableOnly').toLowerCase()}
+            </p>
+
+            {SUBCATEGORIES[openTrade].map((sub) => (
+              <Link
+                key={sub.id}
+                href={`/craftsmen?trade=${openTrade}`}
+                onClick={() => setOpenTrade(null)}
+                className="flex justify-between items-center gap-5 py-4 cursor-pointer transition-[padding] hover:pl-2"
+                style={{ borderTop: '1px solid var(--line-soft)' }}
+              >
+                <div>
+                  <div
+                    className="serif"
+                    style={{ fontSize: 22, lineHeight: 1.1, letterSpacing: '-0.01em', color: 'var(--ink)' }}
+                  >
+                    {t(sub.nameKey)}
+                  </div>
+                  {IN_DEMAND_SUB_IDS.has(sub.id) && (
+                    <div className="font-mono uppercase tracking-[0.05em] opacity-50 mt-1.5" style={{ fontSize: 10 }}>
+                      high demand
+                    </div>
+                  )}
+                </div>
+                <div className="text-right flex-shrink-0">
+                  <div className="serif" style={{ fontSize: 22, color: 'var(--ink)' }}>
+                    {renderPriceRange(sub)}
+                  </div>
+                </div>
+                <span style={{ color: 'var(--accent)', fontSize: 20 }}>→</span>
+              </Link>
+            ))}
+
+            <Link
+              href={`/craftsmen?trade=${openTrade}`}
+              onClick={() => setOpenTrade(null)}
+              className="btn btn-primary w-full block text-center mt-8"
+            >
+              {counts[openTrade] ?? SUBCATEGORIES[openTrade].length}{' '}
+              {t(`trades.${TRADE_KEYS[openTrade]}`)} →
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Drawer slide-in keyframe — inline because only used here */}
+      <style jsx global>{`
+        @keyframes slideInDrawer {
+          from { transform: translateX(100%); }
+          to { transform: none; }
+        }
+      `}</style>
     </div>
   );
 }

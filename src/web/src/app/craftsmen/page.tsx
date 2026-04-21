@@ -1,27 +1,37 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
+import { ALL_TRADES } from '@/lib/constants';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { TradeFilter } from '@/components/craftsmen/TradeFilter';
-import { CraftsmanCard } from '@/components/craftsmen/CraftsmanCard';
-import { EmptyState } from '@/components/ui/EmptyState';
+import { Kicker } from '@/components/cn/Kicker';
+import { Chip } from '@/components/cn/Chip';
+import { Reveal } from '@/components/cn/Reveal';
+import { CraftsmanCardCn } from '@/components/cn/CraftsmanCardCn';
+import { ProRow } from '@/components/cn/ProRow';
 
+// Dynamic-import the Leaflet map — Next.js can't SSR code that touches `window`.
+// Placeholder is a tinted paper block at the same 520px height so the layout
+// doesn't jump when the chunk resolves.
 const CraftsmenMap = dynamic(
   () => import('@/components/craftsmen/CraftsmenMap').then((m) => m.CraftsmenMap),
   {
     ssr: false,
     loading: () => (
-      <div className="h-[520px] bg-stone-100 dark:bg-stone-800 rounded-xl animate-pulse" />
+      <div
+        className="h-[520px] rounded-xl animate-pulse"
+        style={{ background: 'var(--paper-warm)' }}
+      />
     ),
   },
 );
 
 type SortOption = 'rating' | 'name' | 'reviews';
-type ViewMode = 'list' | 'map';
+type ViewMode = 'grid' | 'list' | 'map';
 
 function CraftsmenContent() {
   const searchParams = useSearchParams();
@@ -38,11 +48,11 @@ function CraftsmenContent() {
   const [sortBy, setSortBy] = useState<SortOption>('rating');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>('list');
+  const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Debounce search
+  // Debounce the search input so we aren't firing a request per keystroke.
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchQuery), 300);
     return () => clearTimeout(timer);
@@ -67,43 +77,43 @@ function CraftsmenContent() {
     fetchCraftsmen(selectedTrade, debouncedSearch);
   }, [selectedTrade, debouncedSearch, fetchCraftsmen]);
 
-  // Sync to URL
-  const updateUrl = useCallback((trade: TradeType | null, search: string) => {
-    const params = new URLSearchParams();
-    if (trade) params.set('trade', String(trade));
-    if (search.trim()) params.set('search', search.trim());
-    router.replace(`/craftsmen${params.toString() ? `?${params}` : ''}`, { scroll: false });
-  }, [router]);
+  // Push the current filter state into the URL so a link can be shared or
+  // bookmarked and back-nav works.
+  const updateUrl = useCallback(
+    (trade: TradeType | null, search: string) => {
+      const params = new URLSearchParams();
+      if (trade) params.set('trade', String(trade));
+      if (search.trim()) params.set('search', search.trim());
+      router.replace(`/craftsmen${params.toString() ? `?${params}` : ''}`, { scroll: false });
+    },
+    [router],
+  );
 
   const handleTradeSelect = (trade: TradeType | null) => {
     setSelectedTrade(trade);
     updateUrl(trade, debouncedSearch);
   };
 
-  const handleSearchChange = (value: string) => {
-    setSearchQuery(value);
-  };
-
-  // Update URL when debounced search changes
   useEffect(() => {
     updateUrl(selectedTrade, debouncedSearch);
   }, [debouncedSearch, selectedTrade, updateUrl]);
 
-  // Client-side filter + sort
+  // Per-trade counts for the filter-chip badges. Counts reflect the current
+  // fetched set, which already has server-side trade filtering applied; so
+  // when a trade is selected, counts for other trades will be 0 — that's fine.
+  const tradeCounts = useMemo<Partial<Record<TradeType | 'all', number>>>(() => {
+    const out: Partial<Record<TradeType | 'all', number>> = { all: craftsmen.length };
+    for (const trade of ALL_TRADES) {
+      out[trade] = craftsmen.filter((c) => c.trades.includes(trade)).length;
+    }
+    return out;
+  }, [craftsmen]);
+
+  // Client-side filter + sort.
   const filteredAndSorted = useMemo(() => {
     let result = [...craftsmen];
-
-    // Availability filter
-    if (availableOnly) {
-      result = result.filter(c => c.isAvailable);
-    }
-
-    // Verification filter — client-side on list view; the map endpoint accepts it server-side.
-    if (verifiedOnly) {
-      result = result.filter(c => c.isVerified);
-    }
-
-    // Sort
+    if (availableOnly) result = result.filter((c) => c.isAvailable);
+    if (verifiedOnly) result = result.filter((c) => c.isVerified);
     switch (sortBy) {
       case 'rating':
         result.sort((a, b) => b.averageRating - a.averageRating);
@@ -115,168 +125,227 @@ function CraftsmenContent() {
         result.sort((a, b) => b.reviewCount - a.reviewCount);
         break;
     }
-
     return result;
   }, [craftsmen, availableOnly, verifiedOnly, sortBy]);
 
+  const viewLabels: Record<ViewMode, string> = {
+    grid: 'Grid',
+    list: t('craftsmen.listView'),
+    map: t('craftsmen.mapView'),
+  };
+
   return (
     <>
-      {/* Search + Sort row */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500">🔍</span>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
-            placeholder={t('craftsmen.searchPlaceholder')}
-            className="w-full pl-10 pr-4 py-3 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all duration-300"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 dark:text-stone-500 hover:text-stone-900 dark:hover:text-stone-100 transition-colors"
-            >
-              ✕
-            </button>
-          )}
-        </div>
-        <select
-          value={sortBy}
-          onChange={(e) => setSortBy(e.target.value as SortOption)}
-          className="px-4 py-3 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all duration-300 cursor-pointer sm:w-48"
-        >
-          <option value="rating">{t('craftsmen.sortByRating')}</option>
-          <option value="name">{t('craftsmen.sortByName')}</option>
-          <option value="reviews">{t('craftsmen.sortByReviews')}</option>
-        </select>
-      </div>
-
-      {/* Trade filter */}
-      <TradeFilter selected={selectedTrade} onSelect={handleTradeSelect} />
-
-      {/* Filter chips + view toggle + result count */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 mb-6">
-        <div className="flex items-center gap-4">
-          <label className="flex items-center gap-2 cursor-pointer group">
-            <input
-              type="checkbox"
-              checked={availableOnly}
-              onChange={(e) => setAvailableOnly(e.target.checked)}
-              className="w-4 h-4 rounded border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
-            />
-            <span className="text-sm text-stone-500 dark:text-stone-400 group-hover:text-stone-900 dark:group-hover:text-stone-100 transition-colors">
-              {t('craftsmen.availableOnly')}
-            </span>
-          </label>
-
-          <label className="flex items-center gap-2 cursor-pointer group">
-            <input
-              type="checkbox"
-              checked={verifiedOnly}
-              onChange={(e) => setVerifiedOnly(e.target.checked)}
-              className="w-4 h-4 rounded border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800 text-amber-500 focus:ring-amber-500/50 focus:ring-offset-0 cursor-pointer"
-            />
-            <span className="text-sm text-stone-500 dark:text-stone-400 group-hover:text-stone-900 dark:group-hover:text-stone-100 transition-colors">
-              {t('craftsmen.verifiedOnly')}
-            </span>
-          </label>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <div
-            role="tablist"
-            aria-label="view mode"
-            className="inline-flex rounded-xl overflow-hidden border border-stone-300 dark:border-stone-700 bg-white dark:bg-stone-800"
-          >
-            <button
-              role="tab"
-              aria-selected={viewMode === 'list'}
-              onClick={() => setViewMode('list')}
-              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                viewMode === 'list'
-                  ? 'bg-amber-500 text-white'
-                  : 'text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800/60'
-              }`}
-            >
-              {t('craftsmen.listView')}
-            </button>
-            <button
-              role="tab"
-              aria-selected={viewMode === 'map'}
-              onClick={() => setViewMode('map')}
-              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                viewMode === 'map'
-                  ? 'bg-amber-500 text-white'
-                  : 'text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800/60'
-              }`}
-            >
-              {t('craftsmen.mapView')}
-            </button>
-          </div>
-
-          {!loading && (
-            <span className="text-sm text-stone-400 dark:text-stone-500">
-              {t('craftsmen.found')} {filteredAndSorted.length} {t('craftsmen.craftsmenCount')}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Results */}
-      {loading ? (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] h-48 animate-pulse" />
-          ))}
-        </div>
-      ) : filteredAndSorted.length === 0 ? (
-        <div className="mt-8">
-          <EmptyState
-            icon="🔍"
-            message={t('craftsmen.notFound')}
-          />
-        </div>
-      ) : viewMode === 'map' ? (
-        <CraftsmenMap
-          trade={selectedTrade}
-          verifiedOnly={verifiedOnly}
-          availableOnly={availableOnly}
-        />
-      ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredAndSorted.map((c) => (
-            <div
-              key={c.id}
-              className="animate-slide-up"
-            >
-              <CraftsmanCard craftsman={c} />
+      {/* ============ HEADER ============ */}
+      <section
+        style={{
+          padding: '40px 0 20px',
+          borderBottom: '1px solid var(--line-soft)',
+        }}
+      >
+        <div className="container">
+          <div className="flex justify-between items-end gap-8 flex-wrap">
+            <div>
+              <Kicker className="mb-4">
+                {t('craftsmen.title')} · {t('footer.location')}
+              </Kicker>
+              <h1
+                className="serif m-0 font-normal"
+                style={{
+                  fontSize: 'clamp(48px, 7vw, 96px)',
+                  lineHeight: 0.95,
+                  letterSpacing: '-0.03em',
+                }}
+              >
+                {t('craftsmen.title')}{' '}
+                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                  {t('footer.location').split(',')[0]}
+                </em>
+              </h1>
+              <p className="text-[14px] opacity-65 m-0 mt-5">
+                {craftsmen.length} {t('craftsmen.verified').toLowerCase()}
+                {' · '}
+                {t('craftsmen.subtitle')}
+              </p>
             </div>
-          ))}
+
+            {/* View toggle pill — Grid / List / Map */}
+            <div
+              className="inline-flex items-center gap-0.5 rounded-full p-0.5"
+              style={{ border: '1px solid var(--line-soft)' }}
+              role="tablist"
+              aria-label="view mode"
+            >
+              {(['grid', 'list', 'map'] as const).map((v) => (
+                <button
+                  key={v}
+                  role="tab"
+                  aria-selected={viewMode === v}
+                  onClick={() => setViewMode(v)}
+                  className="rounded-full font-mono uppercase cursor-pointer border-0 font-inherit transition-colors"
+                  style={{
+                    padding: '8px 18px',
+                    fontSize: 12,
+                    letterSpacing: '0.06em',
+                    fontWeight: 500,
+                    background: viewMode === v ? 'var(--ink)' : 'transparent',
+                    color: viewMode === v ? 'var(--paper)' : 'var(--ink)',
+                  }}
+                >
+                  {viewLabels[v]}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
-      )}
+      </section>
+
+      {/* ============ STICKY FILTER BAR ============ */}
+      <section
+        className="sticky z-20"
+        style={{
+          top: 72,
+          padding: '20px 0',
+          borderBottom: '1px solid var(--line-soft)',
+          background: 'var(--paper)',
+        }}
+      >
+        <div className="container">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex-1 min-w-[240px]">
+              <TradeFilter
+                selected={selectedTrade}
+                onSelect={handleTradeSelect}
+                counts={tradeCounts}
+              />
+            </div>
+
+            {/* Search + sort + Available/Verified toggles, right-aligned */}
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t('craftsmen.searchPlaceholder')}
+                  className="pl-4 pr-10 py-2 text-[13px] bg-transparent focus:outline-none rounded-full"
+                  style={{
+                    border: '1px solid var(--line-soft)',
+                    width: 220,
+                    color: 'var(--ink)',
+                  }}
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 transition-opacity bg-transparent border-0 cursor-pointer"
+                    style={{ color: 'var(--ink)' }}
+                    aria-label="Clear search"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="py-2 px-4 text-[13px] rounded-full cursor-pointer font-inherit"
+                style={{
+                  border: '1px solid var(--line-soft)',
+                  background: 'transparent',
+                  color: 'var(--ink)',
+                }}
+              >
+                <option value="rating">{t('craftsmen.sortByRating')}</option>
+                <option value="name">{t('craftsmen.sortByName')}</option>
+                <option value="reviews">{t('craftsmen.sortByReviews')}</option>
+              </select>
+
+              <Chip active={availableOnly} onClick={() => setAvailableOnly((v) => !v)}>
+                {t('craftsmen.availableOnly')}
+              </Chip>
+              <Chip active={verifiedOnly} onClick={() => setVerifiedOnly((v) => !v)}>
+                {t('craftsmen.verifiedOnly')}
+              </Chip>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ============ BODY ============ */}
+      <section style={{ padding: viewMode === 'map' ? '40px 0 120px' : '50px 0 120px' }}>
+        <div className="container">
+          {loading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-[14px] aspect-[4/5] animate-pulse"
+                  style={{ background: 'var(--paper-warm)' }}
+                />
+              ))}
+            </div>
+          ) : filteredAndSorted.length === 0 ? (
+            <div className="text-center py-20">
+              <Kicker className="mb-4 inline-block">
+                {t('craftsmen.notFound')}
+              </Kicker>
+              <h2
+                className="serif m-0 font-normal"
+                style={{ fontSize: 48, lineHeight: 1, letterSpacing: '-0.02em' }}
+              >
+                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                  {t('craftsmen.notFound')}
+                </em>
+              </h2>
+            </div>
+          ) : viewMode === 'map' ? (
+            <CraftsmenMap
+              trade={selectedTrade}
+              verifiedOnly={verifiedOnly}
+              availableOnly={availableOnly}
+            />
+          ) : viewMode === 'list' ? (
+            <div>
+              {filteredAndSorted.map((c, i) => (
+                <Reveal key={c.id} delay={(i % 8) * 30}>
+                  <ProRow craftsman={c} />
+                </Reveal>
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+              {filteredAndSorted.map((c, i) => (
+                <Reveal key={c.id} delay={(i % 4) * 60}>
+                  <CraftsmanCardCn craftsman={c} />
+                </Reveal>
+              ))}
+            </div>
+          )}
+
+          {/* Result count footer — hidden on map view (map has its own count legend) */}
+          {!loading && viewMode !== 'map' && filteredAndSorted.length > 0 && (
+            <div className="mt-12 font-mono uppercase text-[11px] tracking-[0.08em] opacity-50 text-center">
+              {filteredAndSorted.length} {t('craftsmen.craftsmenCount')}
+            </div>
+          )}
+        </div>
+      </section>
     </>
   );
 }
 
 export default function CraftsmenPage() {
-  const { t } = useLanguage();
-
   return (
-    <div className="min-h-screen py-8 px-4 max-w-6xl mx-auto">
-      <h1 className="text-3xl font-bold mb-2 animate-fade-in">
-        {t('craftsmen.title')}
-      </h1>
-      <p className="text-stone-500 dark:text-stone-400 mb-8 animate-fade-in">
-        {t('craftsmen.subtitle')}
-      </p>
-
+    <div style={{ paddingTop: 88, color: 'var(--ink)' }} className="page">
       <Suspense
         fallback={
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 mt-8">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] h-48 animate-pulse" />
-            ))}
+          <div className="container py-20">
+            <div
+              className="h-20 rounded-[14px] animate-pulse"
+              style={{ background: 'var(--paper-warm)' }}
+            />
           </div>
         }
       >

@@ -19,6 +19,13 @@ export interface AuthUser {
   role: UserRole;
   isAdmin: boolean;
   profilePhotoUrl?: string;
+  /**
+   * Email from the JWT claim. Empty string for legacy users who registered
+   * before email became required — the app gates these users behind an
+   * email-capture modal (see <see cref="EmailCaptureGate"/>) until they
+   * supply one. New signups always have a real value here.
+   */
+  email: string;
 }
 
 interface AuthContextType {
@@ -53,6 +60,13 @@ function decodeToken(token: string): AuthUser | null {
       decoded[
         "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"
       ];
+    // ClaimTypes.Email serializes to this xmlsoap URI in .NET's JWT handler.
+    // Older tokens issued before the email claim was added won't have it —
+    // default to empty string, which the gate treats as "needs email".
+    const emailClaim =
+      decoded[
+        "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress"
+      ] ?? "";
 
     if (!userId || !fullName || !roleStr) {
       return null;
@@ -83,7 +97,7 @@ function decodeToken(token: string): AuthUser | null {
       role = Number(primaryRole) as UserRole;
     }
 
-    return { userId, fullName, role, isAdmin };
+    return { userId, fullName, role, isAdmin, email: emailClaim };
   } catch {
     return null;
   }

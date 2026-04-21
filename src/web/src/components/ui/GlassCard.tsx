@@ -11,6 +11,12 @@ interface GlassCardProps {
   onClick?: () => void;
 }
 
+/**
+ * Former frosted-glass card, now a hairline Panel per the editorial redesign.
+ * Paper background, 1px ink-soft border, 14px radius, no shadow. The name is
+ * kept (`GlassCard`) to avoid rippling imports across dozens of call sites —
+ * the aesthetic changed but the JSX API is identical.
+ */
 export function GlassCard({
   children,
   className,
@@ -22,11 +28,11 @@ export function GlassCard({
     <div
       onClick={onClick}
       className={cn(
-        "bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/60 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none",
-        hover && "transition-all duration-200 hover:shadow-md dark:hover:shadow-stone-900/50 hover:-translate-y-[1px]",
+        "rounded-[14px] border border-[var(--line-soft)] bg-[var(--paper)]",
+        hover && "transition-colors duration-200 hover:bg-[var(--paper-warm)]",
         animated && "animate-fade-in",
         onClick && "cursor-pointer",
-        className
+        className,
       )}
     >
       {children}

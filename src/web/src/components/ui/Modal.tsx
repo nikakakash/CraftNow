@@ -9,6 +9,11 @@ interface ModalProps {
   children: ReactNode;
 }
 
+/**
+ * Editorial modal. Paper panel with hairline border, serif title, no
+ * drop-shadow. The backdrop is a low-opacity ink wash rather than a heavy
+ * black — fits the warm-paper aesthetic.
+ */
 export function Modal({ isOpen, onClose, title, children }: ModalProps) {
   useEffect(() => {
     if (isOpen) {
@@ -25,18 +30,32 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 py-8">
-      {/* Backdrop */}
+      {/* Backdrop — ink wash at 40% instead of pure black */}
       <div
-        className="fixed inset-0 bg-black/40"
+        className="fixed inset-0"
+        style={{ background: "rgba(14, 14, 14, 0.4)" }}
         onClick={onClose}
       />
-      {/* Content */}
-      <div className="relative z-10 w-full max-w-lg bg-white dark:bg-stone-800/80 rounded-2xl shadow-xl dark:shadow-none dark:border dark:border-stone-700/50 animate-scale-in p-6 my-auto">
-        <div className="flex items-center justify-between mb-4 sticky top-0">
-          <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">{title}</h2>
+      {/* Panel */}
+      <div
+        className="relative z-10 w-full max-w-lg rounded-[14px] p-8 my-auto animate-scale-in"
+        style={{
+          background: "var(--paper)",
+          border: "1px solid var(--line-soft)",
+        }}
+      >
+        <div className="flex items-center justify-between mb-6">
+          <h2
+            className="serif font-normal m-0"
+            style={{ fontSize: 28, lineHeight: 1.05, letterSpacing: "-0.02em", color: "var(--ink)" }}
+          >
+            {title}
+          </h2>
           <button
             onClick={onClose}
-            className="text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 transition-colors p-1"
+            className="rounded-full p-1 transition-opacity hover:opacity-60"
+            style={{ color: "var(--ink)" }}
+            aria-label="Close"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"

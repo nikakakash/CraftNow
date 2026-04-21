@@ -2,11 +2,6 @@
 
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/lib/i18n";
-import {
-  STATUS_COLORS,
-  JOB_STATUS_COLORS,
-} from "@/lib/constants";
-import type { JobRequestStatus } from "@/lib/types";
 
 interface StatusBadgeProps {
   status: number;
@@ -34,32 +29,36 @@ const BID_STATUS_KEYS: Record<number, string> = {
   3: 'statuses.rejected',
 };
 
+/**
+ * Mono-type hairline status chip. The editorial redesign dropped color-coded
+ * backgrounds — accepted and rejected read the same visually, both as neutral
+ * facts. If semantic color is later needed, add an `accent`/`muted` prop
+ * rather than bringing back the amber/red/green palette wholesale.
+ */
 export function StatusBadge({ status, type }: StatusBadgeProps) {
   const { t } = useLanguage();
   let label: string;
-  let colors: string;
 
   switch (type) {
     case "booking":
       label = BOOKING_STATUS_KEYS[status] ? t(BOOKING_STATUS_KEYS[status]) : String(status);
-      colors = STATUS_COLORS[status] ?? "";
       break;
     case "job":
       label = JOB_STATUS_KEYS[status] ? t(JOB_STATUS_KEYS[status]) : String(status);
-      colors = JOB_STATUS_COLORS[status as JobRequestStatus] ?? STATUS_COLORS[status] ?? "";
       break;
     case "bid":
       label = BID_STATUS_KEYS[status] ? t(BID_STATUS_KEYS[status]) : String(status);
-      colors = STATUS_COLORS[status] ?? "";
       break;
   }
 
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold",
-        colors
+        "inline-flex items-center font-mono uppercase",
+        "px-2.5 py-0.5 rounded-full text-[10px] tracking-[0.06em]",
+        "border border-[var(--line-soft)]",
       )}
+      style={{ color: "var(--ink)", opacity: 0.75 }}
     >
       {label}
     </span>

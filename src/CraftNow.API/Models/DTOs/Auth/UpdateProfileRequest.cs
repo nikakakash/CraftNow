@@ -10,6 +10,10 @@ public class UpdateProfileRequest
     [MaxLength(1000)] public string? Bio { get; set; }
     [MaxLength(100)] public string? City { get; set; }
     [Phone] public string? PhoneNumber { get; set; }
+    // Null = leave alone (most callers). A concrete value sets/changes the
+    // user's email — used by the email-capture modal that gates legacy users
+    // who registered before email became required.
+    [EmailAddress, MaxLength(256)] public string? Email { get; set; }
     [MaxLength(500)] public string? ProfilePhotoUrl { get; set; }
     public List<TradeType>? Trades { get; set; }
     [MaxLength(500)] public string? AvailabilityNote { get; set; }

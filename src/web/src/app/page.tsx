@@ -1,177 +1,918 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
-import { TRADE_KEYS, ALL_TRADES, TRADE_ICON_COLORS } from '@/lib/constants';
+import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
 import { SUBCATEGORIES, TRADE_TO_SLUG } from '@/lib/subcategories';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
-import { Button } from '@/components/ui/Button';
-import { TradeIcon } from '@/components/ui/TradeIcon';
-import { CraftsmanCard } from '@/components/craftsmen/CraftsmanCard';
-import { Search } from 'lucide-react';
+import { imageUrl } from '@/lib/utils';
+import { Kicker } from '@/components/cn/Kicker';
+import { SectionHead } from '@/components/cn/SectionHead';
+import { Reveal } from '@/components/cn/Reveal';
+import { Photo } from '@/components/cn/Photo';
+import { Ornament } from '@/components/cn/Ornament';
+import { LiveTicker } from '@/components/cn/LiveTicker';
+import { SearchInput } from '@/components/cn/SearchInput';
+import { CraftsmanCardCn } from '@/components/cn/CraftsmanCardCn';
+
+// ===========================================================================
+// Static visual assets — not user data. Keyed by TradeType so they can be
+// linked to dynamic real-data counts below without hardcoding per-tile.
+// ===========================================================================
+
+/**
+ * Per-trade curated Unsplash URLs + warm tint. Same images as the /services
+ * hero thumbnails so the two pages feel of-a-piece. Deliberately hand-picked
+ * (not user uploads) — they set the brand mood for the home page.
+ */
+const TRADE_VISUAL: Record<TradeType, { img: string; tint: string }> = {
+  1: { img: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=1600&q=75', tint: '#B45E3A' }, // Plumber
+  2: { img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1600&q=75', tint: '#C89838' }, // Electrician
+  3: { img: 'https://images.unsplash.com/photo-1601058272747-42dec40a8114?w=1600&q=75', tint: '#8B5A3C' }, // Carpenter
+  4: { img: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1600&q=75', tint: '#4C6B7B' }, // DrainCleaning
+  5: { img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1600&q=75', tint: '#6B6354' }, // Handyman
+  6: { img: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=1600&q=75', tint: '#5B7B8C' }, // HVAC
+  7: { img: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?w=1600&q=75', tint: '#A8553E' }, // Finisher
+};
+
+// How-it-works step photography. One per step, 4:3 frame. Kept here rather
+// than in an asset manifest because they're purely editorial and rarely change.
+const HOW_IMAGES = [
+  'https://images.unsplash.com/photo-1512428559087-560fa5ceab42?w=1200&q=75',
+  'https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1200&q=75',
+  'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1200&q=75',
+];
+
+// Editorial section + CTA portrait — single master-at-workshop shot.
+const EDITORIAL_IMG = 'https://images.unsplash.com/photo-1565043589221-1a6fd9ae45c7?w=1200&q=75';
+const CTA_IMG = 'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=800&q=75';
+const HERO_PORTRAIT = 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&q=75';
 
 export default function Home() {
-  const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const router = useRouter();
 
+  const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const featRowRef = useRef<HTMLDivElement | null>(null);
+
+  // Single fetch powers both the featured row and the per-trade counts. We ask
+  // for up to 100 so the bucketing is representative of the current pool; the
+  // home page is not a source of truth for count, just atmosphere.
   useEffect(() => {
     api.craftsmen
-      .list()
-      .then((data) => setCraftsmen(data.items.slice(0, 6)))
-      .catch(() => {})
+      .list({ pageSize: 100 })
+      .then((res) => setCraftsmen(res.items))
+      .catch(() => setCraftsmen([]))
       .finally(() => setLoading(false));
   }, []);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      router.push(`/craftsmen?search=${encodeURIComponent(searchQuery.trim())}`);
+  // Per-trade counts for the category tiles. Built from whatever page we got.
+  const countsByTrade = useMemo(() => {
+    const acc: Record<number, number> = {};
+    for (const c of craftsmen) {
+      for (const trade of c.trades) {
+        acc[trade] = (acc[trade] ?? 0) + 1;
+      }
     }
+    return acc;
+  }, [craftsmen]);
+
+  const featured = useMemo(() => craftsmen.slice(0, 8), [craftsmen]);
+
+  // Rotating ticker — static brand voice copy. The reference calls this "Live"
+  // but it's just flavor; wiring real notifications would create a fidgety UI.
+  const tickerFeed = useMemo(
+    () => [
+      { text: t('cn.ticker.booking') || 'A plumber accepted a booking in Vake', time: '2m' },
+      { text: t('cn.ticker.review') || 'New 5★ review in Mtatsminda', time: '5m' },
+      { text: t('cn.ticker.verified') || 'Master carpenter just verified', time: '9m' },
+      { text: t('cn.ticker.posted') || 'Job posted in Saburtalo', time: '14m' },
+      { text: t('cn.ticker.online') || '12 craftsmen online now', time: 'now' },
+    ],
+    [t],
+  );
+
+  // Stats strip — static marketing numbers. Copy only (not real platform stats).
+  const stats = useMemo(
+    () => [
+      { num: '1,247', label: t('cn.stats.verified') || 'verified craftsmen' },
+      { num: '28,900+', label: t('cn.stats.jobs') || 'jobs completed' },
+      { num: '4.91', label: t('cn.stats.avgRating') || 'avg. rating' },
+      { num: '14 min', label: t('cn.stats.response') || 'avg. response' },
+      { num: '12', label: t('cn.stats.districts') || 'Tbilisi districts' },
+    ],
+    [t],
+  );
+
+  const handleSearchSubmit = (value: string) => {
+    if (value.trim()) router.push(`/craftsmen?search=${encodeURIComponent(value.trim())}`);
+    else router.push('/craftsmen');
   };
+
+  // ---------- HERO copy ----------
+  // Two-line headline; italic accent word inside line 1; inline portrait on line 2.
+  // Fallback strings cover the common case where `cn.home.*` keys don't exist yet
+  // (Phase 8 will formalize them).
+  const heroKicker = t('cn.home.heroKicker') || (locale === 'ka' ? 'თბილისი · 2024 წლიდან' : 'Tbilisi · Est. 2024');
+  const liveNowLabel = t('cn.home.liveNow') || (locale === 'ka' ? 'ლაივი' : 'Live');
+  const heroTitleA = t('cn.home.heroTitleA') || (locale === 'ka' ? 'შენი ოსტატი —' : 'Your trade,');
+  const heroTitleB = t('cn.home.heroTitleB') || (locale === 'ka' ? 'ნაპოვნი.' : 'found.');
+  const heroTitleC = t('cn.home.heroTitleC') || (locale === 'ka' ? 'ახლო მეზობლის მიერ.' : 'By your neighbors.');
+  const heroSubtitle =
+    t('cn.home.heroSubtitle') ||
+    (locale === 'ka'
+      ? 'თბილისის გადამოწმებული ოსტატების კატალოგი. ნამდვილი ადამიანები, ნამდვილი ფასები, ნამდვილი სამუშაო.'
+      : 'A curated index of Tbilisi\u2019s verified craftsmen. Real people, real prices, real work \u2014 vetted by hand.');
+  const browsePros = t('cn.home.browsePros') || t('craftsmen.title') || 'Browse craftsmen';
+  const postJobLabel = t('cn.home.postJob') || t('jobs.postJob') || 'Post a job';
+  const searchPlaceholder =
+    t('cn.home.searchPlaceholder') || t('hero.searchPlaceholder') || 'What do you need help with?';
 
   return (
     <div>
-      {/* ===== HERO ===== */}
-      <section className="pt-12 pb-16 md:pt-20 md:pb-24 px-4 text-center bg-gradient-to-b from-[#FFFDF7] to-[#FFF9ED] dark:from-stone-950 dark:to-stone-900/50">
-        <div className="max-w-2xl mx-auto animate-fade-in">
-          <div className="text-[11px] uppercase tracking-[2px] text-amber-600 dark:text-amber-400 font-semibold mb-3">
-            {t('hero.badge') || "Tbilisi's trusted craftsmen"}
-          </div>
-          <h1 className="text-3xl md:text-5xl font-extrabold text-stone-900 dark:text-stone-100 leading-tight">
-            {t('hero.title')}
-          </h1>
-          <p className="text-base md:text-lg text-stone-500 dark:text-stone-400 mt-4 max-w-md mx-auto leading-relaxed">
-            {t('hero.subtitle')}
-          </p>
-
-          {/* Search bar */}
-          <form onSubmit={handleSearch} className="max-w-lg mx-auto mt-8 flex gap-2">
-            <div className="flex-1 relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400 dark:text-stone-500" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('hero.searchPlaceholder') || 'What do you need help with?'}
-                className="w-full bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] pl-10 pr-4 py-2.5 text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:ring-[3px] focus:ring-amber-500/15 focus:border-amber-500 transition-all duration-200"
-              />
+      {/* ===================================================================
+          HERO
+          =================================================================== */}
+      <section
+        style={{
+          position: 'relative',
+          paddingTop: 120,
+          paddingBottom: 80,
+          overflow: 'hidden',
+        }}
+      >
+        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
+          {/* Top meta row: kicker on the left, live ticker on the right. */}
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 80,
+              flexWrap: 'wrap',
+              gap: 20,
+            }}
+          >
+            <Kicker>{heroKicker}</Kicker>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Kicker>{liveNowLabel}</Kicker>
+              <div
+                style={{
+                  width: 260,
+                  background: 'rgba(14,14,14,0.05)',
+                  padding: '8px 14px',
+                  borderRadius: 999,
+                }}
+              >
+                <LiveTicker feed={tickerFeed} />
+              </div>
             </div>
-            <Button type="submit" size="md">{t('hero.search') || 'Search'}</Button>
-          </form>
-
-          {/* Trust signals */}
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 mt-5 text-xs text-stone-500 dark:text-stone-400">
-            <span>✓ {t('hero.trustVerified') || '120+ verified pros'}</span>
-            <span>✓ {t('hero.trustFree') || 'Free quotes'}</span>
-            <span>✓ {t('hero.trustRated') || 'Rated by real customers'}</span>
           </div>
+
+          {/* Giant two-line editorial headline with inline portrait.
+              clamp scales with viewport; ceiling kept moderate because Georgian
+              words are 1.3\u20131.5\u00D7 wider than their English equivalents
+              (\u10DD\u10E1\u10E2\u10D0\u10E2\u10D8, \u10DB\u10D4\u10D6\u10DD\u10D1\u10DA\u10D8\u10E1\u2026) and 200px eats the viewport in ka mode. */}
+          <h1
+            className="serif"
+            style={{
+              fontSize: 'clamp(44px, 7.5vw, 112px)',
+              lineHeight: 1.02,
+              margin: 0,
+              letterSpacing: '-0.025em',
+              fontWeight: 400,
+            }}
+          >
+            <Reveal as="div">
+              <span>{heroTitleA} </span>
+              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>{heroTitleB}</em>
+            </Reveal>
+            <Reveal
+              as="div"
+              delay={150}
+              style={{ display: 'flex', alignItems: 'center', gap: 30, flexWrap: 'wrap' }}
+            >
+              <span>{heroTitleC}</span>
+              <Photo
+                label="craftsman"
+                aspect="1/1"
+                tint="#B45E3A"
+                src={HERO_PORTRAIT}
+                style={{
+                  width: 'clamp(52px, 5.5vw, 84px)',
+                  height: 'clamp(52px, 5.5vw, 84px)',
+                  borderRadius: 999,
+                  flexShrink: 0,
+                  display: 'inline-block',
+                }}
+              />
+            </Reveal>
+          </h1>
+
+          {/* Subtitle + CTAs. 1.2fr/1fr split, stacks below 768px. */}
+          <Reveal
+            delay={300}
+            className="hero-grid"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1.2fr 1fr',
+              gap: 40,
+              marginTop: 60,
+              alignItems: 'end',
+            }}
+          >
+            <p
+              style={{
+                fontSize: 'clamp(16px, 1.3vw, 20px)',
+                lineHeight: 1.5,
+                margin: 0,
+                maxWidth: 560,
+                opacity: 0.75,
+                letterSpacing: '-0.005em',
+              }}
+            >
+              {heroSubtitle}
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <Link href="/craftsmen">
+                <button className="btn btn-primary">
+                  {browsePros} <span style={{ fontSize: 16 }}>→</span>
+                </button>
+              </Link>
+              <Link href="/jobs/new">
+                <button className="btn btn-secondary">{postJobLabel}</button>
+              </Link>
+            </div>
+          </Reveal>
+        </div>
+
+        {/* Search pill, centered under the hero grid. */}
+        <div className="container" style={{ position: 'relative', zIndex: 2 }}>
+          <Reveal
+            delay={500}
+            style={{
+              marginTop: 72,
+              display: 'flex',
+              justifyContent: 'center',
+            }}
+          >
+            <SearchInput
+              placeholder={searchPlaceholder}
+              onSubmit={handleSearchSubmit}
+            />
+          </Reveal>
+        </div>
+
+        <style>{`
+          @media (max-width: 768px) {
+            .hero-grid { grid-template-columns: 1fr !important; }
+          }
+        `}</style>
+      </section>
+
+      {/* ===================================================================
+          STATS MARQUEE — infinite horizontal scroll
+          =================================================================== */}
+      <section
+        style={{
+          borderTop: '1px solid var(--line-soft)',
+          borderBottom: '1px solid var(--line-soft)',
+          padding: '22px 0',
+          overflow: 'hidden',
+          background: 'var(--paper-warm)',
+        }}
+      >
+        <div className="marquee-track" style={{ gap: 48, alignItems: 'center' }}>
+          {/* 3 repeats so the animation loops seamlessly at -50% translate. */}
+          {[0, 1, 2].flatMap((rep) =>
+            stats.flatMap((s, idx) => {
+              const key = `${rep}-${idx}`;
+              return [
+                <div
+                  key={`${key}-stat`}
+                  style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexShrink: 0 }}
+                >
+                  <span
+                    className="serif"
+                    style={{ fontSize: 36, lineHeight: 1, letterSpacing: '-0.02em' }}
+                  >
+                    {s.num}
+                  </span>
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: 11,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.08em',
+                      opacity: 0.6,
+                    }}
+                  >
+                    {s.label}
+                  </span>
+                </div>,
+                <span
+                  key={`${key}-sep`}
+                  style={{ fontSize: 20, opacity: 0.4, color: 'var(--accent)', flexShrink: 0 }}
+                  aria-hidden
+                >
+                  ✦
+                </span>,
+              ];
+            }),
+          )}
         </div>
       </section>
 
-      {/* ===== TRADE CATEGORIES ===== */}
-      <section className="py-14 md:py-20 px-4 max-w-3xl mx-auto">
-        <div className="text-center mb-8">
-          <h2 className="text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-100">{t('hero.popularServices') || 'Popular services'}</h2>
-          <p className="text-sm text-stone-500 dark:text-stone-400 mt-1">{t('hero.chooseCategory') || 'Choose a category to get started'}</p>
+      {/* ===================================================================
+          CATEGORIES — 7 photo tiles; first spans 2 cols.
+          =================================================================== */}
+      <section style={{ padding: '140px 0 120px', position: 'relative' }}>
+        <div className="container">
+          <SectionHead
+            kicker={t('cn.home.categoriesKicker') || (locale === 'ka' ? '02 — შვიდი ხელობა' : '02 — Seven trades')}
+            title={t('cn.home.categoriesTitle') || (locale === 'ka' ? 'სრული' : 'The full')}
+            em={t('cn.home.categoriesTitleEm') || (locale === 'ka' ? 'კატალოგი.' : 'index.')}
+            right={
+              <Link
+                href="/craftsmen"
+                className="mono"
+                style={{
+                  fontSize: 12,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  cursor: 'pointer',
+                  borderBottom: '1px solid currentColor',
+                  paddingBottom: 3,
+                }}
+              >
+                {(t('hero.viewAll') || 'View all')} (7) →
+              </Link>
+            }
+          />
+
+          <div className="cat-grid">
+            {ALL_TRADES.map((trade, i) => {
+              const visual = TRADE_VISUAL[trade];
+              const count = countsByTrade[trade] ?? 0;
+              const subs = SUBCATEGORIES[trade];
+              const fromPrice = subs.reduce(
+                (min, s) => (s.priceRange && s.priceRange.min < min ? s.priceRange.min : min),
+                Infinity,
+              );
+              return (
+                <Reveal key={trade} delay={i * 60}>
+                  <Link
+                    href={`/services/${TRADE_TO_SLUG[trade]}`}
+                    className="cat-card block"
+                    style={{
+                      position: 'relative',
+                      overflow: 'hidden',
+                      borderRadius: 20,
+                      background: 'var(--ink)',
+                      aspectRatio: i === 0 ? '16/11' : '4/5',
+                      gridColumn: i === 0 ? 'span 2' : 'span 1',
+                    }}
+                  >
+                    <Photo
+                      label={t(`trades.${TRADE_KEYS[trade]}`)}
+                      aspect="auto"
+                      tint={visual.tint}
+                      src={visual.img}
+                      dark
+                      style={{
+                        width: '100%',
+                        height: '100%',
+                        position: 'absolute',
+                        inset: 0,
+                        borderRadius: 20,
+                      }}
+                    />
+                    {/* Bottom gradient scrim for text legibility. */}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background:
+                          'linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.7) 100%)',
+                        pointerEvents: 'none',
+                      }}
+                    />
+                    <div
+                      className="mono"
+                      style={{
+                        position: 'absolute',
+                        top: 20,
+                        left: 24,
+                        fontSize: 11,
+                        color: 'rgba(255,255,255,0.7)',
+                        letterSpacing: '0.1em',
+                      }}
+                    >
+                      0{i + 1} / 07
+                    </div>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: 20,
+                        right: 24,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        background: 'rgba(255,255,255,0.1)',
+                        backdropFilter: 'blur(10px)',
+                        borderRadius: 999,
+                        padding: '6px 12px',
+                        fontSize: 11,
+                        color: 'white',
+                      }}
+                    >
+                      <span className="mono" style={{ letterSpacing: '0.04em' }}>
+                        {count} {(t('cn.home.pros') || 'pros').toLowerCase()}
+                      </span>
+                    </div>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        bottom: 24,
+                        left: 28,
+                        right: 28,
+                        color: 'white',
+                      }}
+                    >
+                      <h3
+                        className="serif"
+                        style={{
+                          fontSize: i === 0 ? 64 : 36,
+                          lineHeight: 0.95,
+                          margin: 0,
+                          letterSpacing: '-0.02em',
+                          fontWeight: 400,
+                        }}
+                      >
+                        {t(`trades.${TRADE_KEYS[trade]}`)}
+                      </h3>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'end',
+                          marginTop: 12,
+                          gap: 10,
+                        }}
+                      >
+                        <span
+                          className="mono"
+                          style={{ fontSize: 11, opacity: 0.8, letterSpacing: '0.04em' }}
+                        >
+                          {(t('cn.home.from') || 'from').toLowerCase()} ₾{Number.isFinite(fromPrice) ? fromPrice : '—'}
+                        </span>
+                        <span
+                          style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: '50%',
+                            background: 'white',
+                            color: 'var(--ink)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: 14,
+                          }}
+                          aria-hidden
+                        >
+                          →
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                </Reveal>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-          {ALL_TRADES.map((trade) => (
-            <Link key={trade} href={`/services/${TRADE_TO_SLUG[trade]}`}>
-              <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[12px] p-4 text-center transition-all duration-200 hover:shadow-md dark:hover:shadow-none hover:-translate-y-[1px] cursor-pointer">
-                <TradeIcon trade={trade} size="md" />
-                <div className="text-sm font-semibold text-stone-900 dark:text-stone-100 mt-2">
-                  {t(`trades.${TRADE_KEYS[trade]}`)}
-                </div>
-                <div className="text-xs text-stone-400 dark:text-stone-500 mt-0.5">
-                  {SUBCATEGORIES[trade].length} {t('hero.nServices')}
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <style>{`
+          .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+          @media (max-width: 900px) {
+            .cat-grid { grid-template-columns: repeat(2, 1fr); }
+            .cat-card { grid-column: span 1 !important; aspect-ratio: 4/5 !important; }
+          }
+          @media (max-width: 560px) {
+            .cat-grid { grid-template-columns: 1fr; }
+          }
+          .cat-card { transition: transform 0.4s cubic-bezier(.2,.6,.2,1); }
+          .cat-card:hover { transform: translateY(-4px); }
+        `}</style>
       </section>
 
-      {/* ===== HOW IT WORKS ===== */}
-      <section className="py-14 md:py-20 px-4 bg-[#FFF9ED] dark:bg-stone-900/50">
-        <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-10">
-            <h2 className="text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-100">
-              {t('howItWorks.title')}
-            </h2>
-          </div>
+      {/* ===================================================================
+          HOW IT WORKS — dark inverted section
+          =================================================================== */}
+      <section
+        style={{
+          background: 'var(--ink)',
+          color: 'var(--paper)',
+          padding: '140px 0 160px',
+          position: 'relative',
+        }}
+      >
+        <div className="container">
+          <SectionHead
+            kicker={
+              <span style={{ color: 'var(--paper)', opacity: 0.55 }}>
+                {t('cn.home.howKicker') || '03 — How it works'}
+              </span>
+            }
+            title={
+              <span style={{ color: 'var(--paper)' }}>
+                {t('cn.home.howTitle') || t('howItWorks.title') || 'How it'}
+              </span>
+            }
+            em={t('cn.home.howTitleEm') || (locale === 'ka' ? 'მარტივად.' : 'works.')}
+          />
 
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="how-grid">
             {[
-              { num: 1, titleKey: 'howItWorks.step1Title', descKey: 'howItWorks.step1Desc' },
-              { num: 2, titleKey: 'howItWorks.step2Title', descKey: 'howItWorks.step2Desc' },
-              { num: 3, titleKey: 'howItWorks.step3Title', descKey: 'howItWorks.step3Desc' },
-            ].map((step) => (
-              <div key={step.num} className="text-center">
-                <div className="w-11 h-11 bg-stone-900 text-white rounded-full flex items-center justify-center mx-auto mb-3 text-base font-bold">
-                  {step.num}
+              {
+                n: '01',
+                titleKey: 'howItWorks.step1Title',
+                descKey: 'howItWorks.step1Desc',
+              },
+              {
+                n: '02',
+                titleKey: 'howItWorks.step2Title',
+                descKey: 'howItWorks.step2Desc',
+              },
+              {
+                n: '03',
+                titleKey: 'howItWorks.step3Title',
+                descKey: 'howItWorks.step3Desc',
+              },
+            ].map((step, i) => (
+              <Reveal key={step.n} delay={i * 120} className="how-step">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: 12,
+                    marginBottom: 24,
+                  }}
+                >
+                  <span
+                    className="serif"
+                    style={{
+                      fontSize: 128,
+                      lineHeight: 1,
+                      letterSpacing: '-0.04em',
+                      color: 'var(--accent)',
+                    }}
+                  >
+                    {step.n}
+                  </span>
                 </div>
-                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100 mb-1">{t(step.titleKey)}</h3>
-                <p className="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">{t(step.descKey)}</p>
-              </div>
+                <Photo
+                  label={t(step.titleKey)}
+                  aspect="4/3"
+                  dark
+                  tint="#2A241F"
+                  src={HOW_IMAGES[i]}
+                  style={{ borderRadius: 14, marginBottom: 24 }}
+                />
+                <h3
+                  className="serif"
+                  style={{
+                    fontSize: 32,
+                    lineHeight: 1.05,
+                    letterSpacing: '-0.02em',
+                    fontWeight: 400,
+                    margin: '0 0 12px',
+                  }}
+                >
+                  {t(step.titleKey)}
+                </h3>
+                <p
+                  style={{
+                    fontSize: 15,
+                    lineHeight: 1.55,
+                    opacity: 0.7,
+                    margin: 0,
+                    maxWidth: 340,
+                  }}
+                >
+                  {t(step.descKey)}
+                </p>
+              </Reveal>
             ))}
           </div>
         </div>
+
+        <style>{`
+          .how-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; }
+          @media (max-width: 900px) { .how-grid { grid-template-columns: 1fr; gap: 56px; } }
+        `}</style>
       </section>
 
-      {/* ===== FEATURED CRAFTSMEN ===== */}
-      {(loading || craftsmen.length > 0) && (
-        <section className="py-14 md:py-20 px-4 max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl md:text-2xl font-bold text-stone-900 dark:text-stone-100">
-              {t('howItWorks.featuredCraftsmen')}
-            </h2>
-            <Link href="/craftsmen" className="text-sm text-amber-600 dark:text-amber-400 font-semibold hover:text-amber-700">
-              {t('hero.viewAll') || 'View all'} →
-            </Link>
+      {/* ===================================================================
+          FEATURED CRAFTSMEN — horizontal scroll row, real data
+          =================================================================== */}
+      {(loading || featured.length > 0) && (
+        <section style={{ padding: '140px 0 80px' }}>
+          <div className="container">
+            <SectionHead
+              kicker={t('cn.home.featuredKicker') || '04 — ' + (t('howItWorks.featuredCraftsmen') || 'Featured craftsmen')}
+              title={t('cn.home.featuredTitle') || (locale === 'ka' ? 'საუკეთესოები' : 'Hand-picked')}
+              em={t('cn.home.featuredTitleEm') || (locale === 'ka' ? 'თბილისიდან.' : 'masters.')}
+              right={
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    aria-label="prev"
+                    onClick={() =>
+                      featRowRef.current?.scrollBy({ left: -360, behavior: 'smooth' })
+                    }
+                    style={scrollBtn()}
+                  >
+                    ←
+                  </button>
+                  <button
+                    aria-label="next"
+                    onClick={() =>
+                      featRowRef.current?.scrollBy({ left: 360, behavior: 'smooth' })
+                    }
+                    style={scrollBtn()}
+                  >
+                    →
+                  </button>
+                </div>
+              }
+            />
           </div>
 
           {loading ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] h-48 animate-pulse"
-                />
-              ))}
+            <div className="container">
+              <div className="scroll-row" style={{ display: 'flex', gap: 16, overflow: 'hidden' }}>
+                {[0, 1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    style={{
+                      flex: '0 0 320px',
+                      aspectRatio: '4/5',
+                      borderRadius: 14,
+                      background: 'var(--paper-deep)',
+                      opacity: 0.5,
+                    }}
+                    className="pulse"
+                  />
+                ))}
+              </div>
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {craftsmen.map((c) => (
-                <CraftsmanCard key={c.id} craftsman={c} />
+            <div
+              ref={featRowRef}
+              className="scroll-row"
+              style={{
+                display: 'flex',
+                gap: 16,
+                overflowX: 'auto',
+                padding: '0 28px',
+                scrollSnapType: 'x mandatory',
+              }}
+            >
+              {featured.map((c) => (
+                <CraftsmanCardCn key={c.id} craftsman={c} scrollSnap />
               ))}
+              <div style={{ flex: '0 0 28px' }} aria-hidden />
             </div>
           )}
         </section>
       )}
 
-      {/* ===== CTA ===== */}
-      <section className="py-14 md:py-20 px-4">
-        <div className="max-w-3xl mx-auto bg-stone-900 rounded-2xl text-center p-10 md:p-14">
-          <h2 className="text-xl md:text-2xl font-bold text-white mb-2">
-            {t('cta.craftsmanTitle') || t('cta.title')}
-          </h2>
-          <p className="text-stone-400 text-sm mb-6">
-            {t('cta.craftsmanSubtitle') || 'Join CraftNow and start getting clients today'}
-          </p>
-          <Link href="/auth/register">
-            <Button variant="accent" size="lg">
-              {t('cta.registerCraftsman') || t('cta.findCraftsman')}
-            </Button>
-          </Link>
+      {/* ===================================================================
+          EDITORIAL SPLIT — portrait + philosophy copy
+          =================================================================== */}
+      <section style={{ padding: '100px 0 140px', position: 'relative' }}>
+        <div className="container">
+          <div className="edit-grid">
+            <Reveal>
+              <Photo
+                label="master · old town"
+                aspect="3/4"
+                tint="#6B4A2E"
+                src={EDITORIAL_IMG}
+                style={{ borderRadius: 14 }}
+              />
+            </Reveal>
+            <Reveal delay={150} className="edit-copy">
+              <Kicker className="mb-6">
+                {t('cn.home.philosophyKicker') || (locale === 'ka' ? '05 — ფილოსოფია' : '05 — The philosophy')}
+              </Kicker>
+              <h2
+                className="serif"
+                style={{
+                  fontSize: 'clamp(36px, 5vw, 72px)',
+                  lineHeight: 0.98,
+                  letterSpacing: '-0.02em',
+                  fontWeight: 400,
+                  margin: '0 0 32px',
+                }}
+              >
+                {locale === 'ka' ? (
+                  <>
+                    ოსტატობა{' '}
+                    <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                      ქართულად.
+                    </em>
+                  </>
+                ) : (
+                  <>
+                    Mastery,{' '}
+                    <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                      the Georgian way.
+                    </em>
+                  </>
+                )}
+              </h2>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 12,
+                  alignItems: 'center',
+                  marginBottom: 28,
+                  color: 'var(--accent)',
+                }}
+              >
+                <Ornament />
+              </div>
+              <p
+                style={{
+                  fontSize: 17,
+                  lineHeight: 1.6,
+                  maxWidth: 520,
+                  opacity: 0.8,
+                  margin: '0 0 20px',
+                }}
+              >
+                {t('cn.home.philosophyP1') ||
+                  (locale === 'ka'
+                    ? 'თბილისში ოსტატობა თაობებიდან გადაეცემა. ბაბუა შვილიშვილს, მამა შვილს. ჩვენ პატივს ვცემთ ამ ტრადიციას — თითოეულ ოსტატს ვამოწმებთ ხელით, პირადად.'
+                    : 'In Tbilisi, a craft is inherited \u2014 grandfather to grandson, father to son. We honor that by verifying every craftsman on our platform personally. No shortcuts, no algorithms pretending to be trust.')}
+              </p>
+              <p
+                style={{
+                  fontSize: 17,
+                  lineHeight: 1.6,
+                  maxWidth: 520,
+                  opacity: 0.8,
+                  margin: 0,
+                }}
+              >
+                {t('cn.home.philosophyP2') ||
+                  (locale === 'ka'
+                    ? 'თქვენი ოსტატი — თქვენი მეზობელია. იცით, სად ცხოვრობს, ვის ოჯახიდანაა. აი, ეს არის CraftNow.'
+                    : 'Your plumber is your neighbor. You know where he lives, who his father is. That\u2019s CraftNow.')}
+              </p>
+            </Reveal>
+          </div>
         </div>
+        <style>{`
+          .edit-grid { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 60px; align-items: center; }
+          .edit-copy { padding-left: 20px; }
+          @media (max-width: 900px) {
+            .edit-grid { grid-template-columns: 1fr; gap: 40px; }
+            .edit-copy { padding-left: 0 !important; }
+          }
+        `}</style>
+      </section>
+
+      {/* ===================================================================
+          CTA — full-width terracotta panel, portrait + join-as-pro
+          =================================================================== */}
+      <section style={{ padding: '0 0 140px' }}>
+        <div className="container">
+          <Reveal>
+            <div
+              style={{
+                background: 'var(--accent)',
+                borderRadius: 28,
+                padding: 'clamp(48px, 6vw, 96px)',
+                position: 'relative',
+                overflow: 'hidden',
+                color: 'white',
+              }}
+            >
+              <div
+                className="cta-grid"
+                style={{
+                  position: 'relative',
+                  zIndex: 2,
+                  display: 'grid',
+                  gridTemplateColumns: '1.2fr 1fr',
+                  gap: 60,
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <Kicker
+                    className="mb-6"
+                    style={{ color: 'white', opacity: 0.7 }}
+                  >
+                    {t('cn.home.ctaKicker') || (locale === 'ka' ? 'ოსტატებისთვის' : 'For craftsmen')}
+                  </Kicker>
+                  <h2
+                    className="serif"
+                    style={{
+                      fontSize: 'clamp(40px, 6vw, 96px)',
+                      lineHeight: 0.95,
+                      fontWeight: 400,
+                      letterSpacing: '-0.02em',
+                      margin: '0 0 28px',
+                    }}
+                  >
+                    {t('cn.home.ctaTitle') || (locale === 'ka' ? 'იპოვე' : 'Find')}{' '}
+                    <em style={{ fontStyle: 'italic' }}>
+                      {t('cn.home.ctaTitleEm') || (locale === 'ka' ? 'კლიენტები.' : 'your clients.')}
+                    </em>
+                  </h2>
+                  <p
+                    style={{
+                      fontSize: 17,
+                      lineHeight: 1.5,
+                      opacity: 0.88,
+                      maxWidth: 480,
+                      margin: '0 0 36px',
+                    }}
+                  >
+                    {t('cn.home.ctaBody') ||
+                      t('cta.craftsmanSubtitle') ||
+                      (locale === 'ka'
+                        ? 'შეუერთდი CraftNow-ს და დაიწყე კლიენტების მიღება უკვე დღეს.'
+                        : 'Join CraftNow and start receiving clients today.')}
+                  </p>
+                  <Link href="/auth/register">
+                    <button
+                      className="btn"
+                      style={{
+                        background: 'white',
+                        color: 'var(--accent-ink)',
+                        fontWeight: 600,
+                      }}
+                    >
+                      {t('cn.home.joinAsPro') ||
+                        t('cta.registerCraftsman') ||
+                        (locale === 'ka' ? 'შეუერთდი ოსტატად' : 'Join as a pro')}{' '}
+                      →
+                    </button>
+                  </Link>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'center' }}>
+                  <Photo
+                    label="craftsman · workshop"
+                    aspect="1/1"
+                    tint="#7A3420"
+                    src={CTA_IMG}
+                    style={{
+                      width: 'min(100%, 380px)',
+                      borderRadius: '50%',
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+        <style>{`
+          @media (max-width: 900px) {
+            .cta-grid { grid-template-columns: 1fr !important; gap: 40px !important; }
+          }
+        `}</style>
       </section>
     </div>
   );
 }
+
+// Circular hairline prev/next button for the featured scroll row.
+function scrollBtn(): React.CSSProperties {
+  return {
+    width: 44,
+    height: 44,
+    borderRadius: 999,
+    border: '1.5px solid currentColor',
+    background: 'transparent',
+    cursor: 'pointer',
+    color: 'inherit',
+    fontSize: 16,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  };
+}
+
+// Note: the `imageUrl` import is retained for parity with the other redesigned
+// pages even though the hero/CTA images are Unsplash (absolute) URLs. If we
+// move these to /public/cn-stock/*.jpg later, wrapping them in imageUrl() will
+// keep API_ORIGIN prefixing clean.
+void imageUrl;

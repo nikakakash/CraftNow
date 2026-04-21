@@ -163,6 +163,11 @@ public class AuthService : IAuthService
         if (request.Bio is not null) user.Bio = request.Bio;
         if (request.City is not null) user.City = request.City;
         if (request.PhoneNumber is not null) user.PhoneNumber = request.PhoneNumber;
+        if (request.Email is not null)
+        {
+            user.Email = request.Email;
+            user.NormalizedEmail = _userManager.NormalizeEmail(request.Email);
+        }
         if (request.ProfilePhotoUrl is not null) user.ProfilePhotoUrl = request.ProfilePhotoUrl;
         if (request.Trades is not null) user.Trades = request.Trades;
         if (request.AvailabilityNote is not null) user.AvailabilityNote = request.AvailabilityNote;
@@ -279,6 +284,10 @@ public class AuthService : IAuthService
             new(ClaimTypes.Name, user.FullName),
             new(ClaimTypes.Role, user.Role.ToString()),
             new("phone", user.PhoneNumber ?? ""),
+            // Email is empty string for legacy users who signed up before email
+            // became required. The frontend uses this to decide whether to gate
+            // the app behind an email-capture modal on next login.
+            new(ClaimTypes.Email, user.Email ?? ""),
             new("isVerified", user.IsVerified ? "true" : "false"),
             new("trades", string.Join(",", user.Trades.Select(t => (int)t)))
         };

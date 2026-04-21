@@ -23,7 +23,7 @@ export interface RegisterRequest {
   firstName: string;
   lastName: string;
   phoneNumber: string;
-  email?: string;
+  email: string;
   password: string;
   role: UserRole;
   trades?: TradeType[];
@@ -36,6 +36,12 @@ export interface UpdateProfileRequest {
   bio?: string;
   city?: string;
   phoneNumber?: string;
+  /**
+   * Set/change the user's email. Undefined = leave unchanged. Used by the
+   * email-capture modal that gates legacy users who registered before email
+   * became required.
+   */
+  email?: string;
   profilePhotoUrl?: string;
   trades?: TradeType[];
   availabilityNote?: string;

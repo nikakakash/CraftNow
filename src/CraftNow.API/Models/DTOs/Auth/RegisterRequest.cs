@@ -14,8 +14,13 @@ public class RegisterRequest
     [Required, Phone]
     public string PhoneNumber { get; set; } = string.Empty;
 
-    [EmailAddress]
-    public string? Email { get; set; }
+    // Required at the DTO — every downstream email flow (password reset,
+    // booking/verification notifications, marketing) silently no-ops for users
+    // without an email, so new signups must supply one. Existing users with
+    // null Email are gated by the frontend into an email-capture modal before
+    // they can use the app.
+    [Required, EmailAddress, MaxLength(256)]
+    public string Email { get; set; } = string.Empty;
 
     [Required, MinLength(6)]
     public string Password { get; set; } = string.Empty;

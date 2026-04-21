@@ -102,7 +102,7 @@ const en: TranslationDict = {
       lastName: 'Last Name',
       lastNamePlaceholder: 'Your last name',
       phone: 'Phone',
-      emailOptional: 'Email (optional)',
+      email: 'Email',
       password: 'Password',
       passwordPlaceholder: 'Minimum 6 characters',
       specialty: 'Specialty',
@@ -154,7 +154,7 @@ const en: TranslationDict = {
       reviewsTitle: 'Reviews',
       reviewCount: 'review',
       reviewsTotal: 'reviews total',
-      leaveReview: 'Leave a Review',
+      leaveReview: 'Leave a review',
       reviewSuccess: 'Review submitted successfully!',
       reviewFailed: 'Failed to submit review',
       ratingLabel: 'Rating',
@@ -162,6 +162,30 @@ const en: TranslationDict = {
       commentPlaceholder: 'Write about your experience...',
       portfolio: 'Portfolio',
       schedule: 'Work Schedule',
+      // Editorial-redesign additions (Phase 6). Keep alphabetical within group.
+      tabAbout: 'About',
+      tabWork: 'Past work',
+      tabReviews: 'Reviews',
+      tabAvailability: 'Availability',
+      aboutKicker: 'The craftsman',
+      noBio: 'No bio provided yet.',
+      specialtiesKicker: 'Specialties',
+      availabilityNoteKicker: 'A note on availability',
+      quickFactsKicker: 'Quick facts',
+      recentWorkKicker: 'Recent work',
+      workLabel: 'Project',
+      noReviewsYet: 'No reviews yet.',
+      thisWeekKicker: 'This week',
+      slotsBooked: 'booked',
+      slotSingular: 'slot',
+      slotsPlural: 'slots',
+      scheduleKicker: 'Schedule',
+      factTrades: 'Trades',
+      factVerified: 'Verified',
+      factAvailable: 'Available',
+      factReviews: 'Reviews',
+      factPortfolio: 'Portfolio',
+      factMap: 'On the map',
     },
 
     booking: {
@@ -818,6 +842,70 @@ const en: TranslationDict = {
       messageSent: 'Message sent',
       sendMessage: 'Message',
       backToMessages: '\u2190 Messages',
+    },
+
+    // ===== Email-capture gate (for legacy users who registered without email) =====
+    emailGate: {
+      title: 'Add your email',
+      body: 'We use email for password resets and important booking updates. Please add one to continue.',
+      save: 'Save and continue',
+      invalid: 'Enter a valid email address',
+      failed: 'Failed to save. Try again.',
+    },
+
+    // ===== CN — Editorial redesign namespace (Phase 7 homepage) =====
+    // Keys added during the Aesop x Cereal x The Row redesign. Copy is brand
+    // voice — warm, understated, editorial. Static marketing content (stats
+    // numbers, ticker messages) lives here rather than being sourced from live
+    // data, per the redesign plan.
+    cn: {
+      home: {
+        heroKicker: 'Tbilisi \u00B7 Est. 2024',
+        liveNow: 'Live',
+        heroTitleA: 'Your trade,',
+        heroTitleB: 'found.',
+        heroTitleC: 'By your neighbors.',
+        heroSubtitle:
+          'A curated index of Tbilisi\u2019s verified craftsmen. Real people, real prices, real work \u2014 vetted by hand.',
+        browsePros: 'Browse craftsmen',
+        postJob: 'Post a job',
+        searchPlaceholder: 'What do you need help with?',
+        categoriesKicker: '02 \u2014 Seven trades',
+        categoriesTitle: 'The full',
+        categoriesTitleEm: 'index.',
+        pros: 'pros',
+        from: 'from',
+        howKicker: '03 \u2014 How it works',
+        howTitle: 'How it',
+        howTitleEm: 'works.',
+        featuredKicker: '04 \u2014 Featured craftsmen',
+        featuredTitle: 'Hand-picked',
+        featuredTitleEm: 'masters.',
+        philosophyKicker: '05 \u2014 The philosophy',
+        philosophyP1:
+          'In Tbilisi, a craft is inherited \u2014 grandfather to grandson, father to son. We honor that by verifying every craftsman on our platform personally. No shortcuts, no algorithms pretending to be trust.',
+        philosophyP2:
+          'Your plumber is your neighbor. You know where he lives, who his father is. That\u2019s CraftNow.',
+        ctaKicker: 'For craftsmen',
+        ctaTitle: 'Find',
+        ctaTitleEm: 'your clients.',
+        ctaBody: 'Join CraftNow and start receiving clients today.',
+        joinAsPro: 'Join as a pro',
+      },
+      ticker: {
+        booking: 'A plumber accepted a booking in Vake',
+        review: 'New 5\u2605 review in Mtatsminda',
+        verified: 'Master carpenter just verified',
+        posted: 'Job posted in Saburtalo',
+        online: '12 craftsmen online now',
+      },
+      stats: {
+        verified: 'verified craftsmen',
+        jobs: 'jobs completed',
+        avgRating: 'avg. rating',
+        response: 'avg. response',
+        districts: 'Tbilisi districts',
+      },
     },
 };
 

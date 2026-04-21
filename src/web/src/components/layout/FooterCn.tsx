@@ -1,0 +1,123 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useLanguage } from '@/lib/i18n';
+import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
+
+/**
+ * Editorial footer. Four-column layout (logo + tagline / services / info /
+ * legal) above a hairline-separated bottom meta row with copyright and the
+ * Tbilisi coordinates. Replaces the old single-row footer; functionally
+ * identical set of links, much richer layout.
+ *
+ * Pathname guards mirror the old Footer: hidden on /admin (has own chrome)
+ * and /messages (chat pane reserves the full viewport).
+ */
+export function FooterCn() {
+  const pathname = usePathname();
+  const { t } = useLanguage();
+
+  if (pathname.startsWith('/admin') || pathname.startsWith('/messages')) return null;
+
+  // Only the first 5 trades go in the Services column — fits the reference layout
+  // cleanly without making the column taller than its neighbors.
+  const servicesColumn = ALL_TRADES.slice(0, 5);
+
+  return (
+    <footer
+      className="mt-auto"
+      style={{
+        borderTop: '1px solid var(--line-soft)',
+        padding: '60px 0 40px',
+        color: 'var(--ink)',
+      }}
+    >
+      <div className="container">
+        <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr] gap-10">
+          {/* Logo + tagline */}
+          <div className="col-span-2 md:col-span-1">
+            <div className="flex items-baseline gap-1 mb-4">
+              <span className="serif italic" style={{ fontSize: 32 }}>Craft</span>
+              <span className="font-semibold" style={{ fontSize: 16 }}>Now</span>
+              <span
+                className="inline-block rounded-full ml-0.5"
+                style={{ width: 6, height: 6, background: 'var(--accent)' }}
+              />
+            </div>
+            <p className="text-[13px] leading-[1.55] opacity-55 max-w-[320px] m-0">
+              {t('footer.tagline')}
+            </p>
+          </div>
+
+          {/* Services — static trade list */}
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] opacity-55 mb-4">
+              {t('nav.services')}
+            </div>
+            {servicesColumn.map((trade) => (
+              <Link
+                key={trade}
+                href={`/craftsmen?trade=${trade}`}
+                className="marker-link block text-[13px] mb-2"
+                style={{ color: 'var(--ink)', opacity: 0.85 }}
+              >
+                {t(`trades.${TRADE_KEYS[trade]}`)}
+              </Link>
+            ))}
+          </div>
+
+          {/* Information */}
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] opacity-55 mb-4">
+              {t('footer.information')}
+            </div>
+            {[
+              { href: '/about', label: t('footer.aboutUs') },
+              { href: '/faq', label: t('footer.faq') },
+              { href: '/contact', label: t('footer.contact') },
+            ].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="marker-link block text-[13px] mb-2"
+                style={{ color: 'var(--ink)', opacity: 0.85 }}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
+
+          {/* Legal */}
+          <div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.08em] opacity-55 mb-4">
+              {t('footer.information') /* placeholder until a proper "Legal" key lands */}
+            </div>
+            {[
+              { href: '/terms', label: t('footer.termsLink') },
+              { href: '/privacy', label: t('footer.privacyLink') },
+            ].map((l) => (
+              <Link
+                key={l.href}
+                href={l.href}
+                className="marker-link block text-[13px] mb-2"
+                style={{ color: 'var(--ink)', opacity: 0.85 }}
+              >
+                {l.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom meta — hairline separated, mono, half-opacity */}
+        <div
+          className="mt-[60px] pt-7 flex justify-between flex-wrap gap-3 font-mono text-[11px] opacity-50"
+          style={{ borderTop: '1px solid var(--line-soft)' }}
+        >
+          <span>© 2026 CRAFTNOW · {t('footer.location').toUpperCase()}</span>
+          <span>MADE IN TBILISI — 41.7°N, 44.8°E</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

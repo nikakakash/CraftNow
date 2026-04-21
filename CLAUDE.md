@@ -284,6 +284,94 @@ No DB migration needed — trades are enum values stored in the comma-joined `Tr
 
 ---
 
+## Design System (Editorial Redesign)
+
+CraftNow is currently in the middle of an **Aesop × Cereal × The Row** editorial redesign. Warm paper backgrounds, giant Instrument Serif headlines with italic terracotta emphasis, hairline borders instead of shadows, mono-type kickers, ornament dividers. No emoji, no generic SaaS vocabulary, no glassmorphism. Reference HTML + JSX source of truth lives at the repo root: `CraftNow Redesign.html` + `cn/*.jsx` (prototypes only — do not import from them at runtime).
+
+### Tokens
+
+All tokens are CSS custom properties in `src/web/src/app/globals.css` (Tailwind v4 `@theme` — **no `tailwind.config.ts`**). Container is capped at **1320px** (not 1360).
+
+| Variable | Purpose |
+|---|---|
+| `--ink`, `--ink-soft` | Primary text / dark surfaces |
+| `--paper`, `--paper-warm`, `--paper-deep` | Warm background layers |
+| `--line`, `--line-soft`, `--line-paper` | Hairline borders (1.5px max) |
+| `--muted`, `--muted-dark` | Secondary text |
+| `--accent`, `--accent-ink`, `--accent-soft` | Terracotta emphasis (OKLCH) |
+| `--verified` | Verified checkmark blue (separate from accent) |
+
+Dark mode inverts paper ↔ ink via `html.dark` + `@custom-variant dark`. Legacy `bg-stone-*` / `bg-amber-*` Tailwind classes remain available so unmigrated pages keep rendering.
+
+### Fonts
+
+Loaded in `src/web/src/app/layout.tsx` via `next/font/google`:
+
+- **Instrument Serif** (regular + italic) → `--font-serif` — headlines, italic accent words
+- **Inter Tight** (400/500/600) → `--font-sans` — body default
+- **JetBrains Mono** (400/500) → `--font-mono` — kickers, stats labels, data
+- **Noto Sans Georgian** + **Noto Serif Georgian** — Georgian fallback. On `body.lang-ka` the `.serif` class swaps to Noto Serif Georgian because Instrument Serif is Latin-only.
+
+### Primitives (`src/web/src/components/cn/*`)
+
+New editorial components. Reach for these first on any redesigned page:
+
+| File | Purpose |
+|---|---|
+| `Kicker.tsx` | Uppercase mono label, 11px, 0.12em tracking, 55% opacity |
+| `SectionHead.tsx` | Kicker + giant serif title with italic accent + optional right slot |
+| `Reveal.tsx` | IntersectionObserver fade-up-on-scroll wrapper with `delay` prop |
+| `Photo.tsx` | `<img>` with tint fallback + striped `IMG · label` placeholder for dev |
+| `Stars.tsx` | 5 SVG stars, accent filled / current faded |
+| `Ornament.tsx` | 80×16 SVG ring-divider (two hairlines + ringed dot) |
+| `LiveTicker.tsx` | Rotating 3.2s one-liner with pulsing green dot |
+| `SearchInput.tsx` | Pill hairline search with submit arrow |
+| `Chip.tsx` | Filter pill, `active` state inverts to ink bg |
+| `CraftsmanCardCn.tsx` | Portrait craftsman card (4:5 photo, verified/available badges) |
+| `ProRow.tsx` | List-view craftsman row, hairline-bordered, columns collapse when data absent |
+
+### Restyled shared UI primitives
+
+`src/web/src/components/ui/` — variants and colors changed, APIs preserved:
+
+- `Button.tsx` — `.btn-primary` (ink → accent on hover), `.btn-secondary` (hairline inverts), `.btn-ghost` (transparent). Legacy `variant="accent"` / `variant="danger"` alias onto `primary`/`secondary`.
+- `GlassCard.tsx` — frosted-glass stripped; now a hairline paper panel. API kept for back-compat.
+- `Input.tsx`, `Modal.tsx`, `StatusBadge.tsx` — hairline borders, transparent / paper backgrounds, mono labels.
+
+### Redesigned pages
+
+| Route | State |
+|---|---|
+| `/` | **Editorial** (Phase 7): hero + live ticker + stats marquee + category tiles + dark "how it works" + featured row + editorial split + terracotta CTA |
+| `/services` | **Editorial** (Phase 4): hero + index table + bento + pricing panels + drawer |
+| `/craftsmen` | **Editorial** (Phase 5): hero + filter chips + Grid/List/Map views |
+| `/craftsmen/[id]` | **Editorial** (Phase 6): breadcrumb + hero + sticky tabs (About / Past work / Reviews / Availability) |
+| Nav + Footer | **Editorial** (Phase 3): new `FooterCn.tsx` replaces legacy `Footer.tsx` via `layout.tsx` |
+
+### Not yet redesigned (legacy amber/stone look cascades through restyled primitives)
+
+`/dashboard`, `/settings`, `/jobs`, `/jobs/new`, `/messages`, `/favorites`, `/auth/*`, `/admin/**`, `/services/[trade]`, `/about`, `/faq`, `/contact`, `/terms`, `/privacy`. Visual drift on these pages (buttons/cards/inputs pick up new editorial styling) is **expected and accepted** — do not regress them to the old look. If a specific cascade breaks a page fatally, patch that page rather than re-broadening the primitive.
+
+### i18n conventions for redesign copy
+
+New editorial copy lives under `cn.*` in `src/web/src/lib/i18n/dicts/{en,ka}.ts`:
+
+- `cn.home.*` — homepage headlines, kickers, section titles, CTA copy
+- `cn.ticker.*` — rotating live-ticker messages (static brand voice, not real events)
+- `cn.stats.*` — marquee stat labels (static marketing numbers)
+
+Extensions of existing page namespaces (e.g. the Phase 6 additions to `craftsmanProfile.*`) stay co-located with their peer keys. **Russian gets no new keys** — ru falls through to en via the existing resolver in `language-context.tsx`. Do not add editorial copy to `dicts/ru.ts`.
+
+### Rules when editing
+
+- Headlines use `.serif` class + `clamp(...)` sizing + `letterSpacing: '-0.02em'` or tighter. Last word in italic + `color: 'var(--accent)'` for editorial accents.
+- Borders are `1px solid var(--line-soft)` or `1.5px solid var(--ink)` — no box shadows on cards.
+- Never hardcode Georgian/Russian strings. Add to the dicts.
+- Placeholder imagery uses curated Unsplash URLs keyed off `TradeType` (see `TRADE_VISUAL` in `src/web/src/app/services/page.tsx` and `src/web/src/app/page.tsx`). If perf becomes an issue, cache to `/public/cn-stock/` and swap.
+- The reference `CraftNow Redesign.html` + `cn/*.jsx` files are **prototypes** — they load `cn.*.jsx` via script tags and use `window.CN_DATA`. They are not built or imported. When they disagree with the actual implementation, the implementation wins (they haven't been kept in sync after Phase 1).
+
+---
+
 ## Testing
 
 - xUnit + FluentAssertions + Moq + EF InMemory
