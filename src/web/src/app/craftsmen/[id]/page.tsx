@@ -290,9 +290,9 @@ export default function CraftsmanProfilePage() {
               <h1
                 className="serif"
                 style={{
-                  fontSize: 'clamp(48px, 6.5vw, 100px)',
-                  lineHeight: 0.92,
-                  letterSpacing: '-0.03em',
+                  fontSize: 'clamp(40px, 5.5vw, 84px)',
+                  lineHeight: 1.0,
+                  letterSpacing: '-0.025em',
                   fontWeight: 400,
                   margin: 0,
                 }}

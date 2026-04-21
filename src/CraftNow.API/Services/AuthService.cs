@@ -168,6 +168,8 @@ public class AuthService : IAuthService
             user.Email = request.Email;
             user.NormalizedEmail = _userManager.NormalizeEmail(request.Email);
         }
+        if (request.HourlyRate is not null) user.HourlyRate = request.HourlyRate;
+        if (request.IsAvailable is not null) user.IsAvailable = request.IsAvailable.Value;
         if (request.ProfilePhotoUrl is not null) user.ProfilePhotoUrl = request.ProfilePhotoUrl;
         if (request.Trades is not null) user.Trades = request.Trades;
         if (request.AvailabilityNote is not null) user.AvailabilityNote = request.AvailabilityNote;

@@ -126,6 +126,9 @@ namespace CraftNow.API.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<decimal?>("HourlyRate")
+                        .HasColumnType("numeric(8,2)");
+
                     b.Property<bool>("IsAvailable")
                         .HasColumnType("boolean");
 

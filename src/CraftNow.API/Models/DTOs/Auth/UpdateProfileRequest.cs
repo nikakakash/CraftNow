@@ -14,6 +14,27 @@ public class UpdateProfileRequest
     // user's email — used by the email-capture modal that gates legacy users
     // who registered before email became required.
     [EmailAddress, MaxLength(256)] public string? Email { get; set; }
+
+    /// <summary>
+    /// Craftsman's self-declared hourly rate in GEL. Null = leave unchanged.
+    /// Range is intentionally permissive on the low end (0 = "ask me / free
+    /// estimates") but hard-capped at 10,000 on the high end to reject
+    /// accidental or malicious four-plus-digit entries.
+    /// </summary>
+    [Range(0, 10000)] public decimal? HourlyRate { get; set; }
+
+    /// <summary>
+    /// Craftsman's "accepting new work" flag. Null = leave unchanged. `true`
+    /// means the craftsman appears with a green "available" dot in search
+    /// and can be filtered via the `availableOnly` toggle; `false` means
+    /// they remain searchable but visibly unavailable.
+    ///
+    /// Nothing on the server auto-flips this. It's a manual declaration by
+    /// the craftsman (via the settings toggle) — accepting a booking or bid
+    /// does not change it, because most trades can have multiple parallel
+    /// jobs and still be accepting walk-ins.
+    /// </summary>
+    public bool? IsAvailable { get; set; }
     [MaxLength(500)] public string? ProfilePhotoUrl { get; set; }
     public List<TradeType>? Trades { get; set; }
     [MaxLength(500)] public string? AvailabilityNote { get; set; }

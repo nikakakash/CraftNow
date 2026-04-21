@@ -9,7 +9,16 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { JobRequestRow } from './JobRequestRow';
 
-export function CustomerJobsTab() {
+interface CustomerJobsTabProps {
+  /**
+   * Job id to scroll to + visually highlight on mount. Sourced from the
+   * `?highlight=` query param that bid-notification links carry — see
+   * `JobRequestService.PlaceBidAsync` on the backend.
+   */
+  highlightId?: string | null;
+}
+
+export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
   const { user } = useAuth();
   const { t } = useLanguage();
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
@@ -24,6 +33,18 @@ export function CustomerJobsTab() {
   }, [user?.userId]);
 
   useEffect(() => { fetchJobs(); }, [fetchJobs]);
+
+  // After jobs load, if a highlight id is queued, scroll the matching row into
+  // view. Small timeout gives the DOM a paint tick before we measure offsets.
+  useEffect(() => {
+    if (loading || !highlightId) return;
+    const target = document.getElementById(`job-${highlightId}`);
+    if (!target) return;
+    const id = window.setTimeout(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [loading, highlightId, jobs.length]);
 
   const acceptBid = async (jobId: string, bidId: string) => {
     try { await api.jobs.acceptBid(jobId, bidId); await fetchJobs(); } catch {}
@@ -49,6 +70,7 @@ export function CustomerJobsTab() {
           key={job.id}
           job={job}
           isOwner
+          highlighted={highlightId === job.id}
           onAcceptBid={acceptBid}
           onComplete={complete}
           onDelete={remove}

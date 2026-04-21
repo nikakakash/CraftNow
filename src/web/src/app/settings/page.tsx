@@ -23,6 +23,10 @@ interface CraftsmanHydration {
   availabilityNote?: string;
   portfolioUrls?: string[];
   availabilitySchedule?: string;
+  /** Null/undefined when the craftsman hasn't set a rate yet. */
+  hourlyRate?: number | null;
+  /** "Accepting new work" flag. Defaults to true on new accounts. */
+  isAvailable?: boolean;
 }
 
 /**
@@ -57,6 +61,8 @@ export default function SettingsPage() {
         availabilityNote: profile.availabilityNote,
         portfolioUrls: profile.portfolioUrls,
         availabilitySchedule: profile.availabilitySchedule,
+        hourlyRate: profile.hourlyRate,
+        isAvailable: profile.isAvailable,
       };
       setHydration(next);
       if (profile.portfolioUrls) setPortfolioUrls(profile.portfolioUrls);

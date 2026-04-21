@@ -30,6 +30,12 @@
 
   /* Separate verified-badge blue so it reads as trust, not warmth */
   --verified: oklch(0.55 0.14 240);
+
+  /* Navbar backdrop — paper-tinted in light mode, ink-tinted in dark mode.
+     Alpha is high enough (0.88) that the nav stays readable even when it sits
+     over an inverted section (e.g. the dark "How it works" patch on the home
+     page), which would otherwise wash out a low-alpha paper tint. */
+  --navbar-bg: rgba(244, 239, 230, 0.88);
 }
 
 /* Dark-mode inversions. Keep the same visual contract: paper is the page,
@@ -44,6 +50,11 @@
   --line-soft: rgba(244, 239, 230, 0.1);
   --muted: #A8A29E;
   --muted-dark: #6B6760;
+  /* Dark-mode navbar backdrop — near-black instead of cream. Essential when
+     the navbar overlays a color-inverted section like the home page's "How it
+     works" patch (which becomes light in dark mode): without this override the
+     nav would bleed into the light section and become unreadable. */
+  --navbar-bg: rgba(14, 14, 14, 0.88);
 }
 
 /* ==========================================================================
@@ -327,11 +338,14 @@ body.lang-ka .serif {
   cursor: not-allowed;
 }
 
-/* Dark-mode button inversions — match reference behaviour. */
-.dark .btn-primary { background: var(--paper); color: var(--ink); }
-.dark .btn-primary:hover { background: var(--accent); color: #fff; }
-.dark .btn-secondary { color: var(--paper); border-color: var(--paper); }
-.dark .btn-secondary:hover { background: var(--paper); color: var(--ink); }
+/* Dark-mode button handling: none needed.
+   `--ink` and `--paper` are swapped wholesale by `.dark` (see the root rules),
+   so `.btn-primary { background: var(--ink); color: var(--paper); }` already
+   evaluates to "light bg + dark text" in dark mode — exactly what we want.
+   The old `.dark .btn-*` overrides used `var(--paper)` for the button bg,
+   which in dark mode resolves to the page background color and made the
+   buttons invisible. Deleted. If you need a dark-mode-specific tweak, do it
+   here but verify contrast against the dark page bg first. */
 
 /* ==========================================================================
    Forms — select + scrollbar + selection color

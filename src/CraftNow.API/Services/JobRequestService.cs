@@ -148,12 +148,15 @@ public class JobRequestService : IJobRequestService
             .FirstOrDefaultAsync(j => j.Id == jobRequestId);
         if (jobForNotify is not null)
         {
+            // Customer sees their posted jobs under /dashboard?tab=jobs.
+            // (There is no standalone /jobs/{id} detail route on the frontend —
+            // job/bid management is centralized in the dashboard tabs.)
             await _notifications.NotifyAsync(
                 userId: jobForNotify.CustomerId,
                 type: "bid.placed",
                 title: "New bid on your job",
                 body: request.Message,
-                link: $"/jobs/{jobRequestId}",
+                link: $"/dashboard?tab=jobs&highlight={jobRequestId}",
                 metadata: new { jobRequestId, bidId = bid.Id, price = request.Price },
                 alsoEmail: true);
         }
@@ -184,12 +187,13 @@ public class JobRequestService : IJobRequestService
 
         await _db.SaveChangesAsync();
 
+        // Craftsmen see their bids under /dashboard?tab=bids.
         await _notifications.NotifyAsync(
             userId: bid.CraftsmanId,
             type: "bid.accepted",
             title: "Your bid was accepted",
             body: null,
-            link: $"/jobs/{jobRequestId}",
+            link: $"/dashboard?tab=bids&highlight={jobRequestId}",
             metadata: new { jobRequestId, bidId },
             alsoEmail: true,
             emailSubject: "Your CraftNow bid was accepted");
@@ -200,7 +204,7 @@ public class JobRequestService : IJobRequestService
                 userId: other.CraftsmanId,
                 type: "bid.rejected",
                 title: "Another craftsman was chosen for this job",
-                link: $"/jobs/{jobRequestId}",
+                link: $"/dashboard?tab=bids&highlight={jobRequestId}",
                 metadata: new { jobRequestId, bidId = other.Id });
         }
 

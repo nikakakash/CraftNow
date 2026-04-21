@@ -27,6 +27,9 @@ interface ProfileSectionProps {
     trades?: TradeType[];
     availabilityNote?: string;
     portfolioUrls?: string[];
+    hourlyRate?: number | null;
+    /** Whether the craftsman is currently accepting new work. */
+    isAvailable?: boolean;
   };
   /** Current portfolio URLs (owned by parent so PortfolioSection can co-edit). */
   portfolioUrls: string[];
@@ -45,6 +48,12 @@ export function ProfileSection({
   const [bio, setBio] = useState('');
   const [trades, setTrades] = useState<TradeType[]>([]);
   const [availabilityNote, setAvailabilityNote] = useState('');
+  // Null = not yet hydrated (treat as "don't send"). Actual bool after
+  // hydration. Craftsman flips this to declare themselves busy vs. accepting.
+  const [isAvailable, setIsAvailable] = useState<boolean | null>(null);
+  // Kept as a string so the user can clear it cleanly; parsed on submit. Empty
+  // string = don't send anything (leaves the existing value alone server-side).
+  const [hourlyRate, setHourlyRate] = useState('');
   const [profilePhotoUrl, setProfilePhotoUrl] = useState(user.profilePhotoUrl ?? '');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState('');
@@ -57,6 +66,10 @@ export function ProfileSection({
     if (craftsmanHydration.phone) setPhone(craftsmanHydration.phone);
     if (craftsmanHydration.trades) setTrades(craftsmanHydration.trades);
     if (craftsmanHydration.availabilityNote) setAvailabilityNote(craftsmanHydration.availabilityNote);
+    if (craftsmanHydration.hourlyRate != null) setHourlyRate(String(craftsmanHydration.hourlyRate));
+    if (typeof craftsmanHydration.isAvailable === 'boolean') {
+      setIsAvailable(craftsmanHydration.isAvailable);
+    }
   }, [craftsmanHydration]);
 
   const toggleTrade = (trade: TradeType) =>
@@ -68,6 +81,18 @@ export function ProfileSection({
     setError('');
     setSuccess('');
     try {
+      // Parse rate: empty string → don't send (leave alone). Anything else
+      // should be a non-negative number within the server's [0, 10000] range.
+      let rateToSend: number | undefined;
+      if (isCraftsman && hourlyRate.trim() !== '') {
+        const parsed = Number(hourlyRate);
+        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 10000) {
+          rateToSend = parsed;
+        } else {
+          throw new Error(t('settings.hourlyRateInvalid') || 'Hourly rate must be between 0 and 10000');
+        }
+      }
+
       await api.auth.updateProfile({
         firstName: firstName || undefined,
         lastName: lastName || undefined,
@@ -76,6 +101,10 @@ export function ProfileSection({
         bio: isCraftsman && bio ? bio : undefined,
         trades: isCraftsman && trades.length > 0 ? trades : undefined,
         availabilityNote: isCraftsman && availabilityNote ? availabilityNote : undefined,
+        hourlyRate: rateToSend,
+        // Only send when we've hydrated a value — avoids clobbering the
+        // server-side default on the first save for fresh accounts.
+        isAvailable: isCraftsman && isAvailable !== null ? isAvailable : undefined,
         profilePhotoUrl: profilePhotoUrl || undefined,
         portfolioUrls: isCraftsman ? portfolioUrls : undefined,
       });
@@ -151,6 +180,62 @@ export function ProfileSection({
             <Input
               label={t('settings.availability')} value={availabilityNote}
               onChange={(e) => setAvailabilityNote(e.target.value)} placeholder={t('settings.availabilityPlaceholder')}
+            />
+
+            {/* "Accepting new work" toggle. Controls the green dot + availableOnly
+                filter in search. Nothing else on the server flips this — accepting
+                a booking or bid does not change it. The craftsman owns the state. */}
+            <div
+              className="flex items-center justify-between gap-4 p-4 rounded-[10px] border-[1.5px]"
+              style={{ borderColor: 'var(--line-soft)' }}
+            >
+              <div className="min-w-0">
+                <div
+                  className="font-mono uppercase tracking-[0.08em] mb-1"
+                  style={{ fontSize: 11, opacity: 0.65 }}
+                >
+                  {t('settings.acceptingWorkLabel') || 'Accepting new work'}
+                </div>
+                <div className="text-[12px] opacity-60 leading-relaxed">
+                  {t('settings.acceptingWorkHelp') ||
+                    'Turn off to hide the green "available" dot. You\'ll still be searchable.'}
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isAvailable === true}
+                aria-label={t('settings.acceptingWorkLabel') || 'Accepting new work'}
+                onClick={() => setIsAvailable((v) => (v === false ? true : false))}
+                className="relative flex-shrink-0 rounded-full transition-colors cursor-pointer border-0"
+                style={{
+                  width: 44,
+                  height: 24,
+                  background: isAvailable === false ? 'var(--line-soft)' : '#2FB673',
+                }}
+              >
+                <span
+                  className="absolute top-0.5 rounded-full transition-all"
+                  style={{
+                    width: 20,
+                    height: 20,
+                    background: '#fff',
+                    left: isAvailable === false ? 2 : 22,
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                  }}
+                />
+              </button>
+            </div>
+
+            <Input
+              label={t('settings.hourlyRate') || 'Hourly rate (\u20BE)'}
+              type="number"
+              min={0}
+              max={10000}
+              step={1}
+              value={hourlyRate}
+              onChange={(e) => setHourlyRate(e.target.value)}
+              placeholder={t('settings.hourlyRatePlaceholder') || 'e.g. 55'}
             />
           </>
         )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { JobRequestDto, BidStatus, JobRequestStatus } from '@/lib/types';
 import { TRADE_KEYS } from '@/lib/constants';
 import { formatGEL, imageUrl } from '@/lib/utils';
@@ -14,21 +14,37 @@ import { ChevronDown, MapPin } from 'lucide-react';
 interface JobRequestRowProps {
   job: JobRequestDto;
   isOwner: boolean;
+  /**
+   * When true, auto-expands on mount and renders an accent ring so the viewer
+   * can immediately see which row the link targeted. Used by bid notifications
+   * that deep-link into the dashboard.
+   */
+  highlighted?: boolean;
   onAcceptBid?: (jobId: string, bidId: string) => void;
   onComplete?: (jobId: string) => void;
   onDelete?: (jobId: string) => void;
 }
 
-export function JobRequestRow({ job, isOwner, onAcceptBid, onComplete, onDelete }: JobRequestRowProps) {
-  const [expanded, setExpanded] = useState(false);
+export function JobRequestRow({ job, isOwner, highlighted = false, onAcceptBid, onComplete, onDelete }: JobRequestRowProps) {
+  const [expanded, setExpanded] = useState(highlighted);
   const { t } = useLanguage();
+
+  // If `highlighted` flips after mount (e.g. a second notification arrives),
+  // re-expand so the fresh target is immediately readable.
+  useEffect(() => {
+    if (highlighted) setExpanded(true);
+  }, [highlighted]);
 
   const hasExpandable = job.address || (job.imageUrls && job.imageUrls.length > 0) || (isOwner && job.bids.length > 0);
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" id={`job-${job.id}`}>
       <div
-        className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-3.5 cursor-pointer transition-all duration-200 hover:shadow-sm"
+        className={`bg-white dark:bg-stone-800/80 border rounded-[12px] p-3.5 cursor-pointer transition-all duration-200 hover:shadow-sm ${
+          highlighted
+            ? 'border-amber-500 ring-2 ring-amber-500/25'
+            : 'border-[#e8e2d6] dark:border-stone-700/50'
+        }`}
         onClick={() => setExpanded((prev) => !prev)}
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">

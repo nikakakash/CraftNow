@@ -59,8 +59,11 @@ export function FooterCn() {
               <Link
                 key={trade}
                 href={`/craftsmen?trade=${trade}`}
-                className="marker-link block text-[13px] mb-2"
-                style={{ color: 'var(--ink)', opacity: 0.85 }}
+                className="marker-link text-[13px] mb-2"
+                // Inline `display: block` beats `.marker-link { display: inline-block }`
+                // in globals.css. Without it, every column's links collapse onto
+                // one line with no separator (e.g. "ჩვენს შესახებFAQკონტაქტი").
+                style={{ color: 'var(--ink)', opacity: 0.85, display: 'block' }}
               >
                 {t(`trades.${TRADE_KEYS[trade]}`)}
               </Link>
@@ -80,8 +83,11 @@ export function FooterCn() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="marker-link block text-[13px] mb-2"
-                style={{ color: 'var(--ink)', opacity: 0.85 }}
+                className="marker-link text-[13px] mb-2"
+                // Inline `display: block` beats `.marker-link { display: inline-block }`
+                // in globals.css. Without it, every column's links collapse onto
+                // one line with no separator (e.g. "ჩვენს შესახებFAQკონტაქტი").
+                style={{ color: 'var(--ink)', opacity: 0.85, display: 'block' }}
               >
                 {l.label}
               </Link>
@@ -91,7 +97,7 @@ export function FooterCn() {
           {/* Legal */}
           <div>
             <div className="font-mono text-[11px] uppercase tracking-[0.08em] opacity-55 mb-4">
-              {t('footer.information') /* placeholder until a proper "Legal" key lands */}
+              {t('footer.legal')}
             </div>
             {[
               { href: '/terms', label: t('footer.termsLink') },
@@ -100,8 +106,11 @@ export function FooterCn() {
               <Link
                 key={l.href}
                 href={l.href}
-                className="marker-link block text-[13px] mb-2"
-                style={{ color: 'var(--ink)', opacity: 0.85 }}
+                className="marker-link text-[13px] mb-2"
+                // Inline `display: block` beats `.marker-link { display: inline-block }`
+                // in globals.css. Without it, every column's links collapse onto
+                // one line with no separator (e.g. "ჩვენს შესახებFAQკონტაქტი").
+                style={{ color: 'var(--ink)', opacity: 0.85, display: 'block' }}
               >
                 {l.label}
               </Link>

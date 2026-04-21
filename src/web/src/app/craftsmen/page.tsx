@@ -11,7 +11,6 @@ import { TradeFilter } from '@/components/craftsmen/TradeFilter';
 import { Kicker } from '@/components/cn/Kicker';
 import { Chip } from '@/components/cn/Chip';
 import { Reveal } from '@/components/cn/Reveal';
-import { CraftsmanCardCn } from '@/components/cn/CraftsmanCardCn';
 import { ProRow } from '@/components/cn/ProRow';
 
 // Dynamic-import the Leaflet map — Next.js can't SSR code that touches `window`.
@@ -31,7 +30,10 @@ const CraftsmenMap = dynamic(
 );
 
 type SortOption = 'rating' | 'name' | 'reviews';
-type ViewMode = 'grid' | 'list' | 'map';
+// Grid view was removed by product decision — the list view already gives
+// enough visual density for a small-ish roster of pros and makes each row's
+// trade/rating/rate readable at a glance. Map stays as the spatial view.
+type ViewMode = 'list' | 'map';
 
 function CraftsmenContent() {
   const searchParams = useSearchParams();
@@ -48,7 +50,7 @@ function CraftsmenContent() {
   const [sortBy, setSortBy] = useState<SortOption>('rating');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -129,7 +131,6 @@ function CraftsmenContent() {
   }, [craftsmen, availableOnly, verifiedOnly, sortBy]);
 
   const viewLabels: Record<ViewMode, string> = {
-    grid: 'Grid',
     list: t('craftsmen.listView'),
     map: t('craftsmen.mapView'),
   };
@@ -152,9 +153,9 @@ function CraftsmenContent() {
               <h1
                 className="serif m-0 font-normal"
                 style={{
-                  fontSize: 'clamp(48px, 7vw, 96px)',
-                  lineHeight: 0.95,
-                  letterSpacing: '-0.03em',
+                  fontSize: 'clamp(40px, 6vw, 88px)',
+                  lineHeight: 1.02,
+                  letterSpacing: '-0.025em',
                 }}
               >
                 {t('craftsmen.title')}{' '}
@@ -176,7 +177,7 @@ function CraftsmenContent() {
               role="tablist"
               aria-label="view mode"
             >
-              {(['grid', 'list', 'map'] as const).map((v) => (
+              {(['list', 'map'] as const).map((v) => (
                 <button
                   key={v}
                   role="tab"
@@ -306,19 +307,11 @@ function CraftsmenContent() {
               verifiedOnly={verifiedOnly}
               availableOnly={availableOnly}
             />
-          ) : viewMode === 'list' ? (
+          ) : (
             <div>
               {filteredAndSorted.map((c, i) => (
                 <Reveal key={c.id} delay={(i % 8) * 30}>
                   <ProRow craftsman={c} />
-                </Reveal>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-              {filteredAndSorted.map((c, i) => (
-                <Reveal key={c.id} delay={(i % 4) * 60}>
-                  <CraftsmanCardCn craftsman={c} />
                 </Reveal>
               ))}
             </div>

@@ -45,6 +45,14 @@ public class ApplicationUser : IdentityUser<Guid>
         set => TradeIds = value.Select(t => (int)t).ToList();
     }
 
+    /// <summary>
+    /// Craftsman's self-declared hourly rate in GEL. Null = not set; the
+    /// public card omits the price chip rather than falling back to a fake
+    /// default. Bounded at [0, 10000] via <c>UpdateProfileRequest</c> validation.
+    /// </summary>
+    [Column(TypeName = "numeric(8,2)")]
+    public decimal? HourlyRate { get; set; }
+
     public List<string> PortfolioUrls { get; set; } = [];
     public string? VerificationDocumentUrl { get; set; }
     public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.None;

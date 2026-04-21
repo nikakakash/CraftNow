@@ -9,6 +9,7 @@ import { SUBCATEGORIES, TRADE_TO_SLUG } from '@/lib/subcategories';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { imageUrl } from '@/lib/utils';
+import { resolveTradeFromQuery } from '@/lib/trade-search';
 import { Kicker } from '@/components/cn/Kicker';
 import { SectionHead } from '@/components/cn/SectionHead';
 import { Reveal } from '@/components/cn/Reveal';
@@ -49,7 +50,6 @@ const HOW_IMAGES = [
 // Editorial section + CTA portrait — single master-at-workshop shot.
 const EDITORIAL_IMG = 'https://images.unsplash.com/photo-1565043589221-1a6fd9ae45c7?w=1200&q=75';
 const CTA_IMG = 'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=800&q=75';
-const HERO_PORTRAIT = 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&q=75';
 
 export default function Home() {
   const { t, locale } = useLanguage();
@@ -110,15 +110,29 @@ export default function Home() {
   );
 
   const handleSearchSubmit = (value: string) => {
-    if (value.trim()) router.push(`/craftsmen?search=${encodeURIComponent(value.trim())}`);
-    else router.push('/craftsmen');
+    const trimmed = value.trim();
+    if (!trimmed) {
+      router.push('/craftsmen');
+      return;
+    }
+    // The placeholder asks "what do you need help with?" — so a query like
+    // "plumbing" or "სანტექნიკი" should find plumbers by trade, not search
+    // for a craftsman literally named "plumbing" (which is what the backend's
+    // ?search= filter does). Resolve common trade keywords first; fall back
+    // to name-search only when the query doesn't match any trade.
+    const trade = resolveTradeFromQuery(trimmed);
+    if (trade) {
+      router.push(`/craftsmen?trade=${trade}`);
+    } else {
+      router.push(`/craftsmen?search=${encodeURIComponent(trimmed)}`);
+    }
   };
 
   // ---------- HERO copy ----------
   // Two-line headline; italic accent word inside line 1; inline portrait on line 2.
   // Fallback strings cover the common case where `cn.home.*` keys don't exist yet
   // (Phase 8 will formalize them).
-  const heroKicker = t('cn.home.heroKicker') || (locale === 'ka' ? 'თბილისი · 2024 წლიდან' : 'Tbilisi · Est. 2024');
+  const heroKicker = t('cn.home.heroKicker') || (locale === 'ka' ? 'თბილისი · 2026 წლიდან' : 'Tbilisi · Est. 2026');
   const liveNowLabel = t('cn.home.liveNow') || (locale === 'ka' ? 'ლაივი' : 'Live');
   const heroTitleA = t('cn.home.heroTitleA') || (locale === 'ka' ? 'შენი ოსტატი —' : 'Your trade,');
   const heroTitleB = t('cn.home.heroTitleB') || (locale === 'ka' ? 'ნაპოვნი.' : 'found.');
@@ -174,14 +188,15 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Giant two-line editorial headline with inline portrait.
-              clamp scales with viewport; ceiling kept moderate because Georgian
-              words are 1.3\u20131.5\u00D7 wider than their English equivalents
-              (\u10DD\u10E1\u10E2\u10D0\u10E2\u10D8, \u10DB\u10D4\u10D6\u10DD\u10D1\u10DA\u10D8\u10E1\u2026) and 200px eats the viewport in ka mode. */}
+          {/* Giant two-line editorial headline. Size nudged down a step from
+              its previous clamp(44, 7.5vw, 112) — the earlier ceiling still
+              felt shouty in Georgian, and the third line ("ახლო მეზობლის მიერ.")
+              is long enough to read as a sentence without competing with an
+              inline portrait. */}
           <h1
             className="serif"
             style={{
-              fontSize: 'clamp(44px, 7.5vw, 112px)',
+              fontSize: 'clamp(36px, 6vw, 96px)',
               lineHeight: 1.02,
               margin: 0,
               letterSpacing: '-0.025em',
@@ -192,25 +207,8 @@ export default function Home() {
               <span>{heroTitleA} </span>
               <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>{heroTitleB}</em>
             </Reveal>
-            <Reveal
-              as="div"
-              delay={150}
-              style={{ display: 'flex', alignItems: 'center', gap: 30, flexWrap: 'wrap' }}
-            >
+            <Reveal as="div" delay={150}>
               <span>{heroTitleC}</span>
-              <Photo
-                label="craftsman"
-                aspect="1/1"
-                tint="#B45E3A"
-                src={HERO_PORTRAIT}
-                style={{
-                  width: 'clamp(52px, 5.5vw, 84px)',
-                  height: 'clamp(52px, 5.5vw, 84px)',
-                  borderRadius: 999,
-                  flexShrink: 0,
-                  display: 'inline-block',
-                }}
-              />
             </Reveal>
           </h1>
 

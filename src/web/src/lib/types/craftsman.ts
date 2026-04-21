@@ -37,6 +37,12 @@ export interface CraftsmanProfile {
   portfolioUrls: string[];
   isVerified: boolean;
   /**
+   * Craftsman's self-declared hourly rate in GEL. Undefined/null when not
+   * set — UI omits the price chip rather than falling back to a fake default.
+   * Bounded 0-10000 server-side.
+   */
+  hourlyRate?: number | null;
+  /**
    * JSON-stringified <see cref="AvailableSlot"/> array. The craftsman profile
    * stores the schedule as a blob on ApplicationUser; deserialize with JSON.parse.
    */

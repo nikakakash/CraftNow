@@ -62,7 +62,9 @@ public class FavoriteService : IFavoriteService
                 IsAvailable = c.IsAvailable,
                 AvailabilityNote = c.AvailabilityNote,
                 AverageRating = reviews.Count > 0 ? reviews.Average(r => r.Rating) : 0,
-                ReviewCount = reviews.Count
+                ReviewCount = reviews.Count,
+                IsVerified = c.IsVerified,
+                HourlyRate = c.HourlyRate,
             });
         }
 

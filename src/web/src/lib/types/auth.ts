@@ -42,6 +42,17 @@ export interface UpdateProfileRequest {
    * became required.
    */
   email?: string;
+  /**
+   * Craftsman's hourly rate in GEL. Undefined = leave unchanged. Bounded
+   * server-side to [0, 10000].
+   */
+  hourlyRate?: number;
+  /**
+   * Craftsman's "accepting new work" flag. Undefined = leave unchanged.
+   * `true` = green dot visible in search; `false` = appears as "not accepting".
+   * Purely manual — accepting a booking/bid does not flip this server-side.
+   */
+  isAvailable?: boolean;
   profilePhotoUrl?: string;
   trades?: TradeType[];
   availabilityNote?: string;

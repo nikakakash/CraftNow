@@ -131,6 +131,7 @@ const en: TranslationDict = {
       viewProfile: 'View Profile',
       listView: 'List',
       mapView: 'Map',
+      perHour: '/hr',
     },
 
     map: {
@@ -343,6 +344,12 @@ const en: TranslationDict = {
       specialty: 'Specialty',
       availability: 'Availability',
       availabilityPlaceholder: 'e.g. Mon-Fri, 9:00-18:00',
+      hourlyRate: 'Hourly rate (\u20BE)',
+      hourlyRatePlaceholder: 'e.g. 55',
+      hourlyRateInvalid: 'Hourly rate must be between 0 and 10000',
+      acceptingWorkLabel: 'Accepting new work',
+      acceptingWorkHelp:
+        'Turn off to hide the green "available" dot. You\'ll still be searchable.',
       save: 'Save',
       profileUpdated: 'Profile updated successfully',
       changePassword: 'Change Password',
@@ -707,6 +714,7 @@ const en: TranslationDict = {
       copyright: 'All rights reserved.',
       termsLink: 'Terms of Service',
       privacyLink: 'Privacy Policy',
+      legal: 'Legal',
     },
 
     // ===== DAYS =====
@@ -860,7 +868,7 @@ const en: TranslationDict = {
     // data, per the redesign plan.
     cn: {
       home: {
-        heroKicker: 'Tbilisi \u00B7 Est. 2024',
+        heroKicker: 'Tbilisi \u00B7 Est. 2026',
         liveNow: 'Live',
         heroTitleA: 'Your trade,',
         heroTitleB: 'found.',

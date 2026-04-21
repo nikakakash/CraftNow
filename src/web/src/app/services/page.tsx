@@ -115,9 +115,14 @@ export default function ServicesPage() {
               <h1
                 className="serif m-0 font-normal"
                 style={{
-                  fontSize: 'clamp(64px, 8vw, 120px)',
-                  lineHeight: 0.95,
-                  letterSpacing: '-0.035em',
+                  // Tuned down from clamp(64, 8vw, 120) — Georgian words run
+                  // 1.3-1.5x wider than English so the old ceiling ate the
+                  // viewport in ka mode (see services subtitle "აირჩიეთ
+                  // სერვისის კატეგორია" — 3 long words vs English "Choose a
+                  // service category").
+                  fontSize: 'clamp(40px, 6vw, 96px)',
+                  lineHeight: 1.02,
+                  letterSpacing: '-0.025em',
                   maxWidth: 1000,
                 }}
               >
@@ -297,11 +302,17 @@ export default function ServicesPage() {
                 ? { gridColumn: 'span 2', gridRow: 'span 2' }
                 : { gridColumn: 'span 2' };
 
+              // Trade-specific tint as the card's base color so if Unsplash
+              // throttles, 404s, or the network drops, the tile still reads as
+              // a deliberately-designed dark panel (with its white text + scrim
+              // still legible) instead of showing Chrome's broken-image icon.
+              const tileTint = TRADE_VISUAL[item.trade]?.tint ?? '#1A1917';
               return (
                 <Reveal key={i} delay={(i % 3) * 80} style={spanStyle}>
                   <Link
                     href={`/craftsmen?trade=${item.trade}`}
                     className="block relative overflow-hidden rounded-[16px] h-full cursor-pointer"
+                    style={{ background: tileTint }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -312,6 +323,10 @@ export default function ServicesPage() {
                       className="absolute inset-0 w-full h-full object-cover transition-transform duration-500"
                       onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.05)'; }}
                       onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                      // Hide the <img> element when the source fails so Chrome
+                      // doesn't render its broken-image icon on top of our card.
+                      // The tinted background on the Link stays visible.
+                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
                     />
                     <div
                       className="absolute inset-0"
@@ -446,9 +461,9 @@ export default function ServicesPage() {
             <h2
               className="serif m-0 font-normal"
               style={{
-                fontSize: 'clamp(48px, 7vw, 110px)',
-                lineHeight: 0.95,
-                letterSpacing: '-0.03em',
+                fontSize: 'clamp(36px, 5.5vw, 88px)',
+                lineHeight: 1.02,
+                letterSpacing: '-0.025em',
                 marginBottom: 32,
               }}
             >

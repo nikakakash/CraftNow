@@ -122,7 +122,61 @@ public class AuthServiceExtendedTests
             .WithMessage("*User not found*");
     }
 
-    // 4
+    // 4 — Craftsman "accepting new work" toggle.
+    [Fact]
+    public async Task UpdateProfileAsync_SettingIsAvailableFalse_FlipsTheFlag()
+    {
+        // The craftsman-settings toggle sends `isAvailable: false` on the
+        // PATCH payload when the craftsman marks themselves as "not accepting
+        // new work". Persistence must mirror that exactly — nothing else on
+        // the server flips this flag, so if the service drops the field the
+        // craftsman has no way to appear "busy" in search results.
+        var user = CreateTestUser();
+        user.IsAvailable = true; // default
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        var request = new UpdateProfileRequest { IsAvailable = false };
+
+        await _sut.UpdateProfileAsync(user.Id, request);
+
+        user.IsAvailable.Should().BeFalse();
+    }
+
+    // 5 — The mirror: explicitly switching back to available.
+    [Fact]
+    public async Task UpdateProfileAsync_SettingIsAvailableTrue_FlipsTheFlag()
+    {
+        var user = CreateTestUser();
+        user.IsAvailable = false;
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        var request = new UpdateProfileRequest { IsAvailable = true };
+
+        await _sut.UpdateProfileAsync(user.Id, request);
+
+        user.IsAvailable.Should().BeTrue();
+    }
+
+    // 6 — Null means "don't touch", mirroring the rest of UpdateProfileRequest.
+    [Fact]
+    public async Task UpdateProfileAsync_IsAvailableNull_LeavesFlagUnchanged()
+    {
+        var user = CreateTestUser();
+        user.IsAvailable = true;
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        // `IsAvailable` deliberately omitted.
+        var request = new UpdateProfileRequest { FirstName = "Touch Something" };
+
+        await _sut.UpdateProfileAsync(user.Id, request);
+
+        user.IsAvailable.Should().BeTrue(); // unchanged
+    }
+
+    // 7
     [Fact]
     public async Task UpdateProfileAsync_UpdateFails_ThrowsInvalidOperationException()
     {

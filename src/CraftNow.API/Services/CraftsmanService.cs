@@ -67,6 +67,7 @@ public class CraftsmanService : ICraftsmanService
                 IsVerified = u.IsVerified,
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
                 MapPresenceMode = u.MapPresenceMode,
+                HourlyRate = u.HourlyRate,
             })
             .ToListAsync();
 
@@ -107,6 +108,7 @@ public class CraftsmanService : ICraftsmanService
                 IsVerified = u.IsVerified,
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
                 MapPresenceMode = u.MapPresenceMode,
+                HourlyRate = u.HourlyRate,
             })
             .FirstOrDefaultAsync();
 
@@ -251,6 +253,7 @@ public class CraftsmanService : ICraftsmanService
         IsVerified = p.IsVerified,
         AvailabilitySchedule = p.AvailabilitySchedule,
         MapPresenceMode = p.MapPresenceMode.ToString(),
+        HourlyRate = p.HourlyRate,
     };
 
     private sealed class CraftsmanProjection
@@ -271,6 +274,7 @@ public class CraftsmanService : ICraftsmanService
         public bool IsVerified { get; set; }
         public string? AvailabilitySchedule { get; set; }
         public MapPresenceMode MapPresenceMode { get; set; }
+        public decimal? HourlyRate { get; set; }
     }
 
     private sealed class MapPinProjection

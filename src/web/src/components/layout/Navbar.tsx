@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -28,6 +28,8 @@ export function Navbar() {
   const { unreadCount } = useChat();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
@@ -36,6 +38,31 @@ export function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  // Close the user dropdown when the viewer clicks outside of it or presses
+  // Escape. Also auto-closes on route change (handled by the pathname effect
+  // below) so returning from Dashboard back to Home doesn't leave the menu open.
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setUserMenuOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [userMenuOpen]);
+
+  useEffect(() => {
+    setUserMenuOpen(false);
+  }, [pathname]);
 
   // Admin panel has its own chrome — don't stack navs.
   if (pathname.startsWith('/admin')) return null;
@@ -52,7 +79,11 @@ export function Navbar() {
       <header
         className="fixed top-0 left-0 right-0 z-40 transition-all duration-300"
         style={{
-          background: scrolled ? 'rgba(244, 239, 230, 0.82)' : 'transparent',
+          // --navbar-bg swaps per theme (paper tint in light, ink tint in dark).
+          // See globals.css for why a high alpha (0.88) matters — the nav has
+          // to stay readable over the home page's inverted "How it works"
+          // patch, which flips to the opposite tone from the rest of the page.
+          background: scrolled ? 'var(--navbar-bg)' : 'transparent',
           backdropFilter: scrolled ? 'blur(14px)' : 'none',
           WebkitBackdropFilter: scrolled ? 'blur(14px)' : 'none',
           borderBottom: `1px solid ${scrolled ? 'var(--line-soft)' : 'transparent'}`,
@@ -98,10 +129,17 @@ export function Navbar() {
             {user && (
               <Link
                 href="/favorites"
-                className="marker-link inline-flex items-center gap-1.5 text-[13px] font-medium tracking-[-0.005em]"
+                className="marker-link text-[13px] font-medium tracking-[-0.005em]"
+                // Inline style forces `display: inline-flex` over the
+                // `.marker-link { display: inline-block }` rule in globals.css.
+                // Without this override, Tailwind's preflight `svg { display: block }`
+                // pushes "Favorites" to a new line beneath the heart icon.
                 style={{
                   color: 'var(--ink)',
                   opacity: pathname === '/favorites' ? 1 : 0.75,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
                 }}
               >
                 <Heart className="w-3.5 h-3.5" />
@@ -147,43 +185,98 @@ export function Navbar() {
             )}
 
             {user ? (
-              <div className="hidden md:flex items-center gap-3.5">
-                {user.profilePhotoUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={imageUrl(user.profilePhotoUrl)}
-                    alt=""
-                    className="w-7 h-7 rounded-full object-cover"
-                  />
-                ) : (
+              /* Avatar-click dropdown. Collapses three Georgian nav labels
+                 (ჩემი პანელი / პარამეტრები / გასვლა) into a single pill so the
+                 navbar doesn't cramp at wider locales. Click-outside + Escape
+                 dismiss; route changes auto-close it. */
+              <div ref={userMenuRef} className="hidden md:block relative">
+                <button
+                  type="button"
+                  onClick={() => setUserMenuOpen((v) => !v)}
+                  className="flex items-center rounded-full transition-opacity hover:opacity-80 cursor-pointer border-0 bg-transparent p-0"
+                  aria-haspopup="menu"
+                  aria-expanded={userMenuOpen}
+                  aria-label={t('nav.dashboard')}
+                >
+                  {user.profilePhotoUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={imageUrl(user.profilePhotoUrl)}
+                      alt=""
+                      className="w-8 h-8 rounded-full object-cover"
+                      style={{ border: '1px solid var(--line-soft)' }}
+                    />
+                  ) : (
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold"
+                      style={{ background: 'var(--accent)', color: '#fff' }}
+                    >
+                      {getInitials(user.fullName)}
+                    </div>
+                  )}
+                </button>
+
+                {userMenuOpen && (
                   <div
-                    className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-semibold"
-                    style={{ background: 'var(--accent)', color: '#fff' }}
+                    role="menu"
+                    className="absolute right-0 mt-2 min-w-[220px] rounded-[14px] overflow-hidden"
+                    style={{
+                      background: 'var(--paper)',
+                      border: '1px solid var(--line-soft)',
+                      boxShadow: '0 12px 28px -16px rgba(14, 14, 14, 0.25)',
+                    }}
                   >
-                    {getInitials(user.fullName)}
+                    {/* Header — name + role/email, gives the menu an identity
+                        anchor so it doesn't feel like a naked action list. */}
+                    <div
+                      className="px-4 py-3"
+                      style={{ borderBottom: '1px solid var(--line-soft)' }}
+                    >
+                      <div className="text-[13px] font-medium truncate" style={{ color: 'var(--ink)' }}>
+                        {user.fullName}
+                      </div>
+                      {user.email && (
+                        <div className="font-mono text-[10px] mt-1 opacity-55 truncate">
+                          {user.email}
+                        </div>
+                      )}
+                    </div>
+
+                    <Link
+                      href="/dashboard"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="block px-4 py-2.5 text-[13px] transition-colors hover:bg-[rgba(14,14,14,0.04)]"
+                      style={{ color: 'var(--ink)' }}
+                    >
+                      {t('nav.dashboard')}
+                    </Link>
+                    <Link
+                      href="/settings"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                      className="block px-4 py-2.5 text-[13px] transition-colors hover:bg-[rgba(14,14,14,0.04)]"
+                      style={{ color: 'var(--ink)' }}
+                    >
+                      {t('nav.settings')}
+                    </Link>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        logout();
+                      }}
+                      className="block w-full text-left px-4 py-2.5 text-[13px] transition-colors hover:bg-[rgba(14,14,14,0.04)] bg-transparent border-0 cursor-pointer font-inherit"
+                      style={{
+                        color: 'var(--ink)',
+                        borderTop: '1px solid var(--line-soft)',
+                      }}
+                    >
+                      {t('nav.logout')}
+                    </button>
                   </div>
                 )}
-                <Link
-                  href="/dashboard"
-                  className="marker-link text-[13px] transition-opacity"
-                  style={{ color: 'var(--ink)', opacity: 0.75 }}
-                >
-                  {t('nav.dashboard')}
-                </Link>
-                <Link
-                  href="/settings"
-                  className="marker-link text-[13px] transition-opacity"
-                  style={{ color: 'var(--ink)', opacity: 0.75 }}
-                >
-                  {t('nav.settings')}
-                </Link>
-                <button
-                  onClick={logout}
-                  className="marker-link text-[13px] transition-opacity bg-transparent border-none cursor-pointer font-inherit"
-                  style={{ color: 'var(--ink)', opacity: 0.75 }}
-                >
-                  {t('nav.logout')}
-                </button>
               </div>
             ) : (
               <div className="hidden md:flex items-center gap-2">

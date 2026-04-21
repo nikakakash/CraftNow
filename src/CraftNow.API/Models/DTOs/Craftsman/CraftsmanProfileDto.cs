@@ -18,6 +18,12 @@ public class CraftsmanProfileDto
     public int ReviewCount { get; set; }
     public List<string> PortfolioUrls { get; set; } = [];
     public bool IsVerified { get; set; }
+
+    /// <summary>
+    /// Craftsman's self-declared hourly rate in GEL. Null = not set, and the
+    /// UI omits the price chip rather than showing a fabricated default.
+    /// </summary>
+    public decimal? HourlyRate { get; set; }
     public string? AvailabilitySchedule { get; set; }
 
     /// <summary>
