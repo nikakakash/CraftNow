@@ -13,11 +13,11 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { Textarea } from '@/components/ui/Textarea';
 import { BookingForm } from '@/components/craftsmen/BookingForm';
-import { Kicker } from '@/components/cn/Kicker';
-import { Reveal } from '@/components/cn/Reveal';
-import { Photo } from '@/components/cn/Photo';
-import { Stars } from '@/components/cn/Stars';
-import { Ornament } from '@/components/cn/Ornament';
+import { Kicker } from '@/components/editorial/Kicker';
+import { Reveal } from '@/components/editorial/Reveal';
+import { Photo } from '@/components/editorial/Photo';
+import { Stars } from '@/components/editorial/Stars';
+import { Ornament } from '@/components/editorial/Ornament';
 
 type TabId = 'about' | 'work' | 'reviews' | 'availability';
 

@@ -10,14 +10,14 @@ import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { imageUrl } from '@/lib/utils';
 import { resolveTradeFromQuery } from '@/lib/trade-search';
-import { Kicker } from '@/components/cn/Kicker';
-import { SectionHead } from '@/components/cn/SectionHead';
-import { Reveal } from '@/components/cn/Reveal';
-import { Photo } from '@/components/cn/Photo';
-import { Ornament } from '@/components/cn/Ornament';
-import { LiveTicker } from '@/components/cn/LiveTicker';
-import { SearchInput } from '@/components/cn/SearchInput';
-import { CraftsmanCardCn } from '@/components/cn/CraftsmanCardCn';
+import { Kicker } from '@/components/editorial/Kicker';
+import { SectionHead } from '@/components/editorial/SectionHead';
+import { Reveal } from '@/components/editorial/Reveal';
+import { Photo } from '@/components/editorial/Photo';
+import { Ornament } from '@/components/editorial/Ornament';
+import { LiveTicker } from '@/components/editorial/LiveTicker';
+import { SearchInput } from '@/components/editorial/SearchInput';
+import { CraftsmanCardCn } from '@/components/editorial/CraftsmanCardCn';
 
 // ===========================================================================
 // Static visual assets — not user data. Keyed by TradeType so they can be

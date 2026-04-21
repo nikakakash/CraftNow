@@ -8,10 +8,10 @@ import { ALL_TRADES } from '@/lib/constants';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { TradeFilter } from '@/components/craftsmen/TradeFilter';
-import { Kicker } from '@/components/cn/Kicker';
-import { Chip } from '@/components/cn/Chip';
-import { Reveal } from '@/components/cn/Reveal';
-import { ProRow } from '@/components/cn/ProRow';
+import { Kicker } from '@/components/editorial/Kicker';
+import { Chip } from '@/components/editorial/Chip';
+import { Reveal } from '@/components/editorial/Reveal';
+import { ProRow } from '@/components/editorial/ProRow';
 
 // Dynamic-import the Leaflet map — Next.js can't SSR code that touches `window`.
 // Placeholder is a tinted paper block at the same 520px height so the layout

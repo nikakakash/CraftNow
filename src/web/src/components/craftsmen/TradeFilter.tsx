@@ -3,7 +3,7 @@
 import { TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
 import { useLanguage } from '@/lib/i18n';
-import { Chip } from '@/components/cn/Chip';
+import { Chip } from '@/components/editorial/Chip';
 
 interface TradeFilterProps {
   selected: TradeType | null;

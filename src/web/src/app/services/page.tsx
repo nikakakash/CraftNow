@@ -7,10 +7,10 @@ import { SUBCATEGORIES, type SubCategory } from '@/lib/subcategories';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import type { TradeType } from '@/lib/types';
-import { Kicker } from '@/components/cn/Kicker';
-import { SectionHead } from '@/components/cn/SectionHead';
-import { Reveal } from '@/components/cn/Reveal';
-import { Photo } from '@/components/cn/Photo';
+import { Kicker } from '@/components/editorial/Kicker';
+import { SectionHead } from '@/components/editorial/SectionHead';
+import { Reveal } from '@/components/editorial/Reveal';
+import { Photo } from '@/components/editorial/Photo';
 
 /**
  * Curated stock imagery per trade. The redesign uses real photography rather

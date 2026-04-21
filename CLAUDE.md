@@ -312,9 +312,13 @@ Loaded in `src/web/src/app/layout.tsx` via `next/font/google`:
 - **JetBrains Mono** (400/500) → `--font-mono` — kickers, stats labels, data
 - **Noto Sans Georgian** + **Noto Serif Georgian** — Georgian fallback. On `body.lang-ka` the `.serif` class swaps to Noto Serif Georgian because Instrument Serif is Latin-only.
 
-### Primitives (`src/web/src/components/cn/*`)
+### Primitives (`src/web/src/components/editorial/*`)
 
-New editorial components. Reach for these first on any redesigned page:
+New editorial components. Reach for these first on any redesigned page.
+(This folder was briefly named `cn/` during development to mirror the reference
+prototype's `window.CN_*` namespace; renamed to `editorial/` since the two-letter
+name was meaningless to anyone who hadn't seen the prototype and collided with
+the root-level `/cn/` reference folder in `.gitignore`.)
 
 | File | Purpose |
 |---|---|
