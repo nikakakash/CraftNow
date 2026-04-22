@@ -8,4 +8,10 @@ public class MessageDto
     public string Content { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public bool IsRead { get; set; }
+    /// <summary>
+    /// M11 — true when this was sent by admin via AdminController (e.g. a
+    /// verification decision). Frontend renders system messages with distinct
+    /// styling and hides the reply input for that conversation.
+    /// </summary>
+    public bool IsSystem { get; set; }
 }

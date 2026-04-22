@@ -176,7 +176,61 @@ public class AuthServiceExtendedTests
         user.IsAvailable.Should().BeTrue(); // unchanged
     }
 
-    // 7
+    // 7 — H1 (email uniqueness): trying to change your email to one that
+    // another live user already holds must be rejected. Without this guard,
+    // a user can squat any email (e.g. admin@craftnow.ge) and then hijack the
+    // password-reset flow for that address.
+    [Fact]
+    public async Task UpdateProfileAsync_EmailAlreadyTakenByAnotherUser_ThrowsInvalidOperationException()
+    {
+        var user = CreateTestUser();
+        user.Email = "me@example.com";
+        user.NormalizedEmail = "ME@EXAMPLE.COM";
+
+        var otherUser = CreateTestUser();
+        otherUser.Id = Guid.NewGuid();
+        otherUser.Email = "taken@example.com";
+        otherUser.NormalizedEmail = "TAKEN@EXAMPLE.COM";
+
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.NormalizeEmail("taken@example.com")).Returns("TAKEN@EXAMPLE.COM");
+        _userManagerMock.Setup(x => x.FindByEmailAsync("taken@example.com")).ReturnsAsync(otherUser);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        var request = new UpdateProfileRequest { Email = "taken@example.com" };
+
+        var act = () => _sut.UpdateProfileAsync(user.Id, request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*already in use*");
+        // User's email must not have been mutated.
+        user.Email.Should().Be("me@example.com");
+    }
+
+    // 8 — The non-collision case: setting your email to a value nobody else
+    // owns (or to your own current email — the FindByEmailAsync returns the
+    // same user) must succeed. Guards against an over-aggressive duplicate
+    // check that would block legitimate updates.
+    [Fact]
+    public async Task UpdateProfileAsync_EmailFreeOrSelf_UpdatesSuccessfully()
+    {
+        var user = CreateTestUser();
+        user.Email = "old@example.com";
+        user.NormalizedEmail = "OLD@EXAMPLE.COM";
+
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.NormalizeEmail("new@example.com")).Returns("NEW@EXAMPLE.COM");
+        _userManagerMock.Setup(x => x.FindByEmailAsync("new@example.com")).ReturnsAsync((ApplicationUser?)null);
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        var request = new UpdateProfileRequest { Email = "new@example.com" };
+
+        await _sut.UpdateProfileAsync(user.Id, request);
+
+        user.Email.Should().Be("new@example.com");
+    }
+
+    // 9
     [Fact]
     public async Task UpdateProfileAsync_UpdateFails_ThrowsInvalidOperationException()
     {

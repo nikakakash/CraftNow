@@ -31,7 +31,8 @@ public class JobRequestService : IJobRequestService
             Description = request.Description,
             SubCategory = request.SubCategory,
             Budget = request.Budget,
-            PreferredDate = request.PreferredDate,
+            // M13: normalize to UTC instant; see CreateBookingRequest for rationale.
+            PreferredDate = request.PreferredDate?.UtcDateTime,
             Address = request.Address,
             Urgency = request.Urgency,
             ContactPhone = request.ContactPhone,
@@ -175,8 +176,21 @@ public class JobRequestService : IJobRequestService
         if (jobRequest.CustomerId != customerId)
             throw new UnauthorizedAccessException("Only the job poster can accept bids.");
 
+        // H4 state guards — only Open jobs accept bids, and only Pending bids
+        // can transition. Paired with the ConcurrencyStamp on JobRequest,
+        // this blocks the double-accept race (customer double-clicks / two
+        // tabs): even if both requests pass these checks in memory, the
+        // second SaveChangesAsync hits a stale stamp and throws.
+        if (jobRequest.Status != JobRequestStatus.Open)
+            throw new InvalidOperationException(
+                $"Cannot accept bids on a job whose status is {jobRequest.Status}.");
+
         var bid = jobRequest.Bids.FirstOrDefault(b => b.Id == bidId)
             ?? throw new KeyNotFoundException("Bid not found.");
+
+        if (bid.Status != BidStatus.Pending)
+            throw new InvalidOperationException(
+                $"Cannot accept a bid whose status is {bid.Status}.");
 
         bid.Status = BidStatus.Accepted;
         foreach (var other in jobRequest.Bids.Where(b => b.Id != bidId))
@@ -184,8 +198,22 @@ public class JobRequestService : IJobRequestService
 
         jobRequest.Status = JobRequestStatus.InProgress;
         jobRequest.UpdatedAt = DateTime.UtcNow;
+        // Bump the concurrency stamp explicitly so an in-flight racing
+        // request that already read this row can't write over our change.
+        jobRequest.ConcurrencyStamp = Guid.NewGuid();
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Lost the race. Surface as a plain idempotency conflict — the
+            // controller can translate this to a 409, which a sensible
+            // client retries as a fetch rather than blind re-submit.
+            throw new InvalidOperationException(
+                "Someone else accepted a bid on this job a moment ago. Refresh to see the current state.");
+        }
 
         // Craftsmen see their bids under /dashboard?tab=bids.
         await _notifications.NotifyAsync(

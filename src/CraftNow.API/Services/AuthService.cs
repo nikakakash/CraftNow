@@ -165,6 +165,15 @@ public class AuthService : IAuthService
         if (request.PhoneNumber is not null) user.PhoneNumber = request.PhoneNumber;
         if (request.Email is not null)
         {
+            // H1: reject if another live user already holds this email. Without
+            // this guard a user could squat e.g. admin@craftnow.ge and then
+            // hijack the password-reset flow for that address. Identity's
+            // RequireUniqueEmail protects the registration path, but profile
+            // updates still need this explicit check.
+            var existing = await _userManager.FindByEmailAsync(request.Email);
+            if (existing is not null && existing.Id != user.Id)
+                throw new InvalidOperationException("That email is already in use.");
+
             user.Email = request.Email;
             user.NormalizedEmail = _userManager.NormalizeEmail(request.Email);
         }

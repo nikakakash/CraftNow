@@ -14,8 +14,17 @@ public class CreateBookingRequest
     [Required, MaxLength(2000)]
     public string Description { get; set; } = string.Empty;
 
+    /// <summary>
+    /// M13 — client must send an ISO-8601 timestamp WITH offset
+    /// (e.g. <c>2026-05-10T14:00:00+04:00</c> or <c>...Z</c>). Using
+    /// <see cref="DateTimeOffset"/> rather than <see cref="DateTime"/>
+    /// makes the deserializer reject naive local strings, so a customer
+    /// in Tbilisi typing "2pm" can't be silently reinterpreted as UTC 2pm
+    /// (a 4-hour drift) when the craftsman reads the booking. The service
+    /// layer converts to UTC DateTime via <c>.UtcDateTime</c>.
+    /// </summary>
     [Required]
-    public DateTime PreferredDate { get; set; }
+    public DateTimeOffset PreferredDate { get; set; }
 
     [MaxLength(500)]
     public string? Address { get; set; }

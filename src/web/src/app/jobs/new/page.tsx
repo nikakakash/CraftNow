@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
+import { dateToIso } from '@/lib/utils';
 import { TradeType, UserRole, UrgencyLevel } from '@/lib/types';
 import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -103,7 +104,7 @@ export default function NewJobPage() {
         description,
         budget: budget ? Number(budget) : undefined,
         address: address || undefined,
-        preferredDate: preferredDate || undefined,
+        preferredDate: dateToIso(preferredDate),
         urgency,
         contactPhone: contactPhone || undefined,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,

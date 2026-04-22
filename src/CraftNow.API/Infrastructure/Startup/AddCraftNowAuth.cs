@@ -24,7 +24,12 @@ public static class CraftNowAuthExtensions
             options.Password.RequiredLength = 6;
             options.Password.RequireNonAlphanumeric = false;
             options.Password.RequireUppercase = false;
-            options.User.RequireUniqueEmail = false;
+            // H1: emails are the primary channel for password reset and
+            // transactional notifications. Identity enforces this at the DB
+            // level (via NormalizedEmail unique index once the migration lands)
+            // AND at the CreateAsync path. Profile updates have an additional
+            // explicit check in AuthService.UpdateProfileAsync.
+            options.User.RequireUniqueEmail = true;
         })
         .AddEntityFrameworkStores<ApplicationDbContext>()
         .AddDefaultTokenProviders();

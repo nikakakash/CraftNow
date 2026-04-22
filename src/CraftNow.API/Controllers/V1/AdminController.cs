@@ -363,8 +363,12 @@ public class AdminController : ControllerBase
             user.VerificationDeniedReason = null;
             await _db.SaveChangesAsync();
 
+            // M11: flag as platform/system message so the frontend renders it
+            // with distinct styling and hides the reply input — users shouldn't
+            // think they're DMing an admin about verification outcomes.
             var approvalMsg = await _messageService.SendMessageAsync(adminId, id,
-                "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile.");
+                "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile.",
+                isSystem: true);
             await _hubContext.Clients.User(id.ToString()).SendAsync("ReceiveMessage", approvalMsg);
         }
         else
@@ -376,7 +380,8 @@ public class AdminController : ControllerBase
 
             var reason = !string.IsNullOrEmpty(request.Reason) ? request.Reason : "No reason provided";
             var denialMsg = await _messageService.SendMessageAsync(adminId, id,
-                $"❌ თქვენი ვერიფიკაცია უარყოფილია. / Your verification has been denied.\n\nმიზეზი / Reason: {reason}\n\nგთხოვთ ატვირთოთ ახალი დოკუმენტი. / Please upload a new document.");
+                $"❌ თქვენი ვერიფიკაცია უარყოფილია. / Your verification has been denied.\n\nმიზეზი / Reason: {reason}\n\nგთხოვთ ატვირთოთ ახალი დოკუმენტი. / Please upload a new document.",
+                isSystem: true);
             await _hubContext.Clients.User(id.ToString()).SendAsync("ReceiveMessage", denialMsg);
         }
 

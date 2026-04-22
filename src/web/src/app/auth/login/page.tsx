@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
+import { safeRedirect } from '@/lib/utils';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -27,7 +28,9 @@ function LoginForm() {
 
     try {
       await login({ phoneOrEmail, password });
-      const redirect = searchParams.get('redirect') || '/dashboard';
+      // H8: `safeRedirect` strips anything that isn't a same-origin relative
+      // path — blocks open-redirect attacks via `?redirect=https://evil.com`.
+      const redirect = safeRedirect(searchParams.get('redirect'), '/dashboard');
       router.push(redirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('login.loginFailed'));

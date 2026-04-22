@@ -21,6 +21,32 @@ try
 
     builder.AddCraftNowLogging();
 
+    // H2: fail loud, fail early on obviously-unsafe secrets in non-Development.
+    // These guards are the last line of defence against someone shipping the
+    // repo's DEV-labeled JWT key or the `Admin123!` seed password to prod.
+    // In Development, both are allowed so local work isn't disrupted.
+    if (!builder.Environment.IsDevelopment())
+    {
+        var jwtKey = builder.Configuration["Jwt:Key"];
+        if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.StartsWith("DEV-", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Jwt:Key is missing or uses the DEV-ONLY placeholder in {builder.Environment.EnvironmentName}. " +
+                "Set a strong production key via the Jwt__Key environment variable before startup.");
+        }
+
+        var adminPassword = builder.Configuration["Admin:InitialPassword"];
+        // Allow unset (admin seed just skips). Reject known-weak placeholders.
+        var weakAdminPasswords = new[] { "Admin123!", "admin123", "password", "changeme", "CHANGE_ME_FIRST_LOGIN" };
+        if (!string.IsNullOrWhiteSpace(adminPassword) &&
+            weakAdminPasswords.Contains(adminPassword, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Admin:InitialPassword is a known-weak placeholder ('{adminPassword}') in {builder.Environment.EnvironmentName}. " +
+                "Set a real password via the Admin__InitialPassword environment variable, or omit it to skip admin seeding.");
+        }
+    }
+
     builder.Services.AddDbContext<ApplicationDbContext>(options =>
         options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 

@@ -83,7 +83,7 @@ public class MessagesControllerTests
             Id = Guid.NewGuid(), SenderId = _userId, SenderName = "Test User",
             Content = "Hello there", CreatedAt = DateTime.UtcNow
         };
-        _messageService.Setup(s => s.SendMessageAsync(_userId, recipientId, "Hello there"))
+        _messageService.Setup(s => s.SendMessageAsync(_userId, recipientId, "Hello there", false))
             .ReturnsAsync(messageDto);
 
         // Act
@@ -100,7 +100,7 @@ public class MessagesControllerTests
     {
         // Arrange
         var request = new SendMessageRequest { RecipientId = Guid.NewGuid(), Content = "Hi" };
-        _messageService.Setup(s => s.SendMessageAsync(_userId, request.RecipientId, request.Content))
+        _messageService.Setup(s => s.SendMessageAsync(_userId, request.RecipientId, request.Content, false))
             .ThrowsAsync(new Exception("Recipient not found"));
 
         // Act
@@ -145,14 +145,14 @@ public class MessagesControllerTests
         var recipientId = Guid.NewGuid();
         var request = new SendMessageRequest { RecipientId = recipientId, Content = "Test" };
         var messageDto = new MessageDto { Id = Guid.NewGuid(), SenderId = _userId, Content = "Test", CreatedAt = DateTime.UtcNow };
-        _messageService.Setup(s => s.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>()))
+        _messageService.Setup(s => s.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>()))
             .ReturnsAsync(messageDto);
 
         // Act
         await _controller.SendMessage(request);
 
         // Assert
-        _messageService.Verify(s => s.SendMessageAsync(_userId, recipientId, "Test"), Times.Once);
+        _messageService.Verify(s => s.SendMessageAsync(_userId, recipientId, "Test", false), Times.Once);
     }
 
     [Fact]

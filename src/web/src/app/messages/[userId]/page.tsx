@@ -212,6 +212,36 @@ export default function ChatPage() {
 
           {messages.map((msg) => {
             const isOwn = msg.senderId === user!.userId;
+            // M11: system messages (platform broadcasts like verification
+            // approve/deny) render centered with distinct styling so users
+            // don't mistake them for personal DMs. The reply input is
+            // blocked below when any system message is present.
+            if (msg.isSystem) {
+              return (
+                <div key={msg.id} className="flex justify-center">
+                  <div
+                    className="max-w-[85%] rounded-xl px-4 py-3 text-center"
+                    style={{
+                      background: 'rgba(201, 99, 66, 0.08)',
+                      border: '1px solid rgba(201, 99, 66, 0.3)',
+                    }}
+                  >
+                    <div
+                      className="font-mono text-[10px] uppercase tracking-[0.08em] mb-1.5"
+                      style={{ color: 'var(--accent)', opacity: 0.8 }}
+                    >
+                      CraftNow · System
+                    </div>
+                    <p className="text-sm whitespace-pre-wrap break-words text-stone-900 dark:text-stone-100">
+                      {msg.content}
+                    </p>
+                    <p className="text-[10px] mt-1.5 text-stone-400 dark:text-stone-500">
+                      {formatMessageTime(msg.createdAt)}
+                    </p>
+                  </div>
+                </div>
+              );
+            }
             return (
               <div
                 key={msg.id}
@@ -241,30 +271,43 @@ export default function ChatPage() {
         </div>
       )}
 
-      {/* Input bar */}
-      <div className="shrink-0 bg-white dark:bg-stone-800/80 border-t border-[#e8e2d6] dark:border-stone-800 px-4 py-3">
-        <div className="flex items-end gap-3">
-          <textarea
-            ref={textareaRef}
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={t('messages.typeMessage')}
-            rows={1}
-            className="flex-1 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl px-4 py-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 resize-none focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-colors"
-            style={{ maxHeight: '120px' }}
-          />
-          <button
-            onClick={handleSend}
-            disabled={!inputText.trim() || sending}
-            className="shrink-0 w-10 h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-white transition-colors"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-            </svg>
-          </button>
+      {/* Input bar — M11: hidden when the conversation contains any system
+          message. Presence of a system message means the counterpart is admin
+          (admin → user is the only one-way broadcast surface), and users can't
+          reply to admin through the normal chat flow — they use /contact. */}
+      {messages.some((m) => m.isSystem) ? (
+        <div
+          className="shrink-0 px-4 py-4 text-center text-[12px] opacity-70 border-t"
+          style={{ borderColor: 'var(--line-soft)' }}
+        >
+          {t('messages.systemReplyBlocked') ||
+            'You can\'t reply to platform notifications here. Use the contact form for support.'}
         </div>
-      </div>
+      ) : (
+        <div className="shrink-0 bg-white dark:bg-stone-800/80 border-t border-[#e8e2d6] dark:border-stone-800 px-4 py-3">
+          <div className="flex items-end gap-3">
+            <textarea
+              ref={textareaRef}
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={t('messages.typeMessage')}
+              rows={1}
+              className="flex-1 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-xl px-4 py-2.5 text-sm text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 resize-none focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-colors"
+              style={{ maxHeight: '120px' }}
+            />
+            <button
+              onClick={handleSend}
+              disabled={!inputText.trim() || sending}
+              className="shrink-0 w-10 h-10 bg-amber-500 hover:bg-amber-400 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl flex items-center justify-center text-white transition-colors"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

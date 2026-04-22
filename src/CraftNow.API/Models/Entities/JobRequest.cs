@@ -30,6 +30,16 @@ public class JobRequest
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
 
+    /// <summary>
+    /// H4 — optimistic concurrency stamp. EF Core captures this on read and
+    /// includes <c>WHERE ConcurrencyStamp = @original</c> on every UPDATE,
+    /// so two racing <c>AcceptBidAsync</c> calls can't both succeed: the
+    /// later one gets 0 affected rows → <c>DbUpdateConcurrencyException</c>.
+    /// Bumped automatically by EF when a new value is assigned on Accept.
+    /// </summary>
+    [ConcurrencyCheck]
+    public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
+
     // Navigation
     public ApplicationUser Customer { get; set; } = null!;
     public ICollection<Bid> Bids { get; set; } = [];

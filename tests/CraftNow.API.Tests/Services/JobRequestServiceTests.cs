@@ -809,4 +809,103 @@ public class JobRequestServiceTests
             .Which.Id.Should().Be(bid2.Id);
         result.Bids.Where(b => b.Status == BidStatus.Rejected).Should().HaveCount(2);
     }
+
+    // --- H4: state guards around AcceptBidAsync ---
+    // These guards protect the customer from a double-click / two-tabs race:
+    // if a second accept call races the first, the later call must refuse
+    // rather than silently marking a second bid Accepted and triggering a
+    // duplicate "your bid was accepted" notification.
+
+    [Fact]
+    public async Task AcceptBidAsync_JobAlreadyInProgress_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.InProgress);
+        db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id);
+        db.Bids.Add(bid);
+        await db.SaveChangesAsync();
+
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+
+        var act = () => sut.AcceptBidAsync(job.Id, bid.Id, customer.Id);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*status*");
+    }
+
+    [Fact]
+    public async Task AcceptBidAsync_JobCompleted_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Completed);
+        db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id);
+        db.Bids.Add(bid);
+        await db.SaveChangesAsync();
+
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+
+        var act = () => sut.AcceptBidAsync(job.Id, bid.Id, customer.Id);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task AcceptBidAsync_BidAlreadyAccepted_Throws()
+    {
+        // Defends against double-click: even if the job somehow stayed Open,
+        // a bid that's already Accepted can't be re-accepted.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Open);
+        db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id, status: BidStatus.Accepted);
+        db.Bids.Add(bid);
+        await db.SaveChangesAsync();
+
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+
+        var act = () => sut.AcceptBidAsync(job.Id, bid.Id, customer.Id);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task AcceptBidAsync_BidAlreadyRejected_Throws()
+    {
+        // A rejected bid is terminal. If the customer changes their mind,
+        // they need the craftsman to place a new bid, not revive the old one.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Open);
+        db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id, status: BidStatus.Rejected);
+        db.Bids.Add(bid);
+        await db.SaveChangesAsync();
+
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+
+        var act = () => sut.AcceptBidAsync(job.Id, bid.Id, customer.Id);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
 }

@@ -19,6 +19,24 @@ public class BookingService : IBookingService
 
     public async Task<BookingDto> CreateBookingAsync(Guid customerId, CreateBookingRequest request)
     {
+        // H5 role guards: verify the target before inserting the row. Without
+        // these the Booking table can end up with (a) CustomerId == CraftsmanId,
+        // (b) Customer as target (Customer-role booking a Customer-role), or
+        // (c) a banned craftsman — all of which break the UI and notifications.
+        if (request.CraftsmanId == customerId)
+            throw new InvalidOperationException("You cannot book yourself.");
+
+        var craftsman = await _db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == request.CraftsmanId)
+            ?? throw new KeyNotFoundException("Craftsman not found.");
+
+        if (craftsman.Role != UserRole.Craftsman)
+            throw new InvalidOperationException("Target user is not a craftsman.");
+
+        if (craftsman.IsBanned || craftsman.IsDeleted)
+            throw new InvalidOperationException("This craftsman is not accepting new bookings.");
+
         var booking = new Booking
         {
             Id = Guid.NewGuid(),
@@ -26,7 +44,10 @@ public class BookingService : IBookingService
             CraftsmanId = request.CraftsmanId,
             TradeType = request.TradeType,
             Description = request.Description,
-            PreferredDate = DateTime.SpecifyKind(request.PreferredDate, DateTimeKind.Utc),
+            // M13: PreferredDate arrives as offset-aware DateTimeOffset; persist
+            // the UTC instant. The client's local time is preserved as the offset
+            // on the wire, we just normalize to UTC for storage + queries.
+            PreferredDate = request.PreferredDate.UtcDateTime,
             Address = request.Address,
             ContactPhone = request.ContactPhone,
             ImageUrls = request.ImageUrls ?? [],
@@ -35,12 +56,16 @@ public class BookingService : IBookingService
         _db.Bookings.Add(booking);
         await _db.SaveChangesAsync();
 
+        // H7: craftsman lands on /dashboard?tab=orders&highlight={id}. The old
+        // `#booking-{id}` hash anchor pointed at nothing (dashboard doesn't
+        // parse it), so clicking the notification just dumped the craftsman
+        // on the default tab with no context.
         await _notifications.NotifyAsync(
             userId: request.CraftsmanId,
             type: "booking.created",
             title: "You have a new booking request",
             body: request.Description,
-            link: $"/dashboard#booking-{booking.Id}",
+            link: $"/dashboard?tab=orders&highlight={booking.Id}",
             metadata: new { bookingId = booking.Id },
             alsoEmail: true,
             emailSubject: "New booking request on CraftNow");
@@ -96,12 +121,13 @@ public class BookingService : IBookingService
             BookingStatus.Cancelled => ("Your booking was cancelled", "booking.cancelled"),
             _                       => ("Booking status updated",    "booking.updated"),
         };
+        // Customer sees their bookings under /dashboard?tab=bookings.
         await _notifications.NotifyAsync(
             userId: booking.CustomerId,
             type: type,
             title: title,
             body: $"{booking.Craftsman.FullName}: {booking.Description}",
-            link: $"/dashboard#booking-{booking.Id}",
+            link: $"/dashboard?tab=bookings&highlight={booking.Id}",
             metadata: new { bookingId = booking.Id, status = (int)status },
             alsoEmail: status is BookingStatus.Accepted or BookingStatus.Completed);
 

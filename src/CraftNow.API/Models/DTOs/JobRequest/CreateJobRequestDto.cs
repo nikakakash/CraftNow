@@ -16,7 +16,13 @@ public class CreateJobRequestDto
 
     public decimal? Budget { get; set; }
 
-    public DateTime? PreferredDate { get; set; }
+    /// <summary>
+    /// M13 — same rationale as <see cref="CreateBookingRequest.PreferredDate"/>:
+    /// require an offset-aware timestamp so local/UTC ambiguity can't silently
+    /// drift a scheduled visit by the Tbilisi timezone offset. Optional here
+    /// because jobs can be posted without a specific date.
+    /// </summary>
+    public DateTimeOffset? PreferredDate { get; set; }
 
     [MaxLength(500)]
     public string? Address { get; set; }

@@ -15,6 +15,12 @@ export interface MessageDto {
   content: string;
   createdAt: string;
   isRead: boolean;
+  /**
+   * M11 — true when sent by admin via the verification flow (or any future
+   * platform broadcast). Frontend renders these with distinct styling and
+   * blocks replies — users can't DM admin through the normal chat UI.
+   */
+  isSystem?: boolean;
 }
 
 export interface SendMessageRequest {

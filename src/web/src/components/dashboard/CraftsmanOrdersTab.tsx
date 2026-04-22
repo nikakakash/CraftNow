@@ -9,7 +9,16 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { BookingRow } from './BookingRow';
 
-export function CraftsmanOrdersTab() {
+interface CraftsmanOrdersTabProps {
+  /**
+   * Booking id to scroll + highlight on mount. Fed by `?highlight=` on
+   * "new booking request" / "customer paid" / "refund requested" notifications
+   * (see `BookingService`, `PaymentsService`).
+   */
+  highlightId?: string | null;
+}
+
+export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}) {
   const { t } = useLanguage();
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -22,6 +31,17 @@ export function CraftsmanOrdersTab() {
   }, []);
 
   useEffect(() => { fetchBookings(); }, [fetchBookings]);
+
+  // Scroll + highlight the deep-linked booking after data loads.
+  useEffect(() => {
+    if (loading || !highlightId) return;
+    const target = document.getElementById(`booking-${highlightId}`);
+    if (!target) return;
+    const id = window.setTimeout(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [loading, highlightId, bookings.length]);
 
   const handleStatusUpdate = async (id: string, status: BookingStatus) => {
     try { await api.bookings.updateStatus(id, { status }); await fetchBookings(); } catch {}
@@ -41,6 +61,7 @@ export function CraftsmanOrdersTab() {
           key={booking.id}
           booking={booking}
           isCustomer={false}
+          highlighted={highlightId === booking.id}
           onStatusUpdate={handleStatusUpdate}
         />
       ))}

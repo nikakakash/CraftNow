@@ -1,248 +1,198 @@
 using FluentAssertions;
 using CraftNow.API.Models.DTOs.Review;
+using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
 using CraftNow.API.Tests.Helpers;
 
 namespace CraftNow.API.Tests.Services;
 
+/// <summary>
+/// Happy-path + field-persistence tests for <see cref="ReviewService"/>.
+/// Every test seeds an Accepted booking between the reviewer and craftsman
+/// — review authorization (H3) now requires concrete evidence of a working
+/// relationship. Pure auth checks live in <see cref="ReviewServiceAuthorizationTests"/>.
+/// </summary>
 public class ReviewServiceTests
 {
-    [Fact]
-    public async Task CreateReviewAsync_ValidRequest_SavesReview()
+    /// <summary>
+    /// Single-call test setup: customer + craftsman + an Accepted booking
+    /// between them. Returns the ids and a ReviewService bound to the DB.
+    /// The booking id is passed into the request by every test so the new
+    /// authorization guard has something concrete to verify.
+    /// </summary>
+    private static async Task<(Data.ApplicationDbContext db, Guid customerId, Guid craftsmanId, Guid bookingId, ReviewService sut)>
+        CreateSutWithBookingAsync()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
+        var db = TestDbContextFactory.Create();
         var customer = TestDataSeeder.CreateCustomer();
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
 
-        var request = new CreateReviewRequest
-        {
-            Rating = 5,
-            Comment = "Excellent work!"
-        };
+        var booking = TestDataSeeder.CreateBooking(
+            customer.Id, craftsman.Id, status: BookingStatus.Accepted);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
+        return (db, customer.Id, craftsman.Id, booking.Id, new ReviewService(db));
+    }
 
-        // Assert
+    [Fact]
+    public async Task CreateReviewAsync_ValidRequest_SavesReview()
+    {
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
+
+        var request = new CreateReviewRequest { Rating = 5, Comment = "Excellent work!", BookingId = bookingId };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
+
         db.Reviews.Should().ContainSingle();
     }
 
     [Fact]
     public async Task CreateReviewAsync_SetsReviewerId()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
-        var request = new CreateReviewRequest { Rating = 4, Comment = "Good" };
+        var request = new CreateReviewRequest { Rating = 4, Comment = "Good", BookingId = bookingId };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
-        var review = db.Reviews.Single();
-        review.ReviewerId.Should().Be(customer.Id);
+        db.Reviews.Single().ReviewerId.Should().Be(customerId);
     }
 
     [Fact]
     public async Task CreateReviewAsync_SetsCraftsmanId()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
-        var request = new CreateReviewRequest { Rating = 4, Comment = "Good" };
+        var request = new CreateReviewRequest { Rating = 4, Comment = "Good", BookingId = bookingId };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
-        var review = db.Reviews.Single();
-        review.CraftsmanId.Should().Be(craftsman.Id);
+        db.Reviews.Single().CraftsmanId.Should().Be(craftsmanId);
     }
 
     [Fact]
     public async Task CreateReviewAsync_SetsRating()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
-        var request = new CreateReviewRequest { Rating = 3, Comment = "Average" };
+        var request = new CreateReviewRequest { Rating = 3, Comment = "Average", BookingId = bookingId };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
-        var review = db.Reviews.Single();
-        review.Rating.Should().Be(3);
+        db.Reviews.Single().Rating.Should().Be(3);
     }
 
     [Fact]
     public async Task CreateReviewAsync_SetsComment()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
-        var request = new CreateReviewRequest { Rating = 5, Comment = "Outstanding craftsmanship" };
+        var request = new CreateReviewRequest
+        {
+            Rating = 5,
+            Comment = "Outstanding craftsmanship",
+            BookingId = bookingId,
+        };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
-        var review = db.Reviews.Single();
-        review.Comment.Should().Be("Outstanding craftsmanship");
+        db.Reviews.Single().Comment.Should().Be("Outstanding craftsmanship");
     }
 
     [Fact]
     public async Task CreateReviewAsync_WithBookingId_LinksToBooking()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-
-        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
-        db.Bookings.Add(booking);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
         var request = new CreateReviewRequest
         {
             Rating = 5,
             Comment = "Great",
-            BookingId = booking.Id
+            BookingId = bookingId,
         };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
-        var review = db.Reviews.Single();
-        review.BookingId.Should().Be(booking.Id);
+        db.Reviews.Single().BookingId.Should().Be(bookingId);
     }
 
     [Fact]
     public async Task CreateReviewAsync_WithJobRequestId_LinksToJobRequest()
     {
-        // Arrange
+        // Alternative authorization path — accepted bid on a JobRequest.
         using var db = TestDbContextFactory.Create();
         var customer = TestDataSeeder.CreateCustomer();
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
 
-        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.InProgress);
         db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id, status: BidStatus.Accepted);
+        db.Bids.Add(bid);
         await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
 
+        var sut = new ReviewService(db);
         var request = new CreateReviewRequest
         {
             Rating = 4,
             Comment = "Nice job",
-            JobRequestId = job.Id
+            JobRequestId = job.Id,
         };
 
-        // Act
         await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
 
-        // Assert
-        var review = db.Reviews.Single();
-        review.JobRequestId.Should().Be(job.Id);
+        db.Reviews.Single().JobRequestId.Should().Be(job.Id);
     }
 
     [Fact]
     public async Task CreateReviewAsync_NullOptionalFields_Allowed()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        // Rating + Comment nullable; BookingId still required to satisfy auth.
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
         var request = new CreateReviewRequest
         {
             Rating = 4,
             Comment = null,
-            BookingId = null,
-            JobRequestId = null
+            BookingId = bookingId,
+            JobRequestId = null,
         };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
         var review = db.Reviews.Single();
         review.Comment.Should().BeNull();
-        review.BookingId.Should().BeNull();
         review.JobRequestId.Should().BeNull();
+        review.BookingId.Should().Be(bookingId);
     }
 
     [Fact]
     public async Task CreateReviewAsync_AssignsNewGuidId()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
-        var request = new CreateReviewRequest { Rating = 5, Comment = "Perfect" };
+        var request = new CreateReviewRequest { Rating = 5, Comment = "Perfect", BookingId = bookingId };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
-        var review = db.Reviews.Single();
-        review.Id.Should().NotBeEmpty();
+        db.Reviews.Single().Id.Should().NotBeEmpty();
     }
 
     [Fact]
     public async Task CreateReviewAsync_SetsCreatedAt()
     {
-        // Arrange
-        using var db = TestDbContextFactory.Create();
-        var customer = TestDataSeeder.CreateCustomer();
-        var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.AddRange(customer, craftsman);
-        await db.SaveChangesAsync();
-        var sut = new ReviewService(db);
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
 
-        var request = new CreateReviewRequest { Rating = 5, Comment = "Great" };
+        var request = new CreateReviewRequest { Rating = 5, Comment = "Great", BookingId = bookingId };
         var beforeCreate = DateTime.UtcNow;
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
 
-        // Act
-        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
-
-        // Assert
         var review = db.Reviews.Single();
         review.CreatedAt.Should().BeOnOrAfter(beforeCreate);
         review.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));

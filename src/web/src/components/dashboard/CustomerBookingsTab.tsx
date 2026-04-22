@@ -8,7 +8,15 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { BookingRow } from './BookingRow';
 
-export function CustomerBookingsTab() {
+interface CustomerBookingsTabProps {
+  /**
+   * Booking id to scroll + highlight on mount. Fed by `?highlight=` on
+   * booking/payment notifications (see `BookingService`, `PaymentsService`).
+   */
+  highlightId?: string | null;
+}
+
+export function CustomerBookingsTab({ highlightId }: CustomerBookingsTabProps = {}) {
   const { t } = useLanguage();
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -20,6 +28,19 @@ export function CustomerBookingsTab() {
       .finally(() => setLoading(false));
   }, []);
 
+  // After bookings load, scroll the matching row into view. Small paint tick
+  // before measuring so the row has a real rect. Mirrors the pattern in
+  // CustomerJobsTab / CraftsmanBidsTab.
+  useEffect(() => {
+    if (loading || !highlightId) return;
+    const target = document.getElementById(`booking-${highlightId}`);
+    if (!target) return;
+    const id = window.setTimeout(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(id);
+  }, [loading, highlightId, bookings.length]);
+
   if (loading) {
     return <div className="flex justify-center py-16"><Spinner size="lg" /></div>;
   }
@@ -30,7 +51,12 @@ export function CustomerBookingsTab() {
   return (
     <div className="flex flex-col gap-3">
       {bookings.map((booking) => (
-        <BookingRow key={booking.id} booking={booking} isCustomer />
+        <BookingRow
+          key={booking.id}
+          booking={booking}
+          isCustomer
+          highlighted={highlightId === booking.id}
+        />
       ))}
     </div>
   );

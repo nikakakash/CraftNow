@@ -81,14 +81,15 @@ public class MessageService : IMessageService
                 SenderName = m.Sender.FirstName + " " + m.Sender.LastName,
                 Content = m.Content,
                 CreatedAt = m.CreatedAt,
-                IsRead = m.IsRead
+                IsRead = m.IsRead,
+                IsSystem = m.IsSystem,
             })
             .ToListAsync();
 
         return (conv.Id, messages);
     }
 
-    public async Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content)
+    public async Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content, bool isSystem = false)
     {
         var conv = await FindConversationAsync(senderId, recipientId);
 
@@ -109,7 +110,8 @@ public class MessageService : IMessageService
             Id = Guid.NewGuid(),
             ConversationId = conv.Id,
             SenderId = senderId,
-            Content = content
+            Content = content,
+            IsSystem = isSystem,
         };
 
         _db.Messages.Add(message);
@@ -125,7 +127,8 @@ public class MessageService : IMessageService
             SenderName = sender?.FullName ?? string.Empty,
             Content = message.Content,
             CreatedAt = message.CreatedAt,
-            IsRead = message.IsRead
+            IsRead = message.IsRead,
+            IsSystem = message.IsSystem,
         };
     }
 

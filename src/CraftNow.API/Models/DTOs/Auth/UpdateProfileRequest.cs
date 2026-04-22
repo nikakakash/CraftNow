@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CraftNow.API.Infrastructure.Validation;
 using CraftNow.API.Models.Enums;
 
 namespace CraftNow.API.Models.DTOs.Auth;
@@ -35,11 +36,14 @@ public class UpdateProfileRequest
     /// jobs and still be accepting walk-ins.
     /// </summary>
     public bool? IsAvailable { get; set; }
-    [MaxLength(500)] public string? ProfilePhotoUrl { get; set; }
+    // H9 — [SafeUrl] rejects javascript: / data: / protocol-relative / any
+    // non-upload relative path. Prevents a craftsman from planting a stored
+    // XSS payload in fields that render as <img src> or <a href>.
+    [MaxLength(500), SafeUrl] public string? ProfilePhotoUrl { get; set; }
     public List<TradeType>? Trades { get; set; }
     [MaxLength(500)] public string? AvailabilityNote { get; set; }
-    public List<string>? PortfolioUrls { get; set; }
-    [MaxLength(500)] public string? VerificationDocumentUrl { get; set; }
+    [SafeUrl] public List<string>? PortfolioUrls { get; set; }
+    [MaxLength(500), SafeUrl] public string? VerificationDocumentUrl { get; set; }
     [MaxLength(2000)] public string? AvailabilitySchedule { get; set; }
 
     /// <summary>

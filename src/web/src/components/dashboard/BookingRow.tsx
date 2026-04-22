@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BookingDto, BookingStatus } from '@/lib/types';
 import { TRADE_KEYS } from '@/lib/constants';
 import { formatDate, imageUrl } from '@/lib/utils';
@@ -14,13 +14,25 @@ import { ChevronDown, Phone, MapPin } from 'lucide-react';
 interface BookingRowProps {
   booking: BookingDto;
   isCustomer: boolean;
+  /**
+   * When true, auto-expands on mount and renders an accent ring so the viewer
+   * can immediately see which row the link targeted. H7: used by booking/payment
+   * notifications that deep-link via `/dashboard?tab=X&highlight={id}`.
+   */
+  highlighted?: boolean;
   onStatusUpdate?: (id: string, status: BookingStatus) => void;
 }
 
-export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowProps) {
-  const [expanded, setExpanded] = useState(false);
+export function BookingRow({ booking, isCustomer, highlighted = false, onStatusUpdate }: BookingRowProps) {
+  const [expanded, setExpanded] = useState(highlighted);
   const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
   const { t } = useLanguage();
+
+  // If a second notification arrives and flips `highlighted`, re-expand so the
+  // fresh target is immediately readable. Mirrors the pattern in JobRequestRow.
+  useEffect(() => {
+    if (highlighted) setExpanded(true);
+  }, [highlighted]);
 
   const otherPartyName = isCustomer ? booking.craftsmanName : booking.customerName;
   const otherPartyPhone = isCustomer ? booking.craftsmanPhone : booking.customerPhone;
@@ -29,9 +41,13 @@ export function BookingRow({ booking, isCustomer, onStatusUpdate }: BookingRowPr
   const hasDetails = booking.address || booking.contactPhone || (booking.imageUrls && booking.imageUrls.length > 0) || booking.description;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2" id={`booking-${booking.id}`}>
       <div
-        className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-3.5 cursor-pointer transition-all duration-200 hover:shadow-sm"
+        className={`bg-white dark:bg-stone-800/80 border rounded-[12px] p-3.5 cursor-pointer transition-all duration-200 hover:shadow-sm ${
+          highlighted
+            ? 'border-amber-500 ring-2 ring-amber-500/25'
+            : 'border-[#e8e2d6] dark:border-stone-700/50'
+        }`}
         onClick={() => setExpanded((prev) => !prev)}
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">

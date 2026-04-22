@@ -99,14 +99,33 @@ docker compose up -d
 cd src/CraftNow.API
 dotnet ef database update
 
-# 3. Start API (port 5000)
+# 3. (First-time setup only) Set the admin seed password via user-secrets.
+#    appsettings.Development.json is gitignored and NOT checked in — this
+#    password lives only on your machine. Pick anything ≥6 chars, mixed.
+cd src/CraftNow.API
+dotnet user-secrets set "Admin:InitialPassword" "<your-dev-password>"
+
+# 4. Start API (port 5000)
 cd ../..
 dotnet run --project src/CraftNow.API
 
-# 4. Start frontend (port 3000) — in a new terminal
+# 5. Start frontend (port 3000) — in a new terminal
 cd src/web
 npm run dev
 ```
+
+### Secrets & local dev setup
+
+`appsettings.Development.json` is **gitignored** (was untracked in the H2 security pass). Any real secret belongs in `dotnet user-secrets` or environment variables — never in a committed json file.
+
+| Setting | Dev source | Prod source |
+|---|---|---|
+| `ConnectionStrings:DefaultConnection` | `appsettings.Development.json` (LOCAL-only, matches docker-compose.yml) | `ConnectionStrings__DefaultConnection` env var |
+| `Jwt:Key` | `appsettings.Development.json` (DEV-ONLY placeholder; startup guard refuses in non-Dev env) | `Jwt__Key` env var — must be ≥64 random bytes, base64 |
+| `Admin:InitialPassword` | `dotnet user-secrets` only (not on disk) | `Admin__InitialPassword` env var |
+| `Admin:Email`, `Admin:PhoneNumber` | `appsettings.Development.json` (non-secret) | Env vars or json |
+
+**History caveat.** The repo's git history prior to the H2 pass contains an old `Admin:InitialPassword = "Admin123!"` blob. Anyone with a pre-fix clone can see it. If that password was ever used against a real deployment, rotate the admin account now. Rewriting history is not worth the disruption but can be done with `git filter-repo` if it becomes a concern.
 
 ### URLs
 - Frontend: http://localhost:3000

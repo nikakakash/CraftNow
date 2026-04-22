@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
 import { api } from '@/lib/api';
+import { dateToIso } from '@/lib/utils';
 import { TRADE_KEYS } from '@/lib/constants';
 import { useLanguage } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
@@ -42,7 +43,9 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
         craftsmanId: craftsman.id,
         tradeType,
         description,
-        preferredDate,
+        // M13: backend now requires an ISO-8601 timestamp with offset; the
+        // `<input type="date">` gives us "YYYY-MM-DD", so anchor to midnight UTC.
+        preferredDate: dateToIso(preferredDate) ?? preferredDate,
         address: address || undefined,
         contactPhone: contactPhone ? `+995${contactPhone}` : undefined,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,

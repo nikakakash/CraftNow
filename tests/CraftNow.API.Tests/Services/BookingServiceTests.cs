@@ -478,4 +478,107 @@ public class BookingServiceTests
         result.CustomerName.Should().NotBeNullOrEmpty();
         result.CraftsmanName.Should().NotBeNullOrEmpty();
     }
+
+    // --- H5: booking creation role guards ---
+
+    [Fact]
+    public async Task CreateBookingAsync_SelfBooking_Throws()
+    {
+        // A customer cannot book their own account. Without this guard, the
+        // Booking table ends up with CustomerId == CraftsmanId rows, which
+        // the UI can't represent and every notification about them misfires.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.Add(customer);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var request = new CreateBookingRequest
+        {
+            CraftsmanId = customer.Id, // self
+            TradeType = TradeType.Plumber,
+            Description = "Book myself",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+
+        var act = () => sut.CreateBookingAsync(customer.Id, request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*cannot book yourself*");
+        db.Bookings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateBookingAsync_TargetIsNotCraftsman_Throws()
+    {
+        // Customer A tries to book Customer B as if they were a craftsman.
+        // Must reject — booking only makes sense against Role == Craftsman.
+        using var db = TestDbContextFactory.Create();
+        var customerA = TestDataSeeder.CreateCustomer();
+        var customerB = TestDataSeeder.CreateCustomer();
+        db.Users.AddRange(customerA, customerB);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var request = new CreateBookingRequest
+        {
+            CraftsmanId = customerB.Id,
+            TradeType = TradeType.Plumber,
+            Description = "Whatever",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+
+        var act = () => sut.CreateBookingAsync(customerA.Id, request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*craftsman*");
+    }
+
+    [Fact]
+    public async Task CreateBookingAsync_TargetCraftsmanMissing_Throws()
+    {
+        // If the target doesn't exist at all (stale id in a URL, typo,
+        // deleted account), fail cleanly rather than inserting an orphan row.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.Add(customer);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var request = new CreateBookingRequest
+        {
+            CraftsmanId = Guid.NewGuid(), // doesn't exist
+            TradeType = TradeType.Plumber,
+            Description = "Whatever",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+
+        var act = () => sut.CreateBookingAsync(customer.Id, request);
+
+        await act.Should().ThrowAsync<KeyNotFoundException>();
+    }
+
+    [Fact]
+    public async Task CreateBookingAsync_TargetCraftsmanBanned_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var banned = TestDataSeeder.CreateCraftsman();
+        banned.IsBanned = true;
+        db.Users.AddRange(customer, banned);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var request = new CreateBookingRequest
+        {
+            CraftsmanId = banned.Id,
+            TradeType = TradeType.Plumber,
+            Description = "Whatever",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+
+        var act = () => sut.CreateBookingAsync(customer.Id, request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>();
+    }
 }

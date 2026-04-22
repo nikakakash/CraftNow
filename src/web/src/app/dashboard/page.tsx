@@ -88,12 +88,12 @@ function DashboardContent() {
 
         {isCustomer ? (
           <>
-            {activeTab === 'bookings' && <CustomerBookingsTab />}
+            {activeTab === 'bookings' && <CustomerBookingsTab highlightId={highlightId} />}
             {activeTab === 'jobs' && <CustomerJobsTab highlightId={highlightId} />}
           </>
         ) : (
           <>
-            {activeTab === 'orders' && <CraftsmanOrdersTab />}
+            {activeTab === 'orders' && <CraftsmanOrdersTab highlightId={highlightId} />}
             {activeTab === 'bids' && <CraftsmanBidsTab highlightId={highlightId} />}
           </>
         )}

@@ -850,6 +850,8 @@ const en: TranslationDict = {
       messageSent: 'Message sent',
       sendMessage: 'Message',
       backToMessages: '\u2190 Messages',
+      systemReplyBlocked:
+        "You can't reply to platform notifications here. Use the contact form for support.",
     },
 
     // ===== Email-capture gate (for legacy users who registered without email) =====

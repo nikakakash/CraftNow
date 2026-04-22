@@ -138,12 +138,13 @@ public class PaymentsService : IPaymentsService
 
         if (payment.Booking is not null)
         {
+            // H7: craftsman lands on their Orders tab with the booking highlighted.
             await _notifications.NotifyAsync(
                 userId: payment.Booking.CraftsmanId,
                 type: "payment.refund-requested",
                 title: "Refund requested by customer",
                 body: request.Reason,
-                link: $"/dashboard#booking-{payment.BookingId}",
+                link: $"/dashboard?tab=orders&highlight={payment.BookingId}",
                 metadata: new { paymentId = payment.Id, refundId = refund.Id, amount = request.Amount });
         }
 
@@ -194,7 +195,7 @@ public class PaymentsService : IPaymentsService
                 type: "payment.paid",
                 title: "Payment confirmed",
                 body: $"{payment.Amount} {payment.Currency}",
-                link: $"/dashboard#booking-{payment.BookingId}",
+                link: $"/dashboard?tab=bookings&highlight={payment.BookingId}",
                 metadata: new { paymentId = payment.Id, bookingId = payment.BookingId },
                 alsoEmail: true,
                 emailSubject: "CraftNow — payment confirmed");
@@ -204,7 +205,7 @@ public class PaymentsService : IPaymentsService
                 type: "payment.paid",
                 title: "Customer paid",
                 body: $"{payment.Amount} {payment.Currency}",
-                link: $"/dashboard#booking-{payment.BookingId}",
+                link: $"/dashboard?tab=orders&highlight={payment.BookingId}",
                 metadata: new { paymentId = payment.Id, bookingId = payment.BookingId });
         }
 

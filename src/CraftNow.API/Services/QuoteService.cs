@@ -107,13 +107,16 @@ public class QuoteService : IQuoteService
 
         if (q.Booking?.CustomerId is Guid customerId)
         {
+            // H6: customer lands on the bookings tab, booking highlighted.
+            // No standalone /quotes/[id] page exists — quotes live inside
+            // the booking's detail row.
             await _notifications.NotifyAsync(
                 userId: customerId,
                 type: "quote.sent",
                 title: "You received a new quote",
                 body: $"{q.Title} — {q.Total} {q.Currency}",
-                link: $"/quotes/{q.Id}",
-                metadata: new { quoteId = q.Id, total = q.Total, currency = q.Currency },
+                link: $"/dashboard?tab=bookings&highlight={q.BookingId}",
+                metadata: new { quoteId = q.Id, bookingId = q.BookingId, total = q.Total, currency = q.Currency },
                 alsoEmail: true);
         }
 
@@ -142,8 +145,12 @@ public class QuoteService : IQuoteService
                     type: "quote.accepted",
                     title: "Customer accepted your quote",
                     body: q.Title,
-                    link: $"/quotes/{q.Id}",
-                    metadata: new { quoteId = q.Id });
+                    // Craftsman lands on orders tab with the booking highlighted.
+                    // Falls back to plain /dashboard if the quote isn't tied to a booking.
+                    link: q.BookingId is Guid bId
+                        ? $"/dashboard?tab=orders&highlight={bId}"
+                        : "/dashboard",
+                    metadata: new { quoteId = q.Id, bookingId = q.BookingId });
                 break;
             case QuoteStatus.Rejected when isCustomer:
                 q.Status = QuoteStatus.Rejected;

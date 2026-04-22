@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
 using CraftNow.API.Models.DTOs.Review;
 using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
 
 namespace CraftNow.API.Services;
 
@@ -13,6 +14,18 @@ public class ReviewService : IReviewService
 
     public async Task CreateReviewAsync(Guid reviewerId, Guid craftsmanId, CreateReviewRequest request)
     {
+        // H3: authorization — the reviewer must have a concrete relationship
+        // with the craftsman before a review is allowed. The rule (per the
+        // owner's "lenient" choice): either an Accepted/Completed booking
+        // where the reviewer is the customer, OR an accepted bid on a
+        // JobRequest the reviewer posted. This blocks the trivial review-
+        // fraud attack where an anonymous hostile user posts 1-star reviews.
+        if (!await ReviewerIsAuthorizedAsync(reviewerId, craftsmanId, request))
+        {
+            throw new UnauthorizedAccessException(
+                "You can only review a craftsman after an accepted booking or an accepted bid on one of your jobs.");
+        }
+
         var review = new Review
         {
             Id = Guid.NewGuid(),
@@ -26,6 +39,43 @@ public class ReviewService : IReviewService
 
         _db.Reviews.Add(review);
         await _db.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Verifies that the reviewer has concrete evidence of working with the
+    /// craftsman — one of two paths:
+    ///   (a) BookingId refers to an Accepted/Completed booking the reviewer
+    ///       posted with this craftsman;
+    ///   (b) JobRequestId refers to a job the reviewer posted, where this
+    ///       craftsman's bid was Accepted.
+    /// Both "Accepted" and "Completed" count on bookings because jobs often
+    /// complete informally without the customer explicitly flipping status.
+    /// </summary>
+    private async Task<bool> ReviewerIsAuthorizedAsync(
+        Guid reviewerId, Guid craftsmanId, CreateReviewRequest request)
+    {
+        if (request.BookingId is { } bookingId)
+        {
+            var bookingOk = await _db.Bookings.AnyAsync(b =>
+                b.Id == bookingId &&
+                b.CustomerId == reviewerId &&
+                b.CraftsmanId == craftsmanId &&
+                (b.Status == BookingStatus.Accepted || b.Status == BookingStatus.Completed));
+            if (bookingOk) return true;
+        }
+
+        if (request.JobRequestId is { } jobId)
+        {
+            var jobOk = await _db.JobRequests.AnyAsync(j =>
+                j.Id == jobId &&
+                j.CustomerId == reviewerId &&
+                j.Bids.Any(bid =>
+                    bid.CraftsmanId == craftsmanId &&
+                    bid.Status == BidStatus.Accepted));
+            if (jobOk) return true;
+        }
+
+        return false;
     }
 
     public async Task<List<ReviewDto>> GetReviewsForCraftsmanAsync(Guid craftsmanId)

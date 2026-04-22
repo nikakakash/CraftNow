@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TradeType, UrgencyLevel } from '@/lib/types';
 import { api } from '@/lib/api';
+import { dateToIso } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
 import { TRADE_TO_SLUG } from '@/lib/subcategories';
@@ -63,7 +64,7 @@ export function ServiceRequestForm({
         subCategory: subCategoryName,
         description: description.trim(),
         address: address.trim(),
-        preferredDate: preferredDate || undefined,
+        preferredDate: dateToIso(preferredDate),
         contactPhone: phone.trim() || undefined,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
         urgency: UrgencyLevel.Flexible,

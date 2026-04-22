@@ -4,6 +4,10 @@
     <TargetFramework>net9.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- H2: enables `dotnet user-secrets` so the Admin seed password + any
+         other local secrets stay off disk (and out of git). Generated once;
+         never rotate. See CLAUDE.md "Secrets & local dev setup". -->
+    <UserSecretsId>craftnow-api-dev-secrets-2026</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
