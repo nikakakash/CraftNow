@@ -67,6 +67,14 @@ public class JobRequestService : IJobRequestService
         double? viewerLat = null,
         double? viewerLng = null)
     {
+        // D2: clamp before the query. Endpoint is anonymous, so without this
+        // `?pageSize=99999999` would force EF to materialize tens of millions
+        // of rows across .Include(Customer) + .Include(Bids).ThenInclude(Craftsman),
+        // each with their joins expanded — trivial memory DoS. Sibling services
+        // (CraftsmanService, AdminService) already clamp identically.
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var query = _db.JobRequests
             .Include(j => j.Customer)
             .Include(j => j.Bids).ThenInclude(b => b.Craftsman)

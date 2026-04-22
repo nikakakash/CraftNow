@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
+import { imageUrl } from '@/lib/utils';
 import type { AdminUserDto, PaginatedResponse } from '@/lib/types';
 
 export default function AdminUsersPage() {
@@ -130,8 +131,12 @@ export default function AdminUsersPage() {
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
                         {user.profilePhotoUrl ? (
+                          // D3: route through imageUrl() to enforce the H9
+                          // scheme guard client-side too. Server [SafeUrl]
+                          // already rejects javascript:/data: on write; this
+                          // is belt-and-braces for any legacy row or bypass.
                           <img
-                            src={user.profilePhotoUrl}
+                            src={imageUrl(user.profilePhotoUrl)}
                             alt=""
                             className="w-8 h-8 rounded-full object-cover"
                           />

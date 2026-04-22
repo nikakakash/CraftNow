@@ -76,8 +76,17 @@ public class MessagesController : ControllerBase
     public async Task<ActionResult> MarkAsRead(Guid conversationId)
     {
         var userId = GetUserId();
-        await _messageService.MarkAsReadAsync(conversationId, userId);
-        return Ok();
+        // D1: only participants may mark read. Outsiders get 403 so we don't
+        // let callers flip other users' unread state or use this endpoint as
+        // a conversation-ID enumeration oracle.
+        var result = await _messageService.MarkAsReadAsync(conversationId, userId);
+        return result switch
+        {
+            IMessageService.MarkAsReadResult.Ok => Ok(),
+            IMessageService.MarkAsReadResult.NotFound => NotFound(),
+            IMessageService.MarkAsReadResult.Forbidden => Forbid(),
+            _ => StatusCode(500),
+        };
     }
 
     private Guid GetUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);

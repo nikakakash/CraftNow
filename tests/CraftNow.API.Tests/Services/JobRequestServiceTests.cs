@@ -270,6 +270,54 @@ public class JobRequestServiceTests
     }
 
     [Fact]
+    public async Task GetOpenJobRequestsAsync_PageSizeExceedsCap_ClampsToMax()
+    {
+        // D2: the endpoint is public and previously honored arbitrary pageSize
+        // values — a `?pageSize=9999999` request would materialize tens of
+        // millions of rows via the Customer/Bids/Craftsman includes. Service
+        // now clamps to [1, 100]; verify the response reports the clamped value.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.Add(customer);
+        await db.SaveChangesAsync();
+        // Seed enough rows that we'd notice the clamp: 3 is enough for the
+        // PageSize echo, we don't need to actually fill 100+.
+        for (var i = 0; i < 3; i++)
+        {
+            db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id));
+        }
+        await db.SaveChangesAsync();
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+
+        // Act
+        var result = await sut.GetOpenJobRequestsAsync(pageSize: 9_999_999);
+
+        // Assert
+        result.PageSize.Should().Be(100);
+        result.Items.Count.Should().BeLessOrEqualTo(100);
+    }
+
+    [Fact]
+    public async Task GetOpenJobRequestsAsync_PageSizeBelowOne_ClampsToOne()
+    {
+        // D2: symmetric clamp on the low end so negative / zero inputs don't
+        // break the Skip/Take arithmetic or return zero pages of data.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.Add(customer);
+        await db.SaveChangesAsync();
+        db.JobRequests.Add(TestDataSeeder.CreateJobRequest(customer.Id));
+        await db.SaveChangesAsync();
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+
+        // Act
+        var result = await sut.GetOpenJobRequestsAsync(pageSize: 0);
+
+        // Assert
+        result.PageSize.Should().Be(1);
+    }
+
+    [Fact]
     public async Task GetOpenJobRequestsAsync_IncludesBids()
     {
         // Arrange

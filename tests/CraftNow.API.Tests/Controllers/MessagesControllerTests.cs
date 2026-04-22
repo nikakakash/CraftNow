@@ -124,11 +124,12 @@ public class MessagesControllerTests
     }
 
     [Fact]
-    public async Task MarkAsRead_ReturnsOk()
+    public async Task MarkAsRead_Participant_ReturnsOk()
     {
         // Arrange
         var conversationId = Guid.NewGuid();
-        _messageService.Setup(s => s.MarkAsReadAsync(conversationId, _userId)).Returns(Task.CompletedTask);
+        _messageService.Setup(s => s.MarkAsReadAsync(conversationId, _userId))
+            .ReturnsAsync(IMessageService.MarkAsReadResult.Ok);
 
         // Act
         var result = await _controller.MarkAsRead(conversationId);
@@ -136,6 +137,35 @@ public class MessagesControllerTests
         // Assert
         result.Should().BeOfType<OkResult>();
         _messageService.Verify(s => s.MarkAsReadAsync(conversationId, _userId), Times.Once);
+    }
+
+    [Fact]
+    public async Task MarkAsRead_NotAParticipant_Returns403()
+    {
+        // D1: the controller translates the service's Forbidden enum into
+        // HTTP 403. ForbidResult is the framework's representation; ASP.NET
+        // emits 403 when the user is authenticated (which they are — see
+        // the [Authorize] on the controller + SetUserClaims in this fixture).
+        var conversationId = Guid.NewGuid();
+        _messageService.Setup(s => s.MarkAsReadAsync(conversationId, _userId))
+            .ReturnsAsync(IMessageService.MarkAsReadResult.Forbidden);
+
+        var result = await _controller.MarkAsRead(conversationId);
+
+        result.Should().BeOfType<ForbidResult>();
+    }
+
+    [Fact]
+    public async Task MarkAsRead_NonexistentConversation_Returns404()
+    {
+        // D1: NotFound for unknown IDs rather than silently succeeding.
+        var conversationId = Guid.NewGuid();
+        _messageService.Setup(s => s.MarkAsReadAsync(conversationId, _userId))
+            .ReturnsAsync(IMessageService.MarkAsReadResult.NotFound);
+
+        var result = await _controller.MarkAsRead(conversationId);
+
+        result.Should().BeOfType<NotFoundResult>();
     }
 
     [Fact]

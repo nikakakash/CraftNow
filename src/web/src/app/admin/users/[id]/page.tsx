@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import type { AdminUserDto, CustomerCrmDto } from '@/lib/types';
-import { formatGEL } from '@/lib/utils';
+import { formatGEL, imageUrl } from '@/lib/utils';
 
 export default function AdminUserDetailPage() {
   const { t } = useLanguage();
@@ -128,8 +128,9 @@ export default function AdminUserDetailPage() {
           {/* Avatar */}
           <div className="shrink-0">
             {user.profilePhotoUrl ? (
+              // D3: same H9 belt-and-braces as the users list page.
               <img
-                src={user.profilePhotoUrl}
+                src={imageUrl(user.profilePhotoUrl)}
                 alt=""
                 className="w-24 h-24 rounded-full object-cover border-2 border-amber-500/30"
               />

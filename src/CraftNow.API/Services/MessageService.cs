@@ -132,11 +132,26 @@ public class MessageService : IMessageService
         };
     }
 
-    public async Task MarkAsReadAsync(Guid conversationId, Guid userId)
+    public async Task<IMessageService.MarkAsReadResult> MarkAsReadAsync(Guid conversationId, Guid userId)
     {
+        // D1: validate the caller is actually a participant. Without this,
+        // user C could call MarkAsRead on conversation A↔B and the filter
+        // `SenderId != C` would match every unread message in that conversation
+        // (since C is in neither role), flipping B's unread badge to zero
+        // without B ever having seen the message. Low-impact griefing + a
+        // conversation-ID enumeration oracle — both closed here.
+        var conversation = await _db.Conversations
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == conversationId);
+        if (conversation is null)
+            return IMessageService.MarkAsReadResult.NotFound;
+        if (conversation.User1Id != userId && conversation.User2Id != userId)
+            return IMessageService.MarkAsReadResult.Forbidden;
+
         await _db.Messages
             .Where(m => m.ConversationId == conversationId && m.SenderId != userId && !m.IsRead)
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
+        return IMessageService.MarkAsReadResult.Ok;
     }
 
     public async Task<int> GetUnreadCountAsync(Guid userId)

@@ -472,7 +472,7 @@ Extensions of existing page namespaces (e.g. the Phase 6 additions to `craftsman
 
 ### Security Posture (post-audit)
 
-The full-stack security audit ran across Waves 1–4 (9 HIGH, 22 MEDIUM, 12 LOW findings, all addressed except M6 above — see `docs/` or ask the owner for the inventory). Highlights of what's now baked in:
+The full-stack security audit ran across Waves 1–4 (9 HIGH, 22 MEDIUM, 12 LOW findings, all addressed except M6 above — see `docs/` or ask the owner for the inventory). A follow-up delta sweep caught 4 more (D1–D4), now also closed. Highlights of what's baked in:
 
 **Authentication / session**
 - Admin seed password comes from `dotnet user-secrets` (not disk). `appsettings.Development.json` is gitignored; startup guard (`Program.cs`) refuses any `Jwt:Key` starting with `DEV-` outside Development env (H2).
@@ -481,14 +481,20 @@ The full-stack security audit ran across Waves 1–4 (9 HIGH, 22 MEDIUM, 12 LOW 
 - Login page routes every `?redirect=` through `isSafeRedirect()` (relative same-origin only, blocks `https://evil.com` and protocol-relative `//evil.com`) — H8.
 - Rate-limit policies in `Infrastructure/Startup/AddCraftNowRateLimits.cs`: `auth`, `register`, `upload`, `messaging`, `public-read`. `/craftsmen/map` and other anonymous scrapable endpoints are on `public-read` (M2–M4).
 
+**Authorization / IDOR**
+- Chat `MarkAsRead` enforces conversation membership — outsiders get 403 rather than silently flipping read-state or enumerating conversation IDs via side-effect timing (D1). Applies to both REST and SignalR paths.
+- Payment, Quote, Referral, Availability, Favorite, Notification, Admin, Bookings, JobRequests services all scope writes to `CurrentUserId` or verify dual-party participation.
+
 **Input validation**
-- Every money DTO uses `[Range(0, 999_999)]`; every bio/message uses `[MaxLength]`; URL-array fields use `[MaxCount(N)]` + `[SafeUrl]` (M1). `SafeUrl` rejects non-http(s) schemes server-side, mirrored client-side by `imageUrl()` (H9).
+- Every money DTO uses `[Range(0, 999_999)]`; every bio/message uses `[MaxLength]`; URL-array fields use `[MaxCount(N)]` + `[SafeUrl]` (M1). `SafeUrl` rejects non-http(s) schemes server-side, mirrored client-side by `imageUrl()` on every `<img src>` site (H9 + D3).
 - Booking creation asserts `craftsmanId != customerId` and target role == Craftsman (H5).
 - Reviews require a matching completed Booking or accepted JobRequest bid; unique `(reviewerId, bookingId)` prevents duplicates (H3).
 - Bid acceptance is atomic: `JobRequest.RowVersion` + transaction + `StateMachines.CanTransition` guard; idempotent controller on the same bidId (H4 + M10).
+- Pagination clamping: every paginated read endpoint (`CraftsmanService`, `AdminService`, `JobRequestService`, `NotificationService`) hard-caps `pageSize` — trivial memory-DoS via `?pageSize=99999999` is closed (D2).
 
 **CORS / headers**
 - CORS: explicit `WithMethods` + `WithHeaders` lists instead of `AllowAny*` (M20). Origins come from `Cors:AllowedOrigins` config. For production, set that env var to your real frontend origins — not `*`.
+- Security-headers middleware in `Infrastructure/Startup/UseCraftNowSecurityHeaders.cs` emits `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (geolocation/mic/cam off), `X-Permitted-Cross-Domain-Policies: none`, and `Content-Security-Policy` (D4). The CSP is intentionally permissive on `script-src` to accommodate Next.js hydration; tighter nonce-based CSP is a deferred follow-up (see comment in file).
 
 **Other**
 - File uploads: 5MB cap, magic-byte sniffed (not just extension), allowed types jpg/jpeg/png/webp/pdf (already solid pre-audit; noted here for completeness).

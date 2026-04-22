@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { api } from '@/lib/api';
 import type { CraftsmanMapPin, TradeType } from '@/lib/types';
 import { TRADE_KEYS } from '@/lib/constants';
+import { imageUrl } from '@/lib/utils';
 import { useLanguage } from '@/lib/i18n';
 
 // Default center if the customer declines geolocation. Tbilisi center.
@@ -187,9 +188,12 @@ export function CraftsmenMap({ trade, verifiedOnly, availableOnly }: Props) {
               <div className="min-w-[200px]">
                 <div className="flex items-center gap-2 mb-2">
                   {pin.profilePhotoUrl && (
+                    // D3: imageUrl() enforces the H9 scheme guard (refuses
+                    // javascript:/data:/protocol-relative) in case the map
+                    // API ever returns a legacy or crafted photo URL.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={pin.profilePhotoUrl}
+                      src={imageUrl(pin.profilePhotoUrl)}
                       alt=""
                       className="w-10 h-10 rounded-full object-cover border border-stone-200"
                     />

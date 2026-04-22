@@ -279,7 +279,9 @@ public class MessageServiceTests
     }
 
     // 11 - MarkAsReadAsync uses ExecuteUpdateAsync which is not supported by InMemory provider.
-    // We test the conceptual behavior by verifying the method does not throw when there are no messages.
+    // For the participant path we verify the method reaches the write (throws
+    // InvalidOperationException from InMemory) rather than short-circuiting on
+    // the D1 membership guard.
     [Fact]
     public async Task MarkAsReadAsync_MarksMessagesAsRead()
     {
@@ -293,13 +295,10 @@ public class MessageServiceTests
         await db.SaveChangesAsync();
         var sut = new MessageService(db);
 
-        // Act & Assert - ExecuteUpdateAsync is not supported by InMemory,
-        // so we verify the method signature exists and can be invoked.
-        // In integration tests with a real DB, this would mark messages as read.
+        // Act & Assert - user1 IS a participant; the D1 guard returns Ok and
+        // execution proceeds to ExecuteUpdateAsync, which InMemory can't
+        // translate. The exception proves the happy path reaches the write.
         Func<Task> act = () => sut.MarkAsReadAsync(conv.Id, user1.Id);
-
-        // ExecuteUpdateAsync throws InvalidOperationException on InMemory provider
-        // This validates the method exists and is callable
         await act.Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -325,6 +324,51 @@ public class MessageServiceTests
         // Act & Assert - ExecuteUpdateAsync not supported on InMemory
         Func<Task> act = () => sut.MarkAsReadAsync(conv.Id, user1.Id);
         await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    // D1: the interesting paths — non-participant and nonexistent conversation —
+    // both short-circuit BEFORE ExecuteUpdateAsync, so they work on InMemory.
+    [Fact]
+    public async Task MarkAsReadAsync_NotAParticipant_ReturnsForbiddenAndDoesNotWrite()
+    {
+        // Arrange: user1 + user2 chat; outsider tries to mark it read.
+        using var db = TestDbContextFactory.Create();
+        var (user1, user2) = CreateOrderedUsers();
+        var outsider = TestDataSeeder.CreateCustomer(firstName: "Mallory", lastName: "Outsider");
+        db.Users.AddRange(user1, user2, outsider);
+
+        var conv = CreateConversation(user1.Id, user2.Id);
+        db.Conversations.Add(conv);
+        db.Messages.Add(CreateMessage(conv.Id, user1.Id, "private", isRead: false));
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        // Act
+        var result = await sut.MarkAsReadAsync(conv.Id, outsider.Id);
+
+        // Assert
+        result.Should().Be(IMessageService.MarkAsReadResult.Forbidden);
+        // The message stays unread — the early return prevents the write.
+        var message = db.Messages.Single();
+        message.IsRead.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task MarkAsReadAsync_NonexistentConversation_ReturnsNotFound()
+    {
+        // D1: guard returns NotFound before reaching ExecuteUpdateAsync, so
+        // this works cleanly on InMemory and documents the 404 path.
+        using var db = TestDbContextFactory.Create();
+        var user = TestDataSeeder.CreateCustomer();
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        // Act
+        var result = await sut.MarkAsReadAsync(Guid.NewGuid(), user.Id);
+
+        // Assert
+        result.Should().Be(IMessageService.MarkAsReadResult.NotFound);
     }
 
     // 13

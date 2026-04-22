@@ -40,6 +40,10 @@ public class ChatHub : Hub
         var userId = Context.User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (userId is null) return;
 
-        await _messageService.MarkAsReadAsync(Guid.Parse(conversationId), Guid.Parse(userId));
+        // D1: silent-return on NotFound/Forbidden. The REST endpoint surfaces
+        // 403/404 for better client UX; the hub method is fire-and-forget
+        // from the caller's perspective (no return value), and throwing from
+        // here terminates the SignalR connection. Discarding is the right call.
+        _ = await _messageService.MarkAsReadAsync(Guid.Parse(conversationId), Guid.Parse(userId));
     }
 }
