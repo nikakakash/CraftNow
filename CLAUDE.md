@@ -43,6 +43,13 @@ CraftNow/
 │   │   ├── Services/               # Business logic layer
 │   │   ├── Data/                   # ApplicationDbContext
 │   │   ├── Migrations/             # EF Core migrations
+│   │   ├── Infrastructure/         # Cross-cutting wiring
+│   │   │   ├── Startup/            # AddCraftNow* extensions (auth, cors, rate limits, seed, security headers)
+│   │   │   ├── Validation/         # Custom DataAnnotations (SafeUrl, MaxCount)
+│   │   │   ├── Security/           # Ban enforcement middleware etc.
+│   │   │   ├── Geocoding/          # MapCoordJitter (~250m privacy snap)
+│   │   │   ├── Email/, Payments/, Storage/, Seeding/, ErrorHandling/
+│   │   │   └── StateMachines.cs    # Booking / JobRequest / Bid transition guards
 │   │   ├── Properties/             # launchSettings.json
 │   │   └── wwwroot/uploads/        # File storage (profiles/, jobs/, portfolio/, verifications/)
 │   └── web/                        # Frontend (Next.js)
@@ -59,23 +66,30 @@ CraftNow/
 │           │   ├── settings/       # User settings
 │           │   └── (about, faq, contact, terms, privacy)
 │           ├── components/
-│           │   ├── layout/         # Navbar, Footer, MobileMenu
-│           │   ├── ui/             # Button, Input, GlassCard, Modal, etc.
-│           │   ├── craftsmen/      # CraftsmanCard, TradeFilter, BookingForm
+│           │   ├── layout/         # Navbar, FooterCn (active), Footer (legacy), MobileMenu, NotificationBell, PresenceToggle
+│           │   ├── ui/             # Button, Input, GlassCard, Modal, etc. (restyled to hairline editorial look)
+│           │   ├── editorial/      # Redesigned primitives — Kicker, SectionHead, Photo, Stars, Ornament, SearchInput, Chip, CraftsmanCard, ProRow, LiveTicker, Reveal
+│           │   ├── craftsmen/      # CraftsmanCard (legacy, still used by /favorites), TradeFilter, BookingForm
 │           │   ├── jobs/           # JobRequestCard, BidCard, BidForm
 │           │   ├── dashboard/      # BookingRow, JobRequestRow, StatsOverview
 │           │   └── services/       # ServiceRequestForm
 │           └── lib/
-│               ├── api.ts          # Centralized API client
+│               ├── api.ts          # Centralized API client + AUTH_EXPIRED_EVENT / AUTH_LOGOUT_EVENT
 │               ├── types.ts        # TypeScript interfaces + enums
 │               ├── constants.ts    # Trade labels, status colors, etc.
 │               ├── subcategories.ts # Static subcategory catalog (per-trade, with Tbilisi GEL price ranges)
-│               ├── utils.ts        # formatGEL, timeAgo, imageUrl, etc.
-│               ├── auth-context.tsx # JWT auth context
-│               ├── chat-context.tsx # SignalR messaging context
-│               └── i18n/           # Bilingual translations (ka/en)
+│               ├── utils.ts        # formatGEL, timeAgo, imageUrl, getInitials, isSafeRedirect, etc.
+│               ├── trade-search.ts # Keyword → TradeType resolver for hero search
+│               ├── theme-context.tsx     # Light/dark theme provider
+│               ├── auth-context.tsx      # JWT auth context
+│               ├── chat-context.tsx      # SignalR messaging + notification context
+│               ├── presence-context.tsx  # Craftsman heartbeat / beforeunload beacon
+│               ├── craftsman-presence-cache.ts  # LocalStorage cache for own presence mode
+│               └── i18n/                 # Trilingual dicts (ka primary, en secondary, ru falls through to en)
 ├── tests/
-│   └── CraftNow.API.Tests/        # 222 unit tests
+│   └── CraftNow.API.Tests/        # 307 unit tests (xUnit + FluentAssertions + Moq + EF InMemory)
+├── cn/                             # Legacy redesign prototypes — do NOT import at runtime
+├── docs/                           # Long-form design notes
 ├── docker-compose.yml              # PostgreSQL 16
 └── CLAUDE.md                       # This file
 ```
@@ -172,9 +186,9 @@ dotnet test tests/CraftNow.API.Tests
 | Craftsman | Accepts bookings, bids on jobs | Dashboard with stats, portfolio, verification |
 | Admin | Platform management | /admin/* — full CRUD on users, bookings, jobs, reviews. Verify/ban users. One-way messaging to users. |
 
-**Admin login:** Seeded on first startup. Credentials in appsettings.json (do NOT hardcode in CLAUDE.md). Check Program.cs for seed logic.
+**Admin login:** Seeded on first startup by `Infrastructure/Startup/SeedCraftNow.cs`. Email + phone come from `appsettings.Development.json` (non-secret); the initial password comes from `dotnet user-secrets` (see the **Secrets & local dev setup** section above — H2 moved it off disk). If the secret is missing the seeder logs a clear error and exits rather than falling back to a hardcoded default.
 
-**Admin messaging is one-way:** Admin can message users (verification decisions, warnings). Users cannot message admin — they use /contact form instead.
+**Admin messaging is one-way:** Admin can message users (verification decisions, warnings, announcements). Platform-generated admin notifications carry `Message.IsSystem = true` so the chat UI renders them with distinct styling and suppresses the reply composer (M11). Regular users cannot initiate a chat with an admin — they use /contact form instead.
 
 ---
 
@@ -200,9 +214,10 @@ Short-lived access tokens + long-lived rotating refresh tokens. Users never see 
 
 ### Security posture (why short + rotating)
 
-- Leaked access token → attacker has ≤60 min, not 7 days.
+- Leaked access token → attacker has ≤60 min, not 7 days. Password change additionally rotates Identity's `SecurityStamp`, which is embedded in the JWT as the `ssv` claim and checked on every request by `AddCraftNowAuth`'s `OnTokenValidated` hook — so the attacker's token dies on the **next request** after the owner resets their password, not up to 60 min later (M15).
 - Leaked refresh token → still single-use; next legitimate refresh revokes the attacker's copy automatically.
-- Password change → `RevokeAllForUserAsync` kills every outstanding refresh token (see `AuthService.ChangePasswordAsync`). Access tokens still live up to 60 min but can't renew.
+- Password change → `RevokeAllForUserAsync` kills every outstanding refresh token (see `AuthService.ChangePasswordAsync`) AND bumps `SecurityStamp` via Identity, invalidating every outstanding access token on next use.
+- Password reset → same as password change: all refresh tokens revoked, `SecurityStamp` rotated.
 - Ban → `BanEnforcementMiddleware` checks `IsBanned` on every request + revokes refresh tokens immediately (see `AdminController.UpdateUser`). Access tokens valid for ≤60 min; no stale access past that.
 
 ### Endpoints
@@ -219,7 +234,8 @@ Short-lived access tokens + long-lived rotating refresh tokens. Users never see 
 If you touch JWT claims, `Jwt:Key`, access-token lifetime, or the refresh endpoint, also:
 1. Bump every existing user's sessions by revoking all refresh tokens (they'll silently log in next time if they have a password manager).
 2. Update `decodeToken` in `auth-context.tsx` if claim names changed.
-3. Update this section so the next maintainer isn't guessing.
+3. Keep the `ssv` claim populated from `user.SecurityStamp` — dropping it will either lock everyone out (if the `OnTokenValidated` hook still runs) or silently remove the post-reset exposure-window protection (if the hook is also removed). Removing both is a security regression.
+4. Update this section so the next maintainer isn't guessing.
 
 ---
 
@@ -264,19 +280,28 @@ If you touch JWT claims, `Jwt:Key`, access-token lifetime, or the refresh endpoi
 - `'use client'` on any component with hooks, state, or event handlers
 - API calls: use `api.{namespace}.{method}()` from `lib/api.ts` — never raw fetch
 - Auth: `useAuth()` hook — provides user, token, login, register, logout, isAdmin
-- i18n: `useLanguage()` hook — `t('key.path')` for all UI text. NEVER hardcode Georgian strings in JSX.
-- Images: always use `imageUrl(url)` from utils — prepends API host for relative paths
-- Dates: always use `formatDate(iso)` or `timeAgo(iso, locale)` — handles UTC normalization
+- i18n: `useLanguage()` hook — `t('key.path')` for all UI text. NEVER hardcode Georgian / Russian strings in JSX. If a key is missing `t()` returns the key itself as a fallback, so don't rely on `t('x') !== 'x'` checks — add the key to all dicts instead.
+- Images: always use `imageUrl(url)` from utils — prepends API host for relative paths and refuses non-http(s) schemes (H9).
+- Redirects: use `isSafeRedirect()` from utils before calling `router.push()` on any query-param-derived URL (H8 open-redirect guard).
+- Dates: always use `formatDate(iso)` or `timeAgo(iso, locale)` — handles UTC normalization. For DTOs that cross the wire use `DateTimeOffset` not `DateTime` (M13 timezone fix).
 - Design system: warm light theme (cream `#FFFDF7` + stone palette + amber `#f59e0b` accents) with a dark-mode toggle (stone-950 / stone-800 / amber on dark). Managed via `ThemeProvider` in `lib/theme-context.tsx` + Tailwind `dark:` variant classes. NO glassmorphism — that design was removed. Icons are Lucide (`lucide-react`), NOT emoji.
-- All text must be bilingual — add keys to `lib/i18n/translations.ts` in BOTH `ka` and `en` sections.
+- All text must be at minimum ka + en — add keys to **both** `lib/i18n/dicts/ka.ts` and `lib/i18n/dicts/en.ts`. Russian (`dicts/ru.ts`) is optional; missing ru keys fall through to en via the resolver in `language-context.tsx`. New editorial-redesign copy lives under the `cn.*` namespace.
 - New pages for craftsmen browsing, jobs, etc. need `Suspense` wrapper if using `useSearchParams()`
+- Logout: the `logout()` function in `auth-context.tsx` dispatches an `AUTH_LOGOUT_EVENT` on window. Per-session caches (chat unread counts, notification list, presence heartbeat) listen for it and wipe themselves so user B logging in on the same device doesn't inherit user A's state (M19).
 
 ### Translations Pattern
+
+Dicts live in `src/web/src/lib/i18n/dicts/{ka,en,ru}.ts` — one file per locale, same shape. `translations.ts` just re-exports them. Adding a key means editing **both** `ka.ts` and `en.ts` (ru is optional — falls through to en).
+
 ```typescript
-// In translations.ts (BOTH ka and en sections):
+// In src/web/src/lib/i18n/dicts/ka.ts:
 sectionName: {
-  keyName: 'Georgian text here',  // ka
-  keyName: 'English text here',   // en
+  keyName: 'ქართული ტექსტი აქ',
+}
+
+// In src/web/src/lib/i18n/dicts/en.ts:
+sectionName: {
+  keyName: 'English text here',
 }
 
 // In components:
@@ -291,15 +316,16 @@ const { t } = useLanguage();
 - To add a new subcategory: add to SUBCATEGORIES + add translations + add price
 
 ### Adding New Trades
-No DB migration needed — trades are enum values stored in the comma-joined `Trades` column. Checklist of every place to update (missing any breaks type-exhaustiveness):
+No DB migration needed — trades are stored as native Postgres `int[]` on `AspNetUsers.TradeIds` with a GIN index, and EF Core translates `.Contains()` to `= ANY(...)` so filtering is server-side. Checklist of every place to update (missing any breaks type-exhaustiveness):
 
 1. **Backend enum:** `src/CraftNow.API/Models/Enums/TradeType.cs`
 2. **Frontend enum mirror:** `src/web/src/lib/types.ts` — must match backend exactly
 3. **`src/web/src/lib/constants.ts`:** add entry to ALL of these records — `TRADE_LABELS`, `TRADE_ICON_NAMES`, `TRADE_ICON_COLORS`, `TRADE_BANNER_COLORS`, `TRADE_ICONS` (emoji fallback), `TRADE_KEYS`, and append to `ALL_TRADES`
 4. **`src/web/src/lib/subcategories.ts`:** add `SUBCATEGORIES[TradeType.X]` entry + `TRADE_SLUGS`, `TRADE_TO_SLUG`, `TRADE_HERO_GRADIENTS`
-5. **`src/web/src/components/ui/TradeIcon.tsx`:** import Lucide icon and add to `TRADE_LUCIDE_ICONS`
-6. **`src/web/src/lib/i18n/translations.ts`:** add entries in BOTH `ka` and `en` blocks across `trades`, `tradeDescriptions`, `subDescriptions`, and `subcategories` objects
-7. **`src/web/src/app/admin/jobs/page.tsx`:** has a hardcoded `TRADES` array (does NOT use `ALL_TRADES`) — append there too
+5. **`src/web/src/lib/trade-search.ts`:** add keyword aliases so the hero search resolves plain-language queries to the new trade
+6. **`src/web/src/components/ui/TradeIcon.tsx`:** import Lucide icon and add to `TRADE_LUCIDE_ICONS`
+7. **`src/web/src/lib/i18n/dicts/ka.ts` + `dicts/en.ts`:** add entries across `trades`, `tradeDescriptions`, `subDescriptions`, and `subcategories` objects (ru optional)
+8. **`src/web/src/app/admin/jobs/page.tsx`:** has a hardcoded `TRADES` array (does NOT use `ALL_TRADES`) — append there too
 
 ---
 
@@ -348,9 +374,9 @@ the root-level `/cn/` reference folder in `.gitignore`.)
 | `Stars.tsx` | 5 SVG stars, accent filled / current faded |
 | `Ornament.tsx` | 80×16 SVG ring-divider (two hairlines + ringed dot) |
 | `LiveTicker.tsx` | Rotating 3.2s one-liner with pulsing green dot |
-| `SearchInput.tsx` | Pill hairline search with submit arrow |
+| `SearchInput.tsx` | Pill hairline search with submit arrow (100-char maxLength, M21) |
 | `Chip.tsx` | Filter pill, `active` state inverts to ink bg |
-| `CraftsmanCardCn.tsx` | Portrait craftsman card (4:5 photo, verified/available badges) |
+| `CraftsmanCard.tsx` | Portrait craftsman card (4:5 photo, verified/available badges). Was `CraftsmanCardCn.tsx` — renamed in the L1 sweep. The legacy `components/craftsmen/CraftsmanCard.tsx` is a different component kept for /favorites (which needs heart-toggle UI) — import one or the other deliberately. |
 | `ProRow.tsx` | List-view craftsman row, hairline-bordered, columns collapse when data absent |
 
 ### Restyled shared UI primitives
@@ -397,11 +423,16 @@ Extensions of existing page namespaces (e.g. the Phase 6 additions to `craftsman
 
 ## Testing
 
-- xUnit + FluentAssertions + Moq + EF InMemory
-- InMemory EF Core for service tests, Moq for controller tests
-- Test helpers: `TestDbContextFactory.Create()`, `TestDataSeeder.*`, `ControllerTestHelper.SetUserClaims()`
-- Pattern: `MethodName_Scenario_ExpectedResult`
-- **Test-update rule (see also Coding Conventions → Backend):** every backend change must be accompanied by matching test updates in the same change. This includes: new service methods → add tests; changed signatures/fields → fix existing tests; new DTO validation → add boundary tests; new controller endpoint → add at least happy-path + auth-failure tests. Run `dotnet test tests/CraftNow.API.Tests` before considering a backend task complete.
+- xUnit + FluentAssertions + Moq + EF InMemory. **Current count: 307 tests, all green.** Run: `dotnet test tests/CraftNow.API.Tests`.
+- InMemory EF Core for service tests, Moq (`Mock<UserManager<ApplicationUser>>` etc.) for Identity-dependent paths, Moq for controllers that need claims.
+- Test helpers:
+  - `TestDbContextFactory.Create()` — fresh InMemory DbContext per test
+  - `TestDataSeeder.*` — pre-built users / bookings / jobs / reviews
+  - `ControllerTestHelper.SetUserClaims()` — stamps a HttpContext.User onto a controller
+  - `Validation/DataAnnotationsRunner` — runs `[Validate]` attributes against a DTO so you can assert exact boundary behavior (used heavily by the M1 DTO-bounds tests)
+- Pattern: `MethodName_Scenario_ExpectedResult`. Example: `RegisterAsync_JwtIncludesSecurityStampClaim`, `UpdateBookingStatusAsync_CompletedToCancelled_ReturnsInvalidOperation`.
+- **InMemory limitation you will hit:** `ExecuteUpdateAsync`, raw SQL, and any `FromSqlRaw`/`ExecuteSqlRaw` require a relational provider and throw at test time. Services that want to use them need either (a) a code path that still works with SaveChanges for testing, or (b) a separate Testcontainers-Postgres integration test. See `CraftsmanService.UpdatePresenceAsync` for the documented trade-off (M6).
+- **Test-update rule (see also Coding Conventions → Backend):** every backend change must be accompanied by matching test updates in the same change. This includes: new service methods → add tests; changed signatures/fields → fix existing tests; new DTO validation → add boundary tests; new controller endpoint → add at least happy-path + auth-failure tests; new state-machine transition in `StateMachines.cs` → add allowed + rejected cases. A red test suite is treated as a failing build.
 
 ---
 
@@ -418,13 +449,11 @@ Extensions of existing page namespaces (e.g. the Phase 6 additions to `craftsman
 
 ## Known Issues & Technical Debt
 
-### Bugs
-- White dropdown styling on some admin pages — native `<select>` options don't fully respect dark theme in all browsers
-- `AgentDebugLog` code in AuthService.cs and AuthController.cs — leftover debug logging from a previous session, should be removed
-- `debug-458be9.log` in project root — delete this file
+### Bugs (outstanding)
+- White dropdown styling on some admin pages — native `<select>` options don't fully respect dark theme in all browsers. Known cascade from the editorial redesign; the admin panel is explicitly out of scope for that redesign.
 
 ### Missing Features (Planned)
-- Email notifications (Brevo/SMTP integration)
+- Email notifications (Brevo/SMTP integration) — backend hooks exist; provider not wired
 - Payment processing (BOG iPay / TBC Pay)
 - Mobile app (React Native wrapper)
 - Repeat booking ("Book again" button)
@@ -432,20 +461,41 @@ Extensions of existing page namespaces (e.g. the Phase 6 additions to `craftsman
 - Craftsman badges (Top Rated, Fast Responder)
 
 ### Technical Debt
-- N+1 query in CraftsmanService.GetCraftsmenAsync — loops through craftsmen, queries reviews per craftsman
-- No pagination on some admin endpoints
-- No rate limiting on API
-- No soft deletes — hard deletes only
-- JWT doesn't include craftsman-specific claims (trades, verified status)
-- The `Trades` value converter (List<TradeType> → comma string) doesn't support `Contains()` in LINQ-to-SQL — filtering happens client-side after fetch
-- Test coverage gap: ChatHub not unit tested (requires integration test setup)
-- SignalR connection tracking uses static Dictionary — works for single server only
+- `OnlineUntil` heartbeat race (M6): two rapid presence POSTs in the same ~100ms window can overwrite each other's coord update. Impact is minor (later write wins, TTL still extends). The proper fix is `ExecuteUpdateAsync` with a single `UPDATE` — but that API requires a relational provider, and our test suite uses EF InMemory. Options documented at the patched site in `CraftsmanService.UpdatePresenceAsync`. Cheap mitigation if it matters: add `[ConcurrencyCheck]` on `OnlineUntil`.
+- No pagination on some admin endpoints (deferred with the admin-panel redesign).
+- No soft deletes for most entities — hard delete only (except ApplicationUser, which has `IsDeleted`).
+- JWT doesn't include craftsman-specific claims (trades, verified status). `ssv` (SecurityStamp) is included (M15); other claims still require a DB round-trip.
+- Test coverage gap: ChatHub not unit tested (requires integration test setup with Testcontainers or similar).
+- SignalR connection tracking uses a static `Dictionary<Guid, string>` — works for a single server only. Move to Redis-backed user-tracker when horizontal scaling becomes a real concern.
+- No scheduled cleanup job for expired `OnlineUntil` rows (map query filters them out; nightly batch would just keep the table tidy).
+- i18n: `t()` returns the key string as a fallback when a translation is missing. Means typos silently render the key path in the UI — add dicts for every key you `t()` against.
 
-### Security Notes
-- Admin credentials are seeded in Program.cs — change password after first login
-- File uploads limited to 5MB, allowed types: jpg/jpeg/png/webp/pdf
-- CORS restricted to localhost:3000 — update for production
-- Banned users are blocked at login. Existing access tokens stay valid up to 60 min; their refresh tokens are revoked immediately so they can't renew. `BanEnforcementMiddleware` additionally rejects every authenticated request from a banned user within a few seconds (memory cache TTL).
+### Security Posture (post-audit)
+
+The full-stack security audit ran across Waves 1–4 (9 HIGH, 22 MEDIUM, 12 LOW findings, all addressed except M6 above — see `docs/` or ask the owner for the inventory). Highlights of what's now baked in:
+
+**Authentication / session**
+- Admin seed password comes from `dotnet user-secrets` (not disk). `appsettings.Development.json` is gitignored; startup guard (`Program.cs`) refuses any `Jwt:Key` starting with `DEV-` outside Development env (H2).
+- ASP.NET Identity `RequireUniqueEmail = true`; `UpdateProfileAsync` rejects duplicate emails (H1).
+- `SecurityStamp` embedded in JWT as `ssv` claim; `OnTokenValidated` hook rejects tokens issued before the latest password change / reset (M15).
+- Login page routes every `?redirect=` through `isSafeRedirect()` (relative same-origin only, blocks `https://evil.com` and protocol-relative `//evil.com`) — H8.
+- Rate-limit policies in `Infrastructure/Startup/AddCraftNowRateLimits.cs`: `auth`, `register`, `upload`, `messaging`, `public-read`. `/craftsmen/map` and other anonymous scrapable endpoints are on `public-read` (M2–M4).
+
+**Input validation**
+- Every money DTO uses `[Range(0, 999_999)]`; every bio/message uses `[MaxLength]`; URL-array fields use `[MaxCount(N)]` + `[SafeUrl]` (M1). `SafeUrl` rejects non-http(s) schemes server-side, mirrored client-side by `imageUrl()` (H9).
+- Booking creation asserts `craftsmanId != customerId` and target role == Craftsman (H5).
+- Reviews require a matching completed Booking or accepted JobRequest bid; unique `(reviewerId, bookingId)` prevents duplicates (H3).
+- Bid acceptance is atomic: `JobRequest.RowVersion` + transaction + `StateMachines.CanTransition` guard; idempotent controller on the same bidId (H4 + M10).
+
+**CORS / headers**
+- CORS: explicit `WithMethods` + `WithHeaders` lists instead of `AllowAny*` (M20). Origins come from `Cors:AllowedOrigins` config. For production, set that env var to your real frontend origins — not `*`.
+
+**Other**
+- File uploads: 5MB cap, magic-byte sniffed (not just extension), allowed types jpg/jpeg/png/webp/pdf (already solid pre-audit; noted here for completeness).
+- Banned users: blocked at login; `BanEnforcementMiddleware` rejects authenticated requests from banned users within the memory-cache TTL (~few seconds) and revokes refresh tokens on ban.
+- Notification deep-links are now exclusively query-string-based (`/dashboard?tab=X&highlight={id}`) with row-level highlighting — no more dead `/jobs/{id}` or `/dashboard#booking-{id}` anchors (H6 + H7).
+
+**Git-history caveat.** The repo's git history prior to the H2 pass contains an old `Admin:InitialPassword = "Admin123!"` blob. Anyone with a pre-fix clone can see it. If that password was ever used against a real deployment, rotate the admin account. See the **Secrets & local dev setup** section for the replacement flow.
 
 ---
 
@@ -531,15 +581,27 @@ cd src/web && npm run dev
 
 ## API Endpoint Summary
 
+### Rate-limit policies
+
+Defined in `Infrastructure/Startup/AddCraftNowRateLimits.cs`. Policy names are referenced below on relevant endpoints.
+
+| Policy | Purpose |
+|---|---|
+| `auth` | Login / refresh / forgot-password — per-IP, tight |
+| `register` | Registration — per-IP, tighter still (M4) |
+| `upload` | File upload — per-user |
+| `messaging` | Send-message, presence heartbeat — per-user |
+| `public-read` | Anonymous scrape surface like `/craftsmen/map` — per-IP (M2) |
+
 ### Auth
-- `POST /api/v1/auth/register` — Register; returns `{ accessToken, refreshToken }`
-- `POST /api/v1/auth/login` — Login (checks IsBanned); returns `{ accessToken, refreshToken }`
-- `POST /api/v1/auth/refresh` — Body `{ refreshToken }` → new pair. Rotates on use. Frontend auto-calls this on 401.
+- `POST /api/v1/auth/register` — Register; returns `{ accessToken, refreshToken }`. Rate-limited under `register`.
+- `POST /api/v1/auth/login` — Login (checks IsBanned); returns `{ accessToken, refreshToken }`. Rate-limited under `auth`.
+- `POST /api/v1/auth/refresh` — Body `{ refreshToken }` → new pair. Rotates on use. Frontend auto-calls this on 401. Rate-limited under `auth`.
 - `POST /api/v1/auth/logout` — Body `{ refreshToken }` → revokes server-side
-- `POST /api/v1/auth/forgot-password` — Body `{ email }` → always 200 (prevents email enumeration)
-- `POST /api/v1/auth/reset-password` — Body `{ email, token, newPassword }`; revokes all refresh tokens for the user
-- `PATCH /api/v1/auth/profile` [Auth] — Update profile (inc. `serviceLocationQuery` for craftsmen)
-- `POST /api/v1/auth/change-password` [Auth] — Change password; revokes all refresh tokens
+- `POST /api/v1/auth/forgot-password` — Body `{ email }` → always 200 (prevents email enumeration). Rate-limited under `auth` per-IP **and** per-email (M3).
+- `POST /api/v1/auth/reset-password` — Body `{ email, token, newPassword }`; revokes all refresh tokens + rotates `SecurityStamp` for the user
+- `PATCH /api/v1/auth/profile` [Auth] — Update profile (inc. `serviceLocationQuery` for craftsmen). Rejects duplicate emails (H1); rejects non-http(s) URLs in `ProfilePhotoUrl` and `PortfolioUrls` (H9).
+- `POST /api/v1/auth/change-password` [Auth] — Change password; revokes all refresh tokens + rotates `SecurityStamp`
 
 ### Craftsmen
 - `GET /api/v1/craftsmen?trade=&search=&page=&pageSize=` — Browse (paginated)
