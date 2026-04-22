@@ -281,6 +281,35 @@ public class AuthServiceTests
         result.FullName.Should().Be("John Doe");
     }
 
+    // M15: JWT must carry the user's SecurityStamp as a claim so the auth
+    // pipeline can reject tokens issued before the latest password change.
+    // Without this claim, a stolen access token keeps working for up to 60
+    // minutes after the user resets their password.
+    [Fact]
+    public async Task RegisterAsync_JwtIncludesSecurityStampClaim()
+    {
+        SetupCreateAsyncSuccess();
+        var request = CreateRegisterRequest();
+        Guid capturedUserId = Guid.Empty;
+        string? capturedStamp = null;
+        _userManagerMock
+            .Setup(x => x.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
+            .Callback<ApplicationUser, string>((user, _) =>
+            {
+                if (user.Id == Guid.Empty) user.Id = Guid.NewGuid();
+                capturedUserId = user.Id;
+                capturedStamp = user.SecurityStamp;
+            })
+            .ReturnsAsync(IdentityResult.Success);
+
+        var result = await _sut.RegisterAsync(request);
+
+        var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+        var jwt = handler.ReadJwtToken(result.AccessToken);
+        jwt.Claims.Should()
+            .Contain(c => c.Type == "ssv" && c.Value == (capturedStamp ?? ""));
+    }
+
     // --- Login Tests ---
 
     [Fact]

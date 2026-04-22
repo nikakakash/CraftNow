@@ -48,7 +48,11 @@ export default function CraftsmanProfilePage() {
 
   const fetchReviews = () => {
     if (!params.id) return;
-    api.reviews.list(params.id).then(setReviews).catch(() => {});
+    // L4: log failure rather than silently swallowing so we don't miss a
+    // broken review-list endpoint in dev.
+    api.reviews.list(params.id)
+      .then(setReviews)
+      .catch(err => console.warn('[reviews] fetch failed:', err));
   };
 
   useEffect(() => {

@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { HubConnectionBuilder, HubConnection, LogLevel } from '@microsoft/signalr';
 import { useAuth } from './auth-context';
-import { api, getValidAccessToken } from './api';
+import { api, getValidAccessToken, AUTH_LOGOUT_EVENT } from './api';
 import { API_BASE } from './constants';
 import type { MessageDto, NotificationDto } from './types';
 
@@ -28,13 +28,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const refreshUnread = useCallback(() => {
     if (user && token) {
-      api.messages.unreadCount().then(data => setUnreadCount(data.count)).catch(() => {});
+      // L4: surface the failure rather than silently swallowing it. Polled
+      // every 30s so a broken endpoint would otherwise go unnoticed; keeping
+      // the promise chain alive still avoids an unhandled-rejection warning.
+      api.messages.unreadCount()
+        .then(data => setUnreadCount(data.count))
+        .catch(err => console.warn('[chat] unread-count refresh failed:', err));
     }
   }, [user, token]);
 
   const refreshNotifications = useCallback(() => {
     if (user && token) {
-      api.notifications.unreadCount().then(data => setNotificationUnreadCount(data.count)).catch(() => {});
+      api.notifications.unreadCount()
+        .then(data => setNotificationUnreadCount(data.count))
+        .catch(err => console.warn('[chat] notification-count refresh failed:', err));
     }
   }, [user, token]);
 
@@ -106,6 +113,23 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const onNotificationReceived = useCallback((callback: (n: NotificationDto) => void) => {
     notificationCallbacksRef.current.add(callback);
     return () => { notificationCallbacksRef.current.delete(callback); };
+  }, []);
+
+  // M19: explicit logout should synchronously wipe unread counts so user B
+  // logging in on the same device doesn't see user A's cached numbers between
+  // the logout and the new connection spinning up.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLogout = () => {
+      connectionRef.current?.stop();
+      connectionRef.current = null;
+      setUnreadCount(0);
+      setNotificationUnreadCount(0);
+      callbacksRef.current.clear();
+      notificationCallbacksRef.current.clear();
+    };
+    window.addEventListener(AUTH_LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(AUTH_LOGOUT_EVENT, onLogout);
   }, []);
 
   return (

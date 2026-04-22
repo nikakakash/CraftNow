@@ -48,7 +48,18 @@ export function BookingRow({ booking, isCustomer, highlighted = false, onStatusU
             ? 'border-amber-500 ring-2 ring-amber-500/25'
             : 'border-[#e8e2d6] dark:border-stone-700/50'
         }`}
+        // L10 a11y: it's functionally a toggle, so advertise that to screen
+        // readers and let keyboard users activate it with Enter/Space.
+        role="button"
+        tabIndex={0}
+        aria-expanded={expanded}
         onClick={() => setExpanded((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setExpanded((prev) => !prev);
+          }
+        }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <div className="flex items-center gap-3 flex-1 min-w-0">

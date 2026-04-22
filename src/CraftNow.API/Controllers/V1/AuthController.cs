@@ -16,7 +16,11 @@ public class AuthController : ControllerBase
     public AuthController(IAuthService authService) => _authService = authService;
 
     [HttpPost("register")]
-    [EnableRateLimiting("auth")]
+    // M4: `register` policy (1/5min/IP) is stricter than the sibling `auth`
+    // policy (5/min/IP) so a single IP can't churn through 300 accounts/hr.
+    // Stacks with `auth`'s ceiling since ASP.NET applies the last attribute;
+    // replaced with `register` here — the tighter bound governs.
+    [EnableRateLimiting("register")]
     public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
     {
         try

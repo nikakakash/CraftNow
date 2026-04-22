@@ -17,7 +17,7 @@ import { Photo } from '@/components/editorial/Photo';
 import { Ornament } from '@/components/editorial/Ornament';
 import { LiveTicker } from '@/components/editorial/LiveTicker';
 import { SearchInput } from '@/components/editorial/SearchInput';
-import { CraftsmanCardCn } from '@/components/editorial/CraftsmanCardCn';
+import { CraftsmanCard as CraftsmanCardEditorial } from '@/components/editorial/CraftsmanCard';
 
 // ===========================================================================
 // Static visual assets — not user data. Keyed by TradeType so they can be
@@ -681,7 +681,7 @@ export default function Home() {
               }}
             >
               {featured.map((c) => (
-                <CraftsmanCardCn key={c.id} craftsman={c} scrollSnap />
+                <CraftsmanCardEditorial key={c.id} craftsman={c} scrollSnap />
               ))}
               <div style={{ flex: '0 0 28px' }} aria-hidden />
             </div>

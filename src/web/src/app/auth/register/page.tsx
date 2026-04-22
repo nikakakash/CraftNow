@@ -42,8 +42,41 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
+    // M16: client-side validation before the API roundtrip. The backend
+    // still enforces the same contracts, but surfacing field-level errors
+    // here means a laggy network doesn't leave users wondering if they hit
+    // submit twice. Bounds mirror RegisterRequest DataAnnotations exactly.
+    const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
+    // Georgian mobile: 9 digits, typically starting 5 or 7. Allow + and leading
+    // country prefix but strip non-digits for the length check.
+    const digitsOnly = phoneNumber.replace(/\D/g, '');
+    const phoneOk = digitsOnly.length >= 9 && digitsOnly.length <= 15;
+    const passwordOk = password.length >= 6 && password.length <= 100;
+    const bioOk = !bio || bio.length <= 1000;
+
+    if (!firstName.trim() || !lastName.trim()) {
+      setError(t('register.registerFailed') || 'Please fill in your name.');
+      return;
+    }
+    if (!emailOk) {
+      setError(t('register.invalidEmail') || 'Please enter a valid email address.');
+      return;
+    }
+    if (!phoneOk) {
+      setError(t('register.invalidPhone') || 'Please enter a valid phone number.');
+      return;
+    }
+    if (!passwordOk) {
+      setError(t('register.invalidPassword') || 'Password must be at least 6 characters.');
+      return;
+    }
+    if (!bioOk) {
+      setError(t('register.invalidBio') || 'Bio cannot exceed 1000 characters.');
+      return;
+    }
+
+    setLoading(true);
     try {
       await register({
         firstName,

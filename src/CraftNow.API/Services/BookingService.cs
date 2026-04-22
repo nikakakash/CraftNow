@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Infrastructure;
 using CraftNow.API.Models.DTOs.Booking;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -108,6 +109,13 @@ public class BookingService : IBookingService
 
         if (booking.CraftsmanId != craftsmanId)
             throw new UnauthorizedAccessException("Only the assigned craftsman can update this booking.");
+
+        // M10: reject illegal transitions (e.g. Completed → Pending). Single
+        // source of truth in StateMachines; adding a new status semantic only
+        // requires a table update there.
+        if (!StateMachines.CanTransition(booking.Status, status))
+            throw new InvalidOperationException(
+                $"Cannot transition booking from {booking.Status} to {status}.");
 
         booking.Status = status;
         booking.UpdatedAt = DateTime.UtcNow;

@@ -60,6 +60,9 @@ export function ProRow({ craftsman }: ProRowProps) {
                 fontSize: 'clamp(20px, 3vw, 28px)',
                 letterSpacing: '-0.01em',
               }}
+              // L10 a11y: avatar equivalent of the <img> branch — mark as img
+              // so screen readers treat it consistently.
+              role="img"
               aria-label={craftsman.fullName}
             >
               {getInitials(craftsman.fullName)}

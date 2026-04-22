@@ -92,6 +92,7 @@ const ru: TranslationDict = {
       rating: 'Рейтинг',
       availableOnly: 'Только доступные',
       verifiedOnly: 'Только проверенные',
+      availableBadge: 'Доступен',
     },
 
     map: {
@@ -150,6 +151,7 @@ const ru: TranslationDict = {
       cancelled: 'Отменено',
       open: 'Открыто',
       inProgress: 'В работе',
+      verified: 'Проверен',
     },
 
     urgency: {

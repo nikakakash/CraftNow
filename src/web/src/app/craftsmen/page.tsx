@@ -229,6 +229,9 @@ function CraftsmenContent() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={t('craftsmen.searchPlaceholder')}
+                  // M21: 100-char cap matches hero search — keeps pasted junk
+                  // out of the ILIKE query that backs /craftsmen?search=.
+                  maxLength={100}
                   className="pl-4 pr-10 py-2 text-[13px] bg-transparent focus:outline-none rounded-full"
                   style={{
                     border: '1px solid var(--line-soft)',

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -66,6 +67,48 @@ public static class CraftNowAuthExtensions
                         context.Token = accessToken;
                     }
                     return Task.CompletedTask;
+                },
+
+                // M15: after the JWT signature + lifetime pass, compare its
+                // `ssv` claim (captured at issue time) against the user's
+                // current SecurityStamp. A password change/reset bumps the
+                // stamp via Identity, so any outstanding access token minted
+                // before the change loses parity here and gets rejected.
+                // Shrinks the post-reset exposure window from ~AccessTokenMinutes
+                // to ~0.
+                OnTokenValidated = async context =>
+                {
+                    var principal = context.Principal;
+                    if (principal is null) return;
+
+                    var userIdStr = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+                    var tokenStamp = principal.FindFirstValue("ssv");
+                    if (string.IsNullOrEmpty(userIdStr) || string.IsNullOrEmpty(tokenStamp))
+                    {
+                        // Pre-M15 tokens don't carry ssv — refuse so the client
+                        // is nudged into a refresh (which will mint a fresh one).
+                        context.Fail("Token missing security-stamp claim; please re-authenticate.");
+                        return;
+                    }
+                    if (!Guid.TryParse(userIdStr, out var userId))
+                    {
+                        context.Fail("Malformed user id in token.");
+                        return;
+                    }
+
+                    var userManager = context.HttpContext.RequestServices
+                        .GetRequiredService<UserManager<ApplicationUser>>();
+                    var user = await userManager.FindByIdAsync(userId.ToString());
+                    if (user is null || user.IsBanned || user.IsDeleted)
+                    {
+                        context.Fail("User no longer valid.");
+                        return;
+                    }
+                    if (!string.Equals(user.SecurityStamp, tokenStamp, StringComparison.Ordinal))
+                    {
+                        context.Fail("Security stamp changed; please re-authenticate.");
+                        return;
+                    }
                 }
             };
         });

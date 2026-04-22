@@ -42,7 +42,9 @@ public class UpdateProfileRequest
     [MaxLength(500), SafeUrl] public string? ProfilePhotoUrl { get; set; }
     public List<TradeType>? Trades { get; set; }
     [MaxLength(500)] public string? AvailabilityNote { get; set; }
-    [SafeUrl] public List<string>? PortfolioUrls { get; set; }
+    // M1: cap at 20 portfolio items — a reasonable showroom size and
+    // matches the frontend's upload flow (which batches up to 5 per attempt).
+    [MaxCount(20), SafeUrl] public List<string>? PortfolioUrls { get; set; }
     [MaxLength(500), SafeUrl] public string? VerificationDocumentUrl { get; set; }
     [MaxLength(2000)] public string? AvailabilitySchedule { get; set; }
 

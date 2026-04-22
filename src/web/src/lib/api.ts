@@ -56,6 +56,16 @@ export class ApiError extends Error {
  */
 export const AUTH_EXPIRED_EVENT = "auth:expired";
 
+/**
+ * Event dispatched on <c>window</c> when the user explicitly logs out (clicks
+ * the logout button). Distinct from <see cref="AUTH_EXPIRED_EVENT"/>: no
+ * redirect happens (the caller decides where to navigate), and providers
+ * should immediately wipe per-session state so that if user B logs in on the
+ * same device they don't see A's cached unread counts, presence state, or
+ * notification list. M19 in the security audit.
+ */
+export const AUTH_LOGOUT_EVENT = "auth:logout";
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 /**

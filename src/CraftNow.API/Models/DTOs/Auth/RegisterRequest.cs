@@ -30,5 +30,7 @@ public class RegisterRequest
 
     // Craftsman-only fields
     public List<TradeType>? Trades { get; set; }
-    public string? Bio { get; set; }
+    // M1: bio capped at 1000 chars to match UpdateProfileRequest.Bio. An
+    // unbounded blob here was the same DOS risk it was there.
+    [MaxLength(1000)] public string? Bio { get; set; }
 }

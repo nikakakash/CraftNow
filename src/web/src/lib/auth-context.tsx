@@ -8,7 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { api, attemptRefresh, AUTH_EXPIRED_EVENT } from "./api";
+import { api, attemptRefresh, AUTH_EXPIRED_EVENT, AUTH_LOGOUT_EVENT } from "./api";
 import { clearCachedPresenceMode } from "./craftsman-presence-cache";
 import { UserRole } from "./types";
 import type { LoginRequest, RegisterRequest } from "./types";
@@ -216,6 +216,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem("profilePhotoUrl");
     setToken(null);
     setUser(null);
+    // M19: signal every per-session cache (chat unread counts, notification
+    // list, presence heartbeat) to wipe synchronously. The useEffects on
+    // [user, token] will also reset on the next render tick — this event is
+    // defensive, in case user B logs in before those effects fire and
+    // inherits A's state.
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event(AUTH_LOGOUT_EVENT));
+    }
   }, [user]);
 
   const updateProfilePhoto = useCallback((url: string) => {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell } from 'lucide-react';
-import { api } from '@/lib/api';
+import { api, AUTH_LOGOUT_EVENT } from '@/lib/api';
 import { useChat } from '@/lib/chat-context';
 import { useLanguage } from '@/lib/i18n';
 import { timeAgo } from '@/lib/utils';
@@ -23,6 +23,18 @@ export function NotificationBell() {
     });
     return unsubscribe;
   }, [onNotificationReceived]);
+
+  // M19: wipe the cached notification list on explicit logout so user B
+  // signing in on the same device doesn't see user A's toasts.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLogout = () => {
+      setItems([]);
+      setOpen(false);
+    };
+    window.addEventListener(AUTH_LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(AUTH_LOGOUT_EVENT, onLogout);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -151,7 +163,20 @@ export function NotificationBell() {
                   {inner}
                 </Link>
               ) : (
-                <div key={n.id} onClick={() => markOne(n)}>
+                // L10 a11y: div-onClick is clickable but not keyboard-
+                // reachable without these. No href → use role="button".
+                <div
+                  key={n.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => markOne(n)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      markOne(n);
+                    }
+                  }}
+                >
                   {inner}
                 </div>
               );

@@ -83,7 +83,11 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           {user ? (
             <div className="flex flex-col gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center text-stone-900 text-sm font-bold">
+                <div
+                  className="w-10 h-10 rounded-full bg-amber-500 flex items-center justify-center text-stone-900 text-sm font-bold"
+                  role="img"
+                  aria-label={user.fullName}
+                >
                   {getInitials(user.fullName)}
                 </div>
                 <div>

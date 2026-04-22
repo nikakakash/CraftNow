@@ -862,6 +862,7 @@ namespace CraftNow.API.Migrations
                         .HasColumnType("timestamp without time zone");
 
                     b.Property<string>("ReplacedByTokenHash")
+                        .IsConcurrencyToken()
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
 

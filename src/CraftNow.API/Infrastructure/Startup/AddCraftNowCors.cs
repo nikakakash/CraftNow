@@ -18,8 +18,17 @@ public static class CraftNowCorsExtensions
         {
             options.AddPolicy(FrontendPolicy, policy =>
                 policy.WithOrigins(allowedOrigins)
-                      .AllowAnyHeader()
-                      .AllowAnyMethod()
+                      // M20: enumerate methods + headers instead of AllowAny*.
+                      // The origin list was already strict, but a wide-open
+                      // preflight surface compounds any future XSS — limiting
+                      // to what the frontend actually uses narrows the blast
+                      // radius without cost. Add to these arrays deliberately.
+                      .WithMethods("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS")
+                      .WithHeaders(
+                          "Authorization",
+                          "Content-Type",
+                          "Accept",
+                          "X-Requested-With")
                       .AllowCredentials());
         });
 

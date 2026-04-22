@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace CraftNow.API.Models.Entities;
 
 /// <summary>
@@ -18,7 +20,14 @@ public class RefreshToken
     public DateTime ExpiresAt { get; set; }
     public DateTime? RevokedAt { get; set; }
 
-    /// <summary>When this token is rotated, points to the hash of the new token (audit trail).</summary>
+    /// <summary>
+    /// When this token is rotated, points to the hash of the new token (audit trail).
+    /// M5: also serves as the optimistic-concurrency token. RotateAsync sets this
+    /// from null → newHash; EF Core adds <c>WHERE ReplacedByTokenHash IS NULL</c>
+    /// to the UPDATE, so two racing rotations of the same token can't both succeed
+    /// — the second throws <c>DbUpdateConcurrencyException</c> and is rejected.
+    /// </summary>
+    [ConcurrencyCheck]
     public string? ReplacedByTokenHash { get; set; }
 
     public string? CreatedByIp { get; set; }

@@ -41,15 +41,26 @@ public class FavoriteService : IFavoriteService
             .Select(f => f.CraftsmanId)
             .ToListAsync();
 
+        if (favoriteIds.Count == 0) return [];
+
         var craftsmen = await _db.Users
+            .AsNoTracking()
             .Where(u => favoriteIds.Contains(u.Id) && u.Role == UserRole.Craftsman)
             .ToListAsync();
 
-        var result = new List<CraftsmanProfileDto>();
-        foreach (var c in craftsmen)
+        // M8: single GROUP BY aggregate instead of one Reviews query per favorite.
+        // Before: 2 + N queries for a user with N favorites. After: 3 queries flat.
+        var aggregates = await _db.Reviews
+            .AsNoTracking()
+            .Where(r => favoriteIds.Contains(r.CraftsmanId))
+            .GroupBy(r => r.CraftsmanId)
+            .Select(g => new { CraftsmanId = g.Key, Avg = g.Average(r => (double)r.Rating), Count = g.Count() })
+            .ToDictionaryAsync(a => a.CraftsmanId);
+
+        return craftsmen.Select(c =>
         {
-            var reviews = await _db.Reviews.Where(r => r.CraftsmanId == c.Id).ToListAsync();
-            result.Add(new CraftsmanProfileDto
+            var agg = aggregates.GetValueOrDefault(c.Id);
+            return new CraftsmanProfileDto
             {
                 Id = c.Id,
                 FullName = c.FullName,
@@ -61,14 +72,12 @@ public class FavoriteService : IFavoriteService
                 ProfilePhotoUrl = c.ProfilePhotoUrl,
                 IsAvailable = c.IsAvailable,
                 AvailabilityNote = c.AvailabilityNote,
-                AverageRating = reviews.Count > 0 ? reviews.Average(r => r.Rating) : 0,
-                ReviewCount = reviews.Count,
+                AverageRating = agg?.Avg ?? 0,
+                ReviewCount = agg?.Count ?? 0,
                 IsVerified = c.IsVerified,
                 HourlyRate = c.HourlyRate,
-            });
-        }
-
-        return result;
+            };
+        }).ToList();
     }
 
     public async Task<bool> IsFavoritedAsync(Guid userId, Guid craftsmanId)

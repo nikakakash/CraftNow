@@ -8,7 +8,7 @@ import { useLanguage } from '@/lib/i18n';
 import { Photo } from './Photo';
 import { Stars } from './Stars';
 
-interface CraftsmanCardCnProps {
+interface CraftsmanCardProps {
   craftsman: CraftsmanProfile;
   /** Optional scroll-snap style for horizontal rows; omit for grids. */
   scrollSnap?: boolean;
@@ -19,8 +19,15 @@ interface CraftsmanCardCnProps {
  * the browse grid. Real data only — fields not in <see cref="CraftsmanProfile"/>
  * (e.g. hourly rate, district, years active) are deliberately omitted per the
  * redesign's decision #2, rather than faked.
+ *
+ * Previously named <c>CraftsmanCardCn</c> during the editorial-folder
+ * transition; renamed to <c>CraftsmanCard</c> (L1) once the folder rename
+ * settled. The legacy pre-redesign card lives at
+ * <c>src/components/craftsmen/CraftsmanCard.tsx</c> and is still used by
+ * /favorites (which needs its heart-toggle UI); keeping both is intentional
+ * until /favorites is redesigned.
  */
-export function CraftsmanCardCn({ craftsman, scrollSnap = false }: CraftsmanCardCnProps) {
+export function CraftsmanCard({ craftsman, scrollSnap = false }: CraftsmanCardProps) {
   const { t } = useLanguage();
   const primaryTrade = craftsman.trades[0];
   const tradeLabel = primaryTrade != null ? t(`trades.${TRADE_KEYS[primaryTrade]}`) : '';
@@ -53,6 +60,9 @@ export function CraftsmanCardCn({ craftsman, scrollSnap = false }: CraftsmanCard
               fontSize: 'clamp(32px, 4vw, 56px)',
               letterSpacing: '-0.02em',
             }}
+            // L10 a11y: it's semantically an avatar image; announce accordingly
+            // so screen readers treat this like the <img> branch above.
+            role="img"
             aria-label={craftsman.fullName}
           >
             {getInitials(craftsman.fullName)}
@@ -69,7 +79,7 @@ export function CraftsmanCardCn({ craftsman, scrollSnap = false }: CraftsmanCard
               <svg width="10" height="10" viewBox="0 0 24 24" fill="var(--accent)" aria-hidden>
                 <path d="M12 2l2.4 4.8 5.3.8-3.8 3.7.9 5.3L12 14l-4.8 2.5.9-5.3L4.3 7.6l5.3-.8L12 2z" />
               </svg>
-              {t('statuses.verified') !== 'statuses.verified' ? t('statuses.verified') : 'Verified'}
+              {t('statuses.verified')}
             </span>
           )}
           {craftsman.isAvailable && (
@@ -78,7 +88,7 @@ export function CraftsmanCardCn({ craftsman, scrollSnap = false }: CraftsmanCard
               style={{ background: 'rgba(47, 182, 115, 0.95)' }}
             >
               <span className="w-[5px] h-[5px] rounded-full bg-white" />
-              {t('craftsmen.availableOnly').replace(/^Only |^მხოლოდ |^Только /, '')}
+              {t('craftsmen.availableBadge')}
             </span>
           )}
         </div>

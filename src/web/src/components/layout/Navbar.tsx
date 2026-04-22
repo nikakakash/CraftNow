@@ -210,6 +210,10 @@ export function Navbar() {
                     <div
                       className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-semibold"
                       style={{ background: 'var(--accent)', color: '#fff' }}
+                      // L10 a11y: initials avatar parity with the <img> branch
+                      // so screen readers announce it as an image.
+                      role="img"
+                      aria-label={user.fullName}
                     >
                       {getInitials(user.fullName)}
                     </div>

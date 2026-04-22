@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
@@ -18,6 +19,18 @@ public class AuthService : IAuthService
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IEmailSender _email;
     private readonly IGeocoder _geocoder;
+
+    /// <summary>
+    /// M3: per-email sliding-window rate limiter for password-reset requests.
+    /// Keyed on normalized email, tracks the last <see cref="ResetMaxPerWindow"/>
+    /// request timestamps; a new request within the window is silently dropped
+    /// (consistent with the endpoint's "never confirm who's registered" stance).
+    /// Static so it survives scoped-service-lifetime churn on a single API
+    /// instance. On horizontal scaling, move this to Redis — see note below.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, Queue<DateTime>> _resetHits = new();
+    private const int ResetMaxPerWindow = 3;
+    private static readonly TimeSpan ResetWindow = TimeSpan.FromHours(1);
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
@@ -101,6 +114,12 @@ public class AuthService : IAuthService
         // Intentionally opaque: we do the work if the user exists, but never reveal
         // to the caller whether the address is registered (prevents user enumeration).
         if (string.IsNullOrWhiteSpace(email)) return;
+
+        // M3: per-email rate limit. The controller-level `auth` policy covers
+        // per-IP, but a multi-IP botnet can still spam a target's inbox with
+        // reset-links-a-minute. This second gate caps it at 3/hour per email
+        // regardless of source IP. Same opaque failure — silent drop.
+        if (!TryAcquireResetSlot(email)) return;
 
         var user = await _userManager.FindByEmailAsync(email);
         if (user is null) return;
@@ -282,6 +301,31 @@ public class AuthService : IAuthService
     private int AccessTokenMinutes()
         => int.TryParse(_config["Jwt:AccessTokenMinutes"], out var m) && m > 0 ? m : 15;
 
+    /// <summary>
+    /// M3: returns true if this email can request another reset right now,
+    /// false if it has already used its <see cref="ResetMaxPerWindow"/> slots
+    /// in the last <see cref="ResetWindow"/>. Dequeues stale timestamps on
+    /// every call so memory is bounded. Single-instance only; revisit for
+    /// horizontal scaling (Redis sorted set keyed on email).
+    /// </summary>
+    private bool TryAcquireResetSlot(string email)
+    {
+        var key = _userManager.NormalizeEmail(email) ?? email.ToLowerInvariant();
+        var now = DateTime.UtcNow;
+        var cutoff = now - ResetWindow;
+
+        var queue = _resetHits.GetOrAdd(key, _ => new Queue<DateTime>());
+        lock (queue)
+        {
+            // Drop expired stamps first — keeps the queue tight and lets the
+            // dict entry be garbage-collected for emails that go quiet.
+            while (queue.Count > 0 && queue.Peek() < cutoff) queue.Dequeue();
+            if (queue.Count >= ResetMaxPerWindow) return false;
+            queue.Enqueue(now);
+            return true;
+        }
+    }
+
     private string GenerateJwtToken(ApplicationUser user, IList<string> identityRoles, int expiresMinutes)
     {
         var jwtKey = _config["Jwt:Key"]
@@ -299,6 +343,12 @@ public class AuthService : IAuthService
             // became required. The frontend uses this to decide whether to gate
             // the app behind an email-capture modal on next login.
             new(ClaimTypes.Email, user.Email ?? ""),
+            // M15: Identity's SecurityStamp rotates automatically on password
+            // change / reset. Including it here and validating on every request
+            // lets the auth pipeline reject access tokens issued before the
+            // latest password change — shrinking the post-reset exposure
+            // window from up to 60 min to "until the next request."
+            new("ssv", user.SecurityStamp ?? ""),
             new("isVerified", user.IsVerified ? "true" : "false"),
             new("trades", string.Join(",", user.Trades.Select(t => (int)t)))
         };

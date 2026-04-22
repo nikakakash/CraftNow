@@ -82,13 +82,13 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
           )}
 
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1.5">
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
               {t('booking.specialty')}
             </label>
             <select
               value={tradeType}
               onChange={(e) => setTradeType(Number(e.target.value) as TradeType)}
-              className="w-full px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-[10px] text-stone-900 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
+              className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
             >
               {craftsman.trades.map((trade) => (
                 <option key={trade} value={trade}>
@@ -99,7 +99,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1.5">
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
               {t('booking.description')}
             </label>
             <textarea
@@ -108,12 +108,12 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
               placeholder={t('booking.descriptionPlaceholder')}
               rows={3}
               required
-              className="w-full px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-[10px] text-stone-900 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
+              className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1.5">
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
               {t('booking.photos')}
             </label>
             <ImageUpload
@@ -154,7 +154,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
           />
 
           <div>
-            <label className="block text-sm font-medium text-stone-700 mb-1.5">
+            <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
               {t('booking.contactPhone')}
             </label>
             <div className="flex items-center gap-2">
@@ -164,7 +164,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 9))}
                 placeholder="5XX XXX XXX"
-                className="w-full px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-[10px] text-stone-900 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
+                className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
               />
             </div>
           </div>

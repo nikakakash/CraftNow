@@ -71,7 +71,11 @@ export function CraftsmanCard({ craftsman }: CraftsmanCardProps) {
               className="w-10 h-10 rounded-full object-cover border-[3px] border-white shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-full bg-amber-500 border-[3px] border-white flex items-center justify-center text-stone-900 font-bold text-xs shrink-0">
+            <div
+              className="w-10 h-10 rounded-full bg-amber-500 border-[3px] border-white flex items-center justify-center text-stone-900 font-bold text-xs shrink-0"
+              role="img"
+              aria-label={craftsman.fullName}
+            >
               {getInitials(craftsman.fullName)}
             </div>
           )}

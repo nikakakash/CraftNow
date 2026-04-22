@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CraftNow.API.Infrastructure.Validation;
 using CraftNow.API.Models.Enums;
 
 namespace CraftNow.API.Models.DTOs.Booking;
@@ -32,5 +33,7 @@ public class CreateBookingRequest
     [Phone]
     public string? ContactPhone { get; set; }
 
+    // M1: same cap + URL scheme validation as CreateJobRequestDto.
+    [MaxCount(10), SafeUrl]
     public List<string>? ImageUrls { get; set; }
 }

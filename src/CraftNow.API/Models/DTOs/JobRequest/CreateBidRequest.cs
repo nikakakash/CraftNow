@@ -4,7 +4,9 @@ namespace CraftNow.API.Models.DTOs.JobRequest;
 
 public class CreateBidRequest
 {
-    [Required]
+    // M1: cap at 999_999 GEL. Prevents negative-price and absurd-ceiling bids
+    // that would break formatting + accounting downstream.
+    [Required, Range(0, 999_999)]
     public decimal Price { get; set; }
 
     [Required, MaxLength(1000)]

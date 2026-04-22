@@ -52,8 +52,11 @@ function JobsContent() {
     try {
       const data = await api.jobs.list(selectedTrade ? { trade: selectedTrade } : undefined);
       setJobs(data.items);
-    } catch {
-      // silently handle
+    } catch (err) {
+      // L4: previously silent. Log so the failure surfaces in dev tools and
+      // any future telemetry layer picks it up. We still keep the job list
+      // empty on failure; this is informational, not user-facing.
+      console.warn('[jobs] fetch failed:', err);
     } finally {
       setLoading(false);
     }

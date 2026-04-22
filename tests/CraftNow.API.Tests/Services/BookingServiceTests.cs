@@ -456,14 +456,17 @@ public class BookingServiceTests
     [Fact]
     public async Task UpdateBookingStatusAsync_ReturnsUpdatedDto()
     {
-        // Arrange
+        // Arrange — booking starts Accepted (not Pending) so Completed is a
+        // legal transition under the M10 state machine. The old test went
+        // Pending → Completed, which should never have been legal.
         using var db = TestDbContextFactory.Create();
         var customer = TestDataSeeder.CreateCustomer();
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
 
-        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        var booking = TestDataSeeder.CreateBooking(
+            customer.Id, craftsman.Id, status: BookingStatus.Accepted);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
         var sut = new BookingService(db, TestDoubles.NoOpNotifications());

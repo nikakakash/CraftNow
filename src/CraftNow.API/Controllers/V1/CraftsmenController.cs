@@ -44,6 +44,11 @@ public class CraftsmenController : ControllerBase
     /// </summary>
     [HttpGet("map")]
     [AllowAnonymous]
+    // M2: 30 req/min/IP. Legitimate map browsing fits easily; scrapers hitting
+    // the endpoint every second to build a craftsman-location dataset get cut
+    // off at 30 and 429. Anonymous partition so a multi-IP botnet is the only
+    // way to harvest at scale — at which point we'd see it in logs.
+    [EnableRateLimiting("public-read")]
     public async Task<ActionResult<List<CraftsmanMapPinDto>>> GetMapPins(
         [FromQuery] TradeType? trade,
         [FromQuery] bool verifiedOnly = false,

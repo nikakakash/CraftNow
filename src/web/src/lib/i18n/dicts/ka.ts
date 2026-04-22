@@ -40,6 +40,7 @@ const ka: TranslationDict = {
       cancelled: '\u10D2\u10D0\u10E3\u10E5\u10DB\u10D4\u10D1\u10E3\u10DA\u10D8',
       open: '\u10E6\u10D8\u10D0',
       inProgress: '\u10DB\u10D8\u10DB\u10D3\u10D8\u10DC\u10D0\u10E0\u10D4',
+      verified: '\u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10EA\u10D8\u10E0\u10D4\u10D1\u10E3\u10DA\u10D8',
     },
 
     // ===== URGENCY =====
@@ -134,6 +135,7 @@ const ka: TranslationDict = {
       sortByReviews: 'შეფასებებით',
       availableOnly: 'მხოლოდ ხელმისაწვდომი',
       verifiedOnly: 'მხოლოდ ვერიფიცირებული',
+      availableBadge: 'ხელმისაწვდომი',
       found: 'ნაპოვნია',
       craftsmenCount: 'ხელოსანი',
       featured: '\u10E1\u10D0\u10E3\u10D9\u10D4\u10D7\u10D4\u10E1\u10DD \u10EE\u10D4\u10DA\u10DD\u10E1\u10DC\u10D4\u10D1\u10D8',

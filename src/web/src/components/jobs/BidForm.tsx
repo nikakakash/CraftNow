@@ -22,11 +22,31 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    // M17: client-side bounds before firing the request. Mirrors the
+    // backend's [Range(0, 999_999)] on CreateBidRequest.Price and adds a
+    // "proposed date must be in the future" check the server can't easily
+    // enforce uniformly across timezones.
+    const parsedPrice = Number(price);
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 0 || parsedPrice > 999_999) {
+      setError(t('bids.invalidPrice') || 'Price must be between 0 and 999,999.');
+      return;
+    }
+    if (proposedDate) {
+      const proposed = new Date(proposedDate);
+      // Compare midnight-to-midnight in the viewer's timezone — the API stores
+      // UTC, but for "is this in the future?" the user's local calendar matters.
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      if (proposed < today) {
+        setError(t('bids.pastDate') || 'Proposed date cannot be in the past.');
+        return;
+      }
+    }
 
+    setLoading(true);
     try {
       await api.jobs.bid(jobId, {
-        price: Number(price),
+        price: parsedPrice,
         message,
         proposedDate: proposedDate || undefined,
       });
@@ -60,6 +80,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
           onChange={(e) => setPrice(e.target.value)}
           placeholder="0.00"
           min="0"
+          max="999999"
           step="0.01"
           required
         />
@@ -73,7 +94,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
             placeholder={t('bids.messagePlaceholder')}
             rows={3}
             required
-            className="w-full px-4 py-2.5 bg-white border-[1.5px] border-stone-300 rounded-[10px] text-stone-900 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
+            className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder-stone-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
           />
         </div>
         <div>

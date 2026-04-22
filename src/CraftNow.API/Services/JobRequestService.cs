@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Infrastructure;
 using CraftNow.API.Infrastructure.Geocoding;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.JobRequest;
@@ -85,7 +86,8 @@ public class JobRequestService : IJobRequestService
             .Take(pageSize)
             .ToListAsync();
 
-        var items = jobs.Select(j => MapToDto(j, viewerLat, viewerLng)).ToList();
+        var ratings = await FetchBidCraftsmanRatingsAsync(jobs);
+        var items = jobs.Select(j => MapToDto(j, ratings, viewerLat, viewerLng)).ToList();
 
         return new PaginatedResponse<JobRequestDto>
         {
@@ -106,7 +108,8 @@ public class JobRequestService : IJobRequestService
             .OrderByDescending(j => j.CreatedAt)
             .ToListAsync();
 
-        return jobs.Select(MapToDto).ToList();
+        var ratings = await FetchBidCraftsmanRatingsAsync(jobs);
+        return jobs.Select(j => MapToDto(j, ratings)).ToList();
     }
 
     public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id)
@@ -116,7 +119,34 @@ public class JobRequestService : IJobRequestService
             .Include(x => x.Bids).ThenInclude(b => b.Craftsman)
             .FirstOrDefaultAsync(x => x.Id == id);
 
-        return j is null ? null : MapToDto(j);
+        if (j is null) return null;
+        var ratings = await FetchBidCraftsmanRatingsAsync(new[] { j });
+        return MapToDto(j, ratings);
+    }
+
+    /// <summary>
+    /// M9: single GROUP BY query returning the average review rating for every
+    /// craftsman who has a bid on the given jobs. Before this helper, each bid
+    /// in MapToDto triggered its own correlated SELECT AVG — 5-bid job → 5
+    /// extra round-trips. After: one aggregate query regardless of job count.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, double>> FetchBidCraftsmanRatingsAsync(
+        IReadOnlyCollection<JobRequest> jobs,
+        CancellationToken ct = default)
+    {
+        var craftsmanIds = jobs
+            .SelectMany(j => j.Bids.Select(b => b.CraftsmanId))
+            .Distinct()
+            .ToList();
+        if (craftsmanIds.Count == 0)
+            return new Dictionary<Guid, double>();
+
+        return await _db.Reviews
+            .AsNoTracking()
+            .Where(r => craftsmanIds.Contains(r.CraftsmanId))
+            .GroupBy(r => r.CraftsmanId)
+            .Select(g => new { g.Key, Avg = g.Average(r => (double)r.Rating) })
+            .ToDictionaryAsync(x => x.Key, x => x.Avg, ct);
     }
 
     public async Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request)
@@ -249,8 +279,12 @@ public class JobRequestService : IJobRequestService
         if (jobRequest.CustomerId != customerId)
             throw new UnauthorizedAccessException("Only the job poster can complete this job.");
 
-        if (jobRequest.Status != JobRequestStatus.InProgress)
-            throw new InvalidOperationException("Only in-progress jobs can be marked as completed.");
+        // M10: single-source transition guard. Previously this was a hand-rolled
+        // `Status != InProgress` check — now routes through StateMachines so
+        // any future status addition (Paused, Disputed, …) only needs one edit.
+        if (!StateMachines.CanTransition(jobRequest.Status, JobRequestStatus.Completed))
+            throw new InvalidOperationException(
+                $"Cannot complete a job whose status is {jobRequest.Status}.");
 
         jobRequest.Status = JobRequestStatus.Completed;
         jobRequest.UpdatedAt = DateTime.UtcNow;
@@ -278,9 +312,10 @@ public class JobRequestService : IJobRequestService
         await _db.SaveChangesAsync();
     }
 
-    private JobRequestDto MapToDto(JobRequest j) => MapToDto(j, null, null);
+    private JobRequestDto MapToDto(JobRequest j, IReadOnlyDictionary<Guid, double> craftsmanRatings)
+        => MapToDto(j, craftsmanRatings, null, null);
 
-    private JobRequestDto MapToDto(JobRequest j, double? viewerLat, double? viewerLng)
+    private JobRequestDto MapToDto(JobRequest j, IReadOnlyDictionary<Guid, double> craftsmanRatings, double? viewerLat, double? viewerLng)
     {
         double? distanceKm = null;
         if (viewerLat is { } vLat && viewerLng is { } vLng
@@ -316,9 +351,8 @@ public class JobRequestService : IJobRequestService
                 CraftsmanName = b.Craftsman.FullName,
                 CraftsmanPhone = b.Craftsman.PhoneNumber ?? "",
                 CraftsmanWhatsApp = b.Craftsman.WhatsAppLink,
-                CraftsmanRating = _db.Reviews
-                    .Where(r => r.CraftsmanId == b.CraftsmanId)
-                    .Average(r => (double?)r.Rating) ?? 0,
+                // M9: pulled from the pre-fetched GROUP BY aggregate — no per-bid subquery.
+                CraftsmanRating = craftsmanRatings.GetValueOrDefault(b.CraftsmanId, 0),
                 Price = b.Price,
                 Message = b.Message,
                 ProposedDate = b.ProposedDate,

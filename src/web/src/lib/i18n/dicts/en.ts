@@ -37,6 +37,7 @@ const en: TranslationDict = {
       cancelled: 'Cancelled',
       open: 'Open',
       inProgress: 'In Progress',
+      verified: 'Verified',
     },
 
     urgency: {
@@ -124,6 +125,11 @@ const en: TranslationDict = {
       sortByReviews: 'By Reviews',
       availableOnly: 'Available only',
       verifiedOnly: 'Verified only',
+      // M22: short single-word label for the badge in the top-left of the
+      // editorial CraftsmanCard portrait card. Separate from `availableOnly`
+      // (the filter chip copy) so translators can't break the card by
+      // rewording the chip.
+      availableBadge: 'Available',
       found: 'Found',
       craftsmenCount: 'craftsmen',
       featured: 'Top Craftsmen',

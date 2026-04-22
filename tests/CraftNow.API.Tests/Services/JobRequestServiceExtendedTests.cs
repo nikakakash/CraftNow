@@ -107,9 +107,9 @@ public class JobRequestServiceExtendedTests
         // Act
         var act = () => sut.CompleteJobRequestAsync(job.Id, customer.Id);
 
-        // Assert
+        // Assert — message wording tightened in M10 (goes through StateMachines).
         await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*Only in-progress jobs*");
+            .WithMessage("*Cannot complete*");
     }
 
     // --- DeleteJobRequestAsync Tests ---

@@ -68,7 +68,22 @@ public class RefreshTokenService : IRefreshTokenService
             UserAgent = Truncate(userAgent, 256)
         });
 
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // M5: another rotation won the race. The [ConcurrencyCheck] on
+            // ReplacedByTokenHash meant EF emitted `WHERE ReplacedByTokenHash
+            // IS NULL` on the UPDATE; the other request has already set it,
+            // so we get 0 affected rows. Reject the rotation — same outward
+            // behaviour as any other invalid-token case. The legit client
+            // will retry with the token it already received; an attacker
+            // presenting a stolen-but-already-rotated token gets null and
+            // falls off the session.
+            return null;
+        }
 
         return (existing.User, new IssuedRefreshToken(newRaw, newExpires));
     }

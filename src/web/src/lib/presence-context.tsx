@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api } from './api';
+import { api, AUTH_LOGOUT_EVENT } from './api';
 import { API_BASE } from './constants';
 import { useAuth } from './auth-context';
 import { UserRole } from './types';
@@ -118,6 +118,28 @@ export function PresenceProvider({ children }: { children: ReactNode }) {
       setError(null);
     }
   }, [user, token, clearHeartbeat]);
+
+  // M19: same reset path, but fired synchronously on explicit logout rather
+  // than waiting for the [user, token] effect to rerun. Also fires the
+  // offline beacon so the craftsman drops off the map immediately — we
+  // don't want their pin lingering during a user-swap on the same device.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onLogout = () => {
+      clearHeartbeat();
+      setIsOnline(false);
+      setOnlineUntil(null);
+      setError(null);
+      // Best-effort; server-side TTL is the backstop and the auth-context
+      // has already dropped the token from localStorage by the time this
+      // fires, so the request will likely 401 anyway. Harmless either way.
+      api.craftsmen.presenceOffline().catch(err =>
+        console.warn('[presence] offline beacon on logout failed:', err),
+      );
+    };
+    window.addEventListener(AUTH_LOGOUT_EVENT, onLogout);
+    return () => window.removeEventListener(AUTH_LOGOUT_EVENT, onLogout);
+  }, [clearHeartbeat]);
 
   // beforeunload: fire a best-effort offline beacon so the craftsman drops
   // off the map immediately on tab close instead of waiting for TTL.

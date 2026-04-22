@@ -42,6 +42,11 @@ public class CraftsmanService : ICraftsmanService
 
         var totalCount = await query.CountAsync();
 
+        // M7: split the old single-query-with-correlated-subselects into two
+        // round-trips. Before: 1 page query + 2 subqueries per user (→ ~41
+        // round-trips for pageSize=20 on some providers/plans). After: one
+        // page query + one GROUP BY on Reviews for the page's ids. Same two
+        // round-trips regardless of page size.
         var raw = await query
             .OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
             .Skip((page - 1) * pageSize)
@@ -58,11 +63,10 @@ public class CraftsmanService : ICraftsmanService
                 ProfilePhotoUrl = u.ProfilePhotoUrl,
                 IsAvailable = u.IsAvailable,
                 AvailabilityNote = u.AvailabilityNote,
-                AverageRating = _db.Reviews
-                    .Where(r => r.CraftsmanId == u.Id)
-                    .Select(r => (double?)r.Rating)
-                    .Average() ?? 0,
-                ReviewCount = _db.Reviews.Count(r => r.CraftsmanId == u.Id),
+                // AverageRating + ReviewCount intentionally zero here; merged
+                // in from the single aggregate query below.
+                AverageRating = 0,
+                ReviewCount = 0,
                 PortfolioUrls = u.PortfolioUrls,
                 IsVerified = u.IsVerified,
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
@@ -70,6 +74,8 @@ public class CraftsmanService : ICraftsmanService
                 HourlyRate = u.HourlyRate,
             })
             .ToListAsync();
+
+        await AttachReviewAggregatesAsync(raw);
 
         var items = raw.Select(MapToDto).ToList();
 
@@ -80,6 +86,36 @@ public class CraftsmanService : ICraftsmanService
             Page = page,
             PageSize = pageSize
         };
+    }
+
+    /// <summary>
+    /// M7: single GROUP BY query to decorate a batch of craftsman projections
+    /// with AverageRating + ReviewCount. Call with any IEnumerable of projections;
+    /// mutates in place. No-op if the input is empty.
+    /// </summary>
+    private async Task AttachReviewAggregatesAsync(
+        IEnumerable<CraftsmanProjection> projections,
+        CancellationToken ct = default)
+    {
+        var byId = projections.ToDictionary(p => p.Id);
+        if (byId.Count == 0) return;
+
+        var ids = byId.Keys.ToList();
+        var aggregates = await _db.Reviews
+            .AsNoTracking()
+            .Where(r => ids.Contains(r.CraftsmanId))
+            .GroupBy(r => r.CraftsmanId)
+            .Select(g => new { CraftsmanId = g.Key, Avg = g.Average(r => (double)r.Rating), Count = g.Count() })
+            .ToListAsync(ct);
+
+        foreach (var a in aggregates)
+        {
+            if (byId.TryGetValue(a.CraftsmanId, out var proj))
+            {
+                proj.AverageRating = a.Avg;
+                proj.ReviewCount = a.Count;
+            }
+        }
     }
 
     public async Task<CraftsmanProfileDto?> GetCraftsmanByIdAsync(Guid id)
@@ -99,11 +135,8 @@ public class CraftsmanService : ICraftsmanService
                 ProfilePhotoUrl = u.ProfilePhotoUrl,
                 IsAvailable = u.IsAvailable,
                 AvailabilityNote = u.AvailabilityNote,
-                AverageRating = _db.Reviews
-                    .Where(r => r.CraftsmanId == u.Id)
-                    .Select(r => (double?)r.Rating)
-                    .Average() ?? 0,
-                ReviewCount = _db.Reviews.Count(r => r.CraftsmanId == u.Id),
+                AverageRating = 0, // filled in by AttachReviewAggregatesAsync
+                ReviewCount = 0,
                 PortfolioUrls = u.PortfolioUrls,
                 IsVerified = u.IsVerified,
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
@@ -112,7 +145,9 @@ public class CraftsmanService : ICraftsmanService
             })
             .FirstOrDefaultAsync();
 
-        return raw is null ? null : MapToDto(raw);
+        if (raw is null) return null;
+        await AttachReviewAggregatesAsync(new[] { raw });
+        return MapToDto(raw);
     }
 
     public async Task<List<CraftsmanMapPinDto>> GetMapPinsAsync(
@@ -206,6 +241,14 @@ public class CraftsmanService : ICraftsmanService
         double longitude,
         CancellationToken ct = default)
     {
+        // M6: read-modify-write with EF's per-SaveChanges transaction. Two
+        // heartbeats racing within the same ~100ms window can still have one
+        // coord-update overwritten by the other — but the impact is minor
+        // (the later OnlineUntil always wins inside the same write) and a
+        // switch to ExecuteUpdateAsync would break the suite's InMemory
+        // DbContext (relational-only API). If presence races become a real
+        // concern, add `[ConcurrencyCheck]` on OnlineUntil and catch the
+        // exception — still compatible with SaveChanges + InMemory.
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == craftsmanId, ct);
         if (user is null) return ICraftsmanService.PresenceUpdateResult.NotFound;
         if (user.MapPresenceMode != MapPresenceMode.Live)

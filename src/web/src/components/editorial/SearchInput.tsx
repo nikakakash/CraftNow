@@ -50,6 +50,9 @@ export function SearchInput({
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
+        // M21: cap input to 100 chars so a pasted blob can't be submitted to
+        // the search API. Nothing on the backend needs more than a short phrase.
+        maxLength={100}
         className="flex-1 border-none outline-none bg-transparent font-inherit"
         style={{
           color: 'var(--ink)',
