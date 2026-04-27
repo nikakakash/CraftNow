@@ -278,7 +278,10 @@ If you touch JWT claims, `Jwt:Key`, access-token lifetime, or the refresh endpoi
 ### Frontend (Next.js)
 - App Router — pages in `src/app/`
 - `'use client'` on any component with hooks, state, or event handlers
-- API calls: use `api.{namespace}.{method}()` from `lib/api.ts` — never raw fetch
+- API calls: use `api.{namespace}.{method}()` from `lib/api.ts` — never raw fetch. Errors throw `ApiError` with `.message` (user-safe canned/curated text — fine to show in toasts), `.detail` (raw server text — log only, never render), `.status` (HTTP code), and `.isCanned` (true when `.message` is a generic status-class fallback that should be localized via `useErrorMessage`; false when the server returned a specific message we passed through). 5xx responses always get a canned message; backend ProblemDetails titles are filtered out so users never see "An error occurred while processing your request."
+- Localized errors: `useErrorMessage()` (from `@/lib/i18n`) returns a translator function — `const errMsg = useErrorMessage(); ... catch (err) { setError(errMsg(err)); }` — that returns a localized string for canned errors and passes through server-curated `ApiError.message` unchanged. Use this everywhere user-facing instead of `err.message` directly.
+- Rate-limit recovery: on 429 with a short `Retry-After`, `apiFetch` automatically waits + retries once (capped at 5s) so brief throttling is invisible. Long waits surface as `ApiError(429)` for the UI. Background polling in `chat-context.tsx` enters a 60s cooldown after any 429 from a refresh, then resumes on its own.
+- Error boundaries: `app/error.tsx` catches render-time errors below the root layout; `app/global-error.tsx` is the last-resort boundary if the layout itself throws. Unhandled promise rejections + window errors flow through `components/layout/GlobalErrorListeners.tsx` which logs to `console.warn` (and is the hook for any future Sentry-style telemetry).
 - Auth: `useAuth()` hook — provides user, token, login, register, logout, isAdmin
 - i18n: `useLanguage()` hook — `t('key.path')` for all UI text. NEVER hardcode Georgian / Russian strings in JSX. If a key is missing `t()` returns the key itself as a fallback, so don't rely on `t('x') !== 'x'` checks — add the key to all dicts instead.
 - Images: always use `imageUrl(url)` from utils — prepends API host for relative paths and refuses non-http(s) schemes (H9).
@@ -479,7 +482,7 @@ The full-stack security audit ran across Waves 1–4 (9 HIGH, 22 MEDIUM, 12 LOW 
 - ASP.NET Identity `RequireUniqueEmail = true`; `UpdateProfileAsync` rejects duplicate emails (H1).
 - `SecurityStamp` embedded in JWT as `ssv` claim; `OnTokenValidated` hook rejects tokens issued before the latest password change / reset (M15).
 - Login page routes every `?redirect=` through `isSafeRedirect()` (relative same-origin only, blocks `https://evil.com` and protocol-relative `//evil.com`) — H8.
-- Rate-limit policies in `Infrastructure/Startup/AddCraftNowRateLimits.cs`: `auth`, `register`, `upload`, `messaging`, `public-read`. `/craftsmen/map` and other anonymous scrapable endpoints are on `public-read` (M2–M4).
+- Rate-limit policies in `Infrastructure/Startup/AddCraftNowRateLimits.cs`: a **global limiter** of 200 req/min per authenticated user (or per IP for anonymous) covers every endpoint by default; SignalR hubs, Swagger, and `/uploads/*` are exempt. **Named policies** stack on top: `auth`, `register`, `upload`, `messaging`, `public-read` (M2–M4 + the global addition). Every 429 carries `Retry-After: <seconds>` (RFC 6585) and a `{ error, retryAfter }` JSON body via `OnRejected`; `apiFetch` honors short waits transparently. Rejections log at `Warning` level so dashboards surface them.
 
 **Authorization / IDOR**
 - Chat `MarkAsRead` enforces conversation membership — outsiders get 403 rather than silently flipping read-state or enumerating conversation IDs via side-effect timing (D1). Applies to both REST and SignalR paths.

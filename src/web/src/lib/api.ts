@@ -41,12 +41,119 @@ import type {
 
 export class ApiError extends Error {
   status: number;
+  /**
+   * Original technical message from the server (or HTTP statusText fallback).
+   * For console logging / observability only — NEVER render this to the user.
+   * The user-facing version lives on <c>.message</c>.
+   */
+  detail: string;
+  /**
+   * <c>true</c> when <c>.message</c> is a generic status-class fallback
+   * (e.g. "Some of the information you entered isn't valid."), <c>false</c>
+   * when the server returned an explicit user-facing message we passed
+   * through (e.g. "Email already in use").
+   *
+   * Components using <c>useErrorMessage</c> consult this flag: canned
+   * messages get swapped for the localized translation, server-curated
+   * messages are shown as-is so we don't lose specificity.
+   */
+  isCanned: boolean;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detail: string, isCanned: boolean) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.detail = detail;
+    this.isCanned = isCanned;
   }
+}
+
+/**
+ * Translate an HTTP error response into a string safe to show in the UI.
+ *
+ * The backend returns three different shapes that all need handling:
+ *   1. <c>{ error: "..." }</c>           — controller-curated user message (preferred).
+ *   2. <c>{ message: "..." }</c>         — same intent, different field name.
+ *   3. <c>{ title, detail, status, ... }</c>  — ASP.NET ProblemDetails. <c>title</c>
+ *      is generic ("An error occurred while processing your request.") and
+ *      <c>detail</c> can leak server internals. Both must be ignored.
+ *   4. <c>{ errors: { Field: ["msg"] } }</c>  — model-validation failure (DataAnnotations).
+ *
+ * Rules:
+ *   - 5xx → ALWAYS canned. The body of a 500 is by definition untrusted; this
+ *     is where ProblemDetails leaks live.
+ *   - 4xx → prefer <c>error</c>/<c>message</c> if present and short, else fall
+ *     back to a status-class message.
+ *   - Length is capped at 300 chars so a stray exception trace can't bloat a toast.
+ */
+interface UserFacingResult {
+  message: string;
+  /** True when message is a generic status-class fallback (translation candidate). */
+  isCanned: boolean;
+}
+
+function userFacingMessage(status: number, body: unknown): UserFacingResult {
+  // 5xx: never trust the body. ProblemDetails titles like "An error occurred
+  // while processing your request." are user-hostile, and any unhandled
+  // exception text would leak backend internals. Always canned.
+  if (status >= 500) {
+    return {
+      message: "Something went wrong on our end. Please try again in a moment.",
+      isCanned: true,
+    };
+  }
+
+  // 4xx: prefer explicit user-facing fields. Both `error` and `message` are
+  // used by our controllers (verified across AuthController, FilesController,
+  // QuotesController, MessagesController, PaymentsController, ReferralsController).
+  // These are server-curated and intentionally specific — pass them through.
+  if (body && typeof body === "object") {
+    const candidate =
+      (body as { error?: unknown }).error ??
+      (body as { message?: unknown }).message;
+    if (
+      typeof candidate === "string" &&
+      candidate.trim().length > 0 &&
+      candidate.length <= 300 &&
+      // Filter out ProblemDetails leak: title sometimes lands in `message`
+      // when middleware is reformatting. The exact phrase is the giveaway.
+      !candidate.startsWith("An error occurred")
+    ) {
+      return { message: candidate, isCanned: false };
+    }
+
+    // ASP.NET model-validation: { errors: { Field: ["msg"] } } — surface the
+    // first message we find. Server-side validation messages are themselves
+    // user-curated copy, so treat as not-canned (don't override with i18n).
+    const errors = (body as { errors?: Record<string, unknown> }).errors;
+    if (errors && typeof errors === "object") {
+      for (const messages of Object.values(errors)) {
+        if (Array.isArray(messages) && typeof messages[0] === "string") {
+          return { message: messages[0], isCanned: false };
+        }
+      }
+    }
+  }
+
+  // Fallback canned messages by status class. Phrased for a non-technical
+  // audience. These are the candidates for translation: components that
+  // render via useErrorMessage will swap them for the localized copy.
+  // Engineers without that helper still get sensible English defaults.
+  const canned = ((): string => {
+    switch (status) {
+      case 400: return "Some of the information you entered isn't valid.";
+      case 401: return "Your session has expired. Please sign in again.";
+      case 403: return "You don't have permission to do that.";
+      case 404: return "We couldn't find what you were looking for.";
+      case 409: return "That action conflicts with the current state. Try refreshing the page.";
+      case 413: return "That file is too large.";
+      case 415: return "That file type isn't supported.";
+      case 422: return "Some of the information you entered isn't valid.";
+      case 429: return "Too many requests. Please wait a moment and try again.";
+      default:  return "Something went wrong. Please try again.";
+    }
+  })();
+  return { message: canned, isCanned: true };
 }
 
 /**
@@ -67,6 +174,34 @@ export const AUTH_EXPIRED_EVENT = "auth:expired";
 export const AUTH_LOGOUT_EVENT = "auth:logout";
 
 let refreshInFlight: Promise<string | null> | null = null;
+
+/**
+ * Parse an HTTP <c>Retry-After</c> header into a millisecond delay.
+ * Per RFC 7231 the value can be either:
+ *   - delta-seconds (e.g. <c>"30"</c>)
+ *   - HTTP-date (e.g. <c>"Wed, 21 Oct 2026 07:28:00 GMT"</c>)
+ * Returns 0 when the header is missing, malformed, or in the past.
+ */
+function parseRetryAfter(header: string | null): number {
+  if (!header) return 0;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(header);
+  if (!Number.isNaN(date)) return Math.max(0, date - Date.now());
+  return 0;
+}
+
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+/**
+ * Cap on how long apiFetch will block a user-initiated request waiting for
+ * the limiter window to slide. Beyond this we just throw so the UI can
+ * surface the toast and let the user choose to retry. 5s is a balance:
+ * long enough to absorb the typical fixed-window edge case (where
+ * Retry-After is small because we're at the tail of a window), short
+ * enough that nobody stares at a frozen button.
+ */
+const MAX_AUTO_RETRY_WAIT_MS = 5_000;
 
 /**
  * Exchanges the stored refresh token for a fresh access token. Singleton-promise:
@@ -171,15 +306,45 @@ async function apiFetch<T>(
     }
   }
 
-  if (!res.ok) {
-    let message = res.statusText;
-    try {
-      const body = await res.json();
-      message = body.error || body.message || body.title || message;
-    } catch {
-      // ignore parse errors
+  // 429: server sets Retry-After per RFC 6585. If it's a short wait we
+  // absorb it transparently (single retry, same shape as the 401 path);
+  // longer waits we surface as an error so the UI can show a toast rather
+  // than blocking the user behind a spinner. The MAX_AUTO_RETRY_WAIT_MS
+  // ceiling protects against pathologically long values.
+  if (res.status === 429 && retry) {
+    const wait = parseRetryAfter(res.headers.get("Retry-After"));
+    if (wait > 0 && wait <= MAX_AUTO_RETRY_WAIT_MS) {
+      await sleep(wait);
+      return apiFetch<T>(path, options, false);
     }
-    throw new ApiError(res.status, message);
+  }
+
+  if (!res.ok) {
+    // Parse the body once so we can build BOTH a user-facing message (shown
+    // in toasts / error fields) and a technical detail (logged to console
+    // for debugging / observability). Never the same string for both —
+    // ProblemDetails titles, raw exception messages, and backend-internal
+    // text must never reach the UI.
+    let body: unknown = null;
+    let rawDetail = res.statusText;
+    try {
+      body = await res.json();
+      if (body && typeof body === "object") {
+        const cand = (body as { error?: unknown; message?: unknown; title?: unknown; detail?: unknown });
+        const detail = cand.error ?? cand.message ?? cand.detail ?? cand.title;
+        if (typeof detail === "string" && detail.length > 0) rawDetail = detail;
+      }
+    } catch {
+      // Body wasn't JSON (or was empty). Fine — the canned status message
+      // will carry the UX, statusText carries the detail.
+    }
+    const { message, isCanned } = userFacingMessage(res.status, body);
+    if (process.env.NODE_ENV !== "production") {
+      // Surface the raw detail in dev so engineers see what the server actually
+      // said without that text leaking to end users.
+      console.warn(`[api] ${res.status} ${path} →`, rawDetail);
+    }
+    throw new ApiError(res.status, message, rawDetail, isCanned);
   }
 
   if (res.status === 204) {
@@ -203,8 +368,25 @@ async function apiUpload(file: File, type: string = "jobs"): Promise<string> {
   });
 
   if (!res.ok) {
-    // Throw in English; callers translate at the UI layer.
-    throw new ApiError(res.status, "File upload failed");
+    // Same sanitization contract as apiFetch — surface a user-friendly
+    // message, stash the raw detail for dev logging only.
+    let body: unknown = null;
+    let rawDetail = res.statusText;
+    try {
+      body = await res.json();
+      if (body && typeof body === "object") {
+        const cand = (body as { error?: unknown; message?: unknown; title?: unknown; detail?: unknown });
+        const detail = cand.error ?? cand.message ?? cand.detail ?? cand.title;
+        if (typeof detail === "string" && detail.length > 0) rawDetail = detail;
+      }
+    } catch {
+      // empty / non-JSON body
+    }
+    const { message, isCanned } = userFacingMessage(res.status, body);
+    if (process.env.NODE_ENV !== "production") {
+      console.warn(`[api] ${res.status} upload →`, rawDetail);
+    }
+    throw new ApiError(res.status, message, rawDetail, isCanned);
   }
 
   const data = await res.json();

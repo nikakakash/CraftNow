@@ -500,6 +500,35 @@ const en: TranslationDict = {
       goHome: 'Go to Home Page',
     },
 
+    // Generic error pages — error.tsx (per-route) and global-error.tsx (root).
+    // Kept short so the message renders even when i18n itself is the thing
+    // that broke. Treat copy here as defensive: no editorial flair.
+    errorPage: {
+      title: 'Something went wrong',
+      message: 'An unexpected error occurred. You can try again, or head back home.',
+      tryAgain: 'Try again',
+      goHome: 'Go home',
+      // Shown only in development so engineers can copy the digest.
+      digestLabel: 'Error reference',
+    },
+
+    // Canned API error copy. Mirrors the status-class fallbacks in
+    // `userFacingMessage` (lib/api.ts) but localized. Components call
+    // useErrorMessage(err.status) AFTER apiFetch throws — that helper
+    // returns the right key for the current locale.
+    errors: {
+      badRequest: "Some of the information you entered isn't valid.",
+      unauthenticated: 'Your session has expired. Please sign in again.',
+      forbidden: "You don't have permission to do that.",
+      notFound: "We couldn't find what you were looking for.",
+      conflict: 'That action conflicts with the current state. Try refreshing the page.',
+      payloadTooLarge: 'That file is too large.',
+      unsupportedMedia: "That file type isn't supported.",
+      rateLimited: 'Too many requests. Please wait a moment and try again.',
+      serverError: 'Something went wrong on our end. Please try again in a moment.',
+      generic: 'Something went wrong. Please try again.',
+    },
+
     notifications: {
       title: 'Notifications',
       empty: 'No notifications yet',

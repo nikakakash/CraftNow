@@ -13,6 +13,7 @@ import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme-context";
 import { Navbar } from "@/components/layout/Navbar";
 import { FooterCn } from "@/components/layout/FooterCn";
+import { GlobalErrorListeners } from "@/components/layout/GlobalErrorListeners";
 import { ServiceWorkerRegistrar } from "@/components/layout/ServiceWorkerRegistrar";
 import { EmailCaptureGate } from "@/components/auth/EmailCaptureGate";
 import { cn } from "@/lib/utils";
@@ -146,6 +147,10 @@ export default function RootLayout({
                   <main className="flex-1 pt-16">{children}</main>
                   <FooterCn />
                   <ServiceWorkerRegistrar />
+                  {/* Catches unhandled promise rejections + window errors that
+                      React's error boundary (app/error.tsx) doesn't see.
+                      Renders nothing; just hooks console + future telemetry. */}
+                  <GlobalErrorListeners />
                   {/* Blocks legacy users (no email claim in their JWT) from
                       interacting with the app until they supply an email.
                       No-ops for new signups and for unauthenticated visitors. */}

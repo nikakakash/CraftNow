@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { HubConnectionBuilder, HubConnection, LogLevel } from '@microsoft/signalr';
 import { useAuth } from './auth-context';
-import { api, getValidAccessToken, AUTH_LOGOUT_EVENT } from './api';
+import { api, getValidAccessToken, ApiError, AUTH_LOGOUT_EVENT } from './api';
 import { API_BASE } from './constants';
 import type { MessageDto, NotificationDto } from './types';
 
@@ -25,6 +25,21 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const connectionRef = useRef<HubConnection | null>(null);
   const callbacksRef = useRef<Set<(msg: MessageDto) => void>>(new Set());
   const notificationCallbacksRef = useRef<Set<(n: NotificationDto) => void>>(new Set());
+  // Polling cooldown: when a refresh hits 429, every poll is paused until
+  // this timestamp passes. Tunes itself to the server's signal — apiFetch
+  // already auto-retries small Retry-After values, so by the time a 429
+  // bubbles up here the wait is non-trivial. 60s default matches the
+  // global limiter window.
+  const pollCooldownUntilRef = useRef(0);
+
+  const noteRateLimited = (where: string, err: unknown) => {
+    if (err instanceof ApiError && err.status === 429) {
+      pollCooldownUntilRef.current = Date.now() + 60_000;
+      console.warn(`[chat] ${where} hit rate limit; pausing polling for 60s`);
+    } else {
+      console.warn(`[chat] ${where} failed:`, err);
+    }
+  };
 
   const refreshUnread = useCallback(() => {
     if (user && token) {
@@ -33,7 +48,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       // the promise chain alive still avoids an unhandled-rejection warning.
       api.messages.unreadCount()
         .then(data => setUnreadCount(data.count))
-        .catch(err => console.warn('[chat] unread-count refresh failed:', err));
+        .catch(err => noteRateLimited('unread-count refresh', err));
     }
   }, [user, token]);
 
@@ -41,7 +56,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     if (user && token) {
       api.notifications.unreadCount()
         .then(data => setNotificationUnreadCount(data.count))
-        .catch(err => console.warn('[chat] notification-count refresh failed:', err));
+        .catch(err => noteRateLimited('notification-count refresh', err));
     }
   }, [user, token]);
 
@@ -94,7 +109,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     refreshUnread();
     refreshNotifications();
 
+    // Cooldown-aware tick: skip if we're inside the post-429 quiet period.
+    // Set by noteRateLimited; clears itself just by time passing. Saves
+    // ~4 wasted requests per minute during a 429 streak.
     const interval = setInterval(() => {
+      if (Date.now() < pollCooldownUntilRef.current) return;
       refreshUnread();
       refreshNotifications();
     }, 30000);

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
 import { translations, type Locale } from './translations';
+import { ApiError } from '../api';
 
 interface LanguageContextType {
   locale: Locale;
@@ -85,4 +86,45 @@ export function useLanguage() {
   const ctx = useContext(LanguageContext);
   if (!ctx) throw new Error('useLanguage must be used within LanguageProvider');
   return ctx;
+}
+
+/**
+ * Resolve a caught error to a user-safe, localized string.
+ *
+ * Behavior:
+ *   - <c>ApiError</c> with <c>isCanned = true</c>  → translate via
+ *     <c>errors.*</c> keys (the canned status-class fallbacks from
+ *     <c>userFacingMessage</c>).
+ *   - <c>ApiError</c> with <c>isCanned = false</c> → return <c>err.message</c>
+ *     as-is; the server picked deliberately specific copy ("Email already
+ *     in use", "Cannot send messages to admin..."). Specificity beats
+ *     localization here because those messages are themselves curated and
+ *     would lose meaning if collapsed to a generic "Bad request" key.
+ *   - Anything else → <c>errors.generic</c>.
+ *
+ * Components consume this AFTER apiFetch throws — the helper has to be
+ * a hook so it can read locale; that's why it isn't inside api.ts.
+ */
+export function useErrorMessage() {
+  const { t } = useLanguage();
+  return useCallback((err: unknown): string => {
+    if (err instanceof ApiError) {
+      if (!err.isCanned) return err.message;
+      switch (err.status) {
+        case 400:
+        case 422: return t('errors.badRequest');
+        case 401: return t('errors.unauthenticated');
+        case 403: return t('errors.forbidden');
+        case 404: return t('errors.notFound');
+        case 409: return t('errors.conflict');
+        case 413: return t('errors.payloadTooLarge');
+        case 415: return t('errors.unsupportedMedia');
+        case 429: return t('errors.rateLimited');
+        default:
+          if (err.status >= 500) return t('errors.serverError');
+          return t('errors.generic');
+      }
+    }
+    return t('errors.generic');
+  }, [t]);
 }
