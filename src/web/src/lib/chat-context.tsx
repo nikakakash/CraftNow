@@ -89,7 +89,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     const baseUrl = API_BASE.replace('/api/v1', '');
     const connection = new HubConnectionBuilder()
       .withUrl(`${baseUrl}/hubs/chat`, { accessTokenFactory })
-      .withAutomaticReconnect()
+      // Bounded retry sequence (ms). The default is to retry indefinitely
+      // every ~25s, which spams the console forever during a sustained
+      // backend outage. After ~40s of failed attempts we give up; a page
+      // reload re-arms the connection. Same delays the SignalR docs
+      // recommend for "give up after a few tries" patterns.
+      .withAutomaticReconnect([0, 2_000, 10_000, 30_000])
       .configureLogging(LogLevel.Warning)
       .build();
 
@@ -103,7 +108,11 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       refreshNotifications();
     });
 
-    connection.start().catch(err => console.error('SignalR connection failed:', err));
+    // warn (not error) — SignalR's bounded auto-reconnect (above) handles
+    // recovery for transient backend hiccups. Treating every failure as a
+    // red `Console Error` overlay made benign startup-ordering issues look
+    // like real bugs. Matches the L4 silent-catch cleanup convention.
+    connection.start().catch(err => console.warn('[signalr] connection failed:', err));
     connectionRef.current = connection;
 
     refreshUnread();

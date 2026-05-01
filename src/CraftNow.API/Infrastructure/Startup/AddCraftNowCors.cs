@@ -28,7 +28,16 @@ public static class CraftNowCorsExtensions
                           "Authorization",
                           "Content-Type",
                           "Accept",
-                          "X-Requested-With")
+                          "X-Requested-With",
+                          // @microsoft/signalr identifies itself with this
+                          // header on every negotiate. Missing it from the
+                          // allowlist makes the browser fail the preflight
+                          // and surface "TypeError: Failed to fetch" in the
+                          // console — confusing because the API is reachable.
+                          // If we ever add another SDK whose client sends a
+                          // bespoke header (Stripe, Sentry, etc.), enumerate
+                          // it here too.
+                          "X-SignalR-User-Agent")
                       .AllowCredentials());
         });
 

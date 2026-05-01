@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { GlassCard } from '@/components/ui/GlassCard';
+import { ImageLightbox } from '@/components/ui/ImageLightbox';
 
 function JobsContent() {
   const searchParams = useSearchParams();
@@ -30,8 +31,14 @@ function JobsContent() {
   const [selectedTrade, setSelectedTrade] = useState<TradeType | null>(initialTrade);
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<'newest' | 'nearest'>('newest');
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
+
+  const hasMore = jobs.length < totalCount;
 
   // "Nearest" is only meaningful when the viewing craftsman has a service
   // location set (the server populates distanceKm only in that case). The
@@ -47,36 +54,49 @@ function JobsContent() {
       })
     : jobs;
 
-  const fetchJobs = useCallback(async () => {
-    setLoading(true);
+  const fetchJobs = useCallback(async (requestedPage: number) => {
+    const isFirstPage = requestedPage === 1;
+    if (isFirstPage) setLoading(true); else setLoadingMore(true);
     try {
-      const data = await api.jobs.list(selectedTrade ? { trade: selectedTrade } : undefined);
-      setJobs(data.items);
+      const data = await api.jobs.list({
+        ...(selectedTrade ? { trade: selectedTrade } : {}),
+        page: requestedPage,
+      });
+      setJobs((prev) => (isFirstPage ? data.items : [...prev, ...data.items]));
+      setTotalCount(data.totalCount);
     } catch (err) {
-      // L4: previously silent. Log so the failure surfaces in dev tools and
-      // any future telemetry layer picks it up. We still keep the job list
-      // empty on failure; this is informational, not user-facing.
       console.warn('[jobs] fetch failed:', err);
     } finally {
-      setLoading(false);
+      if (isFirstPage) setLoading(false); else setLoadingMore(false);
     }
   }, [selectedTrade]);
 
+  // Initial fetch + refetch when trade filter changes
   useEffect(() => {
-    fetchJobs();
+    setPage(1);
+    fetchJobs(1);
   }, [fetchJobs]);
+
+  const handleLoadMore = () => {
+    const next = page + 1;
+    setPage(next);
+    fetchJobs(next);
+  };
 
   const handleAcceptBid = async (jobId: string, bidId: string) => {
     try {
       await api.jobs.acceptBid(jobId, bidId);
-      await fetchJobs();
+      // Reload from page 1 to get fresh state
+      setPage(1);
+      await fetchJobs(1);
     } catch {
       // silently handle
     }
   };
 
   const handleBidSuccess = () => {
-    fetchJobs();
+    setPage(1);
+    fetchJobs(1);
     setSelectedJobId(null);
   };
 
@@ -134,7 +154,8 @@ function JobsContent() {
             icon={'\uD83D\uDCCB'}
           />
         ) : (
-          <div className="grid md:grid-cols-2 gap-6 mt-8">
+          <div className="flex flex-col gap-8 mt-8">
+          <div className="grid md:grid-cols-2 gap-6">
             {sortedJobs.map((job) => (
               <div key={job.id} className="flex flex-col gap-3">
                 <JobRequestCard
@@ -208,6 +229,10 @@ function JobsContent() {
                               src={imageUrl(url)}
                               alt={`job-photo-${i}`}
                               className="w-24 h-24 object-cover rounded-lg border border-stone-300 dark:border-stone-700 hover:border-amber-500/50 transition-colors cursor-pointer"
+                              onClick={() => setLightbox({
+                                images: selectedJob.imageUrls!.map(u => imageUrl(u)),
+                                index: i,
+                              })}
                             />
                           ))}
                         </div>
@@ -267,8 +292,41 @@ function JobsContent() {
               </div>
             ))}
           </div>
+
+            {/* Showing count + Load more */}
+            <div className="flex flex-col items-center gap-3">
+              {totalCount > 0 && (
+                <p className="text-stone-400 dark:text-stone-500 text-sm">
+                  {t('jobs.showingCount')
+                    .replace('{shown}', String(jobs.length))
+                    .replace('{total}', String(totalCount))}
+                </p>
+              )}
+              {hasMore && (
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={handleLoadMore}
+                  loading={loadingMore}
+                  disabled={loadingMore}
+                >
+                  {t('jobs.loadMore')}
+                </Button>
+              )}
+            </div>
+          </div>
         )}
       </div>
+
+      {/* Photo lightbox */}
+      {lightbox && (
+        <ImageLightbox
+          images={lightbox.images}
+          currentIndex={lightbox.index}
+          onClose={() => setLightbox(null)}
+          onNavigate={(i) => setLightbox((prev) => prev ? { ...prev, index: i } : null)}
+        />
+      )}
     </div>
   );
 }

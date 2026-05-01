@@ -496,7 +496,7 @@ The full-stack security audit ran across Waves 1–4 (9 HIGH, 22 MEDIUM, 12 LOW 
 - Pagination clamping: every paginated read endpoint (`CraftsmanService`, `AdminService`, `JobRequestService`, `NotificationService`) hard-caps `pageSize` — trivial memory-DoS via `?pageSize=99999999` is closed (D2).
 
 **CORS / headers**
-- CORS: explicit `WithMethods` + `WithHeaders` lists instead of `AllowAny*` (M20). Origins come from `Cors:AllowedOrigins` config. For production, set that env var to your real frontend origins — not `*`.
+- CORS: explicit `WithMethods` + `WithHeaders` lists instead of `AllowAny*` (M20). Origins come from `Cors:AllowedOrigins` config. For production, set that env var to your real frontend origins — not `*`. **Adding a new SDK to the frontend may require enumerating its bespoke headers** in `AddCraftNowCors.cs` — e.g. `@microsoft/signalr` requires `X-SignalR-User-Agent`. Symptom of a missing header is `TypeError: Failed to fetch` in the browser console (preflight rejection); confirm with `curl -i -X OPTIONS <endpoint> -H "Access-Control-Request-Headers: <header>"` against the API.
 - Security-headers middleware in `Infrastructure/Startup/UseCraftNowSecurityHeaders.cs` emits `X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (geolocation/mic/cam off), `X-Permitted-Cross-Domain-Policies: none`, and `Content-Security-Policy` (D4). The CSP is intentionally permissive on `script-src` to accommodate Next.js hydration; tighter nonce-based CSP is a deferred follow-up (see comment in file).
 
 **Other**

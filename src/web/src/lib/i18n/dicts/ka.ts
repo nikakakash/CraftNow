@@ -236,6 +236,8 @@ const ka: TranslationDict = {
       sortNewest: 'ახალი ჯერ',
       sortNearest: 'ახლოს ჯერ',
       sortNearestHint: 'შეიყვანე შენი სამუშაო ადგილი პარამეტრებში, რომ დააჯგუფო მანძილით',
+      loadMore: 'მეტის ჩატვირთვა',
+      showingCount: 'ნაჩვენებია {shown} / {total}',
     },
 
     // ===== NEW JOB =====

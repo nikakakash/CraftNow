@@ -91,7 +91,10 @@ export default function NewJobPage() {
       setError(t('jobNew.addressRequired'));
       return;
     }
-    if (!contactPhone.trim()) {
+    // Phone field stores 9 digits only (input strips everything else).
+    // Reject anything shorter than the Georgian mobile-number length so we
+    // don't silently send "+9955" to the API.
+    if (contactPhone.length !== 9) {
       setError(t('jobNew.phoneRequired'));
       return;
     }
@@ -106,7 +109,9 @@ export default function NewJobPage() {
         address: address || undefined,
         preferredDate: dateToIso(preferredDate),
         urgency,
-        contactPhone: contactPhone || undefined,
+        // Prepend the country code at submit time — the input only collects
+        // the local 9 digits. Matches the BookingForm submission shape.
+        contactPhone: `+995${contactPhone}`,
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
       });
       setSuccess(true);
@@ -280,14 +285,28 @@ export default function NewJobPage() {
               </div>
             </div>
 
-            {/* Contact phone */}
-            <Input
-              label={`${t('jobNew.contactPhone')} *`}
-              value={contactPhone}
-              onChange={(e) => setContactPhone(e.target.value)}
-              placeholder="+995 5XX XXX XXX"
-              required
-            />
+            {/* Contact phone — digits-only, +995 prefix is rendered as a
+                non-editable adornment so the user only types the local part.
+                Mirrors BookingForm's contact-phone field (M16 alignment):
+                strip non-digits + cap at 9 chars (Georgian phone length).
+                The `+995` is prepended at submit time before sending to the API. */}
+            <div>
+              <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
+                {t('jobNew.contactPhone')} *
+              </label>
+              <div className="flex items-center gap-2">
+                <span className="text-stone-500 text-sm shrink-0">+995</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                  placeholder="5XX XXX XXX"
+                  required
+                  className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-[10px] text-stone-900 dark:text-stone-100 placeholder-stone-400 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"
+                />
+              </div>
+            </div>
 
             {/* Budget */}
             <Input

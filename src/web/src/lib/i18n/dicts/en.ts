@@ -226,6 +226,8 @@ const en: TranslationDict = {
       sortNewest: 'Newest first',
       sortNearest: 'Nearest first',
       sortNearestHint: 'Set your service location in settings to sort jobs by distance',
+      loadMore: 'Load more',
+      showingCount: 'Showing {shown} of {total}',
     },
 
     jobNew: {
