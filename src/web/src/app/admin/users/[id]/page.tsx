@@ -6,6 +6,7 @@ import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import type { AdminUserDto, CustomerCrmDto } from '@/lib/types';
 import { formatGEL, imageUrl } from '@/lib/utils';
+import { useErrorMessage } from '@/lib/i18n';
 
 export default function AdminUserDetailPage() {
   const { t } = useLanguage();
@@ -16,6 +17,14 @@ export default function AdminUserDetailPage() {
   const [crm, setCrm] = useState<CustomerCrmDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const errMsg = useErrorMessage();
+
+  // Credit grant state (craftsman only)
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [grantAmount, setGrantAmount] = useState('');
+  const [grantReason, setGrantReason] = useState('');
+  const [granting, setGranting] = useState(false);
+  const [grantSuccess, setGrantSuccess] = useState('');
 
   const fetchUser = useCallback(async () => {
     try {
@@ -27,6 +36,15 @@ export default function AdminUserDetailPage() {
           setCrm(crmRes);
         } catch {
           setCrm(null);
+        }
+      }
+      if (res.role === 'Craftsman') {
+        try {
+          const { items } = await api.admin.creditBalances(1, 500);
+          const found = items.find((b) => b.craftsmanId === userId);
+          setCreditBalance(found?.balance ?? 0);
+        } catch {
+          setCreditBalance(0);
         }
       }
     } catch (e: any) {
@@ -91,6 +109,28 @@ export default function AdminUserDetailPage() {
       router.push('/admin/users');
     } catch {
       // ignore
+    }
+  };
+
+  const handleGrantCredits = async () => {
+    const amount = parseInt(grantAmount, 10);
+    if (!amount || amount < 1 || amount > 1000) return;
+    setGranting(true);
+    setGrantSuccess('');
+    try {
+      const result = await api.admin.grantCredits({
+        craftsmanId: userId,
+        credits: amount,
+        reason: grantReason || undefined,
+      });
+      setCreditBalance(result.balance);
+      setGrantAmount('');
+      setGrantReason('');
+      setGrantSuccess(`Granted ${amount} credits. New balance: ${result.balance}`);
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setGranting(false);
     }
   };
 
@@ -234,6 +274,62 @@ export default function AdminUserDetailPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Credits section (craftsman only) */}
+      {user.role === 'Craftsman' && creditBalance !== null && (
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
+          <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('credits.balance')}</h3>
+          <div className="flex items-center gap-6 mb-4">
+            <div>
+              <div className="text-xs uppercase tracking-wide text-stone-500 dark:text-stone-400 mb-1">
+                {t('credits.balance')}
+              </div>
+              <div className="text-3xl font-bold text-amber-600 dark:text-amber-400">
+                {creditBalance}
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-xs text-stone-500 dark:text-stone-400 mb-1">
+                {t('credits.creditsSpent')}
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="1000"
+                value={grantAmount}
+                onChange={(e) => setGrantAmount(e.target.value)}
+                placeholder="10"
+                className="w-24 bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500/50"
+              />
+            </div>
+            <div className="flex-1">
+              <label className="block text-xs text-stone-500 dark:text-stone-400 mb-1">
+                Reason
+              </label>
+              <input
+                type="text"
+                value={grantReason}
+                onChange={(e) => setGrantReason(e.target.value)}
+                placeholder="Promotion, refund, etc."
+                maxLength={500}
+                className="w-full bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 rounded-lg px-3 py-2 text-sm text-stone-900 dark:text-stone-100 focus:outline-none focus:border-amber-500/50"
+              />
+            </div>
+            <button
+              onClick={handleGrantCredits}
+              disabled={granting || !grantAmount}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 transition-colors disabled:opacity-50"
+            >
+              {granting ? '...' : 'Grant Credits'}
+            </button>
+          </div>
+          {grantSuccess && (
+            <p className="text-sm text-green-600 dark:text-green-400 mt-2">{grantSuccess}</p>
+          )}
         </div>
       )}
 

@@ -34,6 +34,24 @@ internal static class TestDoubles
     public static IGeocoder NoOpGeocoder() => Mock.Of<IGeocoder>();
 
     /// <summary>
+    /// Credit service that returns sensible defaults. By default, all jobs are
+    /// considered unlocked (IsJobUnlockedAsync → true) so existing pre-credit tests
+    /// continue to work. Tests for the credit gate override this behavior.
+    /// </summary>
+    public static ICreditService NoOpCreditService(bool allUnlocked = true)
+    {
+        var mock = new Mock<ICreditService>();
+        mock.Setup(x => x.IsJobUnlockedAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(allUnlocked);
+        mock.Setup(x => x.GetUnlockedJobIdsAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid craftsmanId, IEnumerable<Guid> jobIds, CancellationToken _) =>
+                allUnlocked ? jobIds.ToList() : new List<Guid>());
+        mock.Setup(x => x.CalculateUnlockCost(It.IsAny<decimal?>()))
+            .Returns(2);
+        return mock.Object;
+    }
+
+    /// <summary>
     /// Geocoder that returns a fixed coord for any non-empty query. Makes distance /
     /// coord-population assertions deterministic without touching the real network.
     /// </summary>

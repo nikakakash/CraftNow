@@ -42,7 +42,7 @@ public class JobRequestsControllerTests
             PageSize = 20
         };
         _jobRequestServiceMock
-            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>()))
+            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>()))
             .ReturnsAsync(jobs);
 
         // Act
@@ -60,7 +60,7 @@ public class JobRequestsControllerTests
         // Arrange
         var trade = TradeType.Electrician;
         _jobRequestServiceMock
-            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>()))
+            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>()))
             .ReturnsAsync(new PaginatedResponse<JobRequestDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
@@ -68,7 +68,7 @@ public class JobRequestsControllerTests
 
         // Assert
         _jobRequestServiceMock.Verify(
-            s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>()),
+            s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>()),
             Times.Once);
     }
 
@@ -78,7 +78,7 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var job = new JobRequestDto { Id = jobId, Description = "Test job" };
-        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId)).ReturnsAsync(job);
+        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId, It.IsAny<Guid?>(), It.IsAny<bool>())).ReturnsAsync(job);
 
         // Act
         var result = await _controller.GetJobRequest(jobId);
@@ -93,7 +93,7 @@ public class JobRequestsControllerTests
     {
         // Arrange
         var jobId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId))
+        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId, It.IsAny<Guid?>(), It.IsAny<bool>()))
             .ReturnsAsync((JobRequestDto?)null);
 
         // Act

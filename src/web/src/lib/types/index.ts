@@ -14,3 +14,4 @@ export * from './quote';
 export * from './payment';
 export * from './referral';
 export * from './admin';
+export * from './credit';

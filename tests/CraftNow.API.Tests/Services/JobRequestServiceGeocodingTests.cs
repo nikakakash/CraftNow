@@ -19,7 +19,7 @@ public class JobRequestServiceGeocodingTests
 
         // FixedGeocoder mimics a successful Nominatim hit on Tbilisi center.
         var geocoder = new TestDoubles.FixedGeocoder(41.7151, 44.8271);
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), geocoder);
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), geocoder, TestDoubles.NoOpCreditService());
 
         var result = await sut.CreateJobRequestAsync(customer.Id, new CreateJobRequestDto
         {
@@ -47,7 +47,7 @@ public class JobRequestServiceGeocodingTests
 
         // Geocoder that never resolves — the job must still save, without coords.
         var geocoder = new TestDoubles.FixedGeocoder();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), geocoder);
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), geocoder, TestDoubles.NoOpCreditService());
 
         var result = await sut.CreateJobRequestAsync(customer.Id, new CreateJobRequestDto
         {
@@ -72,7 +72,7 @@ public class JobRequestServiceGeocodingTests
 
         // FixedGeocoder would return a coord if asked — but no Address means no call.
         var geocoder = new TestDoubles.FixedGeocoder(41.7, 44.8);
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), geocoder);
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), geocoder, TestDoubles.NoOpCreditService());
 
         var result = await sut.CreateJobRequestAsync(customer.Id, new CreateJobRequestDto
         {
@@ -107,7 +107,7 @@ public class JobRequestServiceGeocodingTests
         });
         await db.SaveChangesAsync();
 
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
 
         // Viewer sits in Saburtalo — Haversine should give a small positive number.
         var page = await sut.GetOpenJobRequestsAsync(
@@ -137,7 +137,7 @@ public class JobRequestServiceGeocodingTests
         });
         await db.SaveChangesAsync();
 
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
 
         var page = await sut.GetOpenJobRequestsAsync(
             trade: null, search: null, page: 1, pageSize: 20,
@@ -164,7 +164,7 @@ public class JobRequestServiceGeocodingTests
         });
         await db.SaveChangesAsync();
 
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
 
         var page = await sut.GetOpenJobRequestsAsync(
             trade: null, search: null, page: 1, pageSize: 20,

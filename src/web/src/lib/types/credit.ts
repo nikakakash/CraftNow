@@ -1,0 +1,43 @@
+import type { CreditTransactionType, CreditPackType } from './enums';
+import type { JobRequestDto } from './job';
+
+export interface CreditBalanceDto {
+  balance: number;
+  updatedAt: string;
+}
+
+export interface CreditTransactionDto {
+  id: string;
+  amount: number;
+  balanceAfter: number;
+  type: CreditTransactionType;
+  typeText: string;
+  referenceId?: string;
+  description?: string;
+  createdAt: string;
+}
+
+export interface CreditPackInfoDto {
+  pack: CreditPackType;
+  name: string;
+  priceGel: number;
+  credits: number;
+  perCredit: number;
+}
+
+export interface PurchaseCreditsRequest {
+  pack: CreditPackType;
+}
+
+export interface PurchaseCreditsResponse {
+  purchaseId: string;
+  checkoutUrl?: string;
+  requiresPayment: boolean;
+}
+
+export interface UnlockJobResponse {
+  alreadyUnlocked: boolean;
+  creditsSpent: number;
+  remainingBalance: number;
+  job?: JobRequestDto;
+}

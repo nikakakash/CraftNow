@@ -37,6 +37,12 @@ import type {
   TimeOffDto,
   CreateTimeOffRequest,
   ReferralCodeDto,
+  CreditBalanceDto,
+  CreditTransactionDto,
+  CreditPackInfoDto,
+  PurchaseCreditsResponse,
+  UnlockJobResponse,
+  CreditPackType,
 } from "./types";
 
 export class ApiError extends Error {
@@ -668,5 +674,25 @@ export const api = {
       const qs = q.toString();
       return apiFetch<PaginatedResponse<AuditEntryDto>>(`/admin/audit${qs ? `?${qs}` : ''}`);
     },
+    creditBalances: (page = 1, pageSize = 50) =>
+      apiFetch<{ items: { craftsmanId: string; craftsmanName: string; balance: number; updatedAt: string }[]; totalCount: number; page: number; pageSize: number }>(
+        `/admin/credits?page=${page}&pageSize=${pageSize}`
+      ),
+    grantCredits: (data: { craftsmanId: string; credits: number; reason?: string }) =>
+      apiFetch<CreditBalanceDto>('/admin/credits/grant', { method: 'POST', body: JSON.stringify(data) }),
+  },
+
+  credits: {
+    packs: () => apiFetch<CreditPackInfoDto[]>('/credits/packs'),
+    balance: () => apiFetch<CreditBalanceDto>('/credits/balance'),
+    transactions: (page = 1, pageSize = 20) =>
+      apiFetch<CreditTransactionDto[]>(`/credits/transactions?page=${page}&pageSize=${pageSize}`),
+    purchase: (pack: CreditPackType) =>
+      apiFetch<PurchaseCreditsResponse>('/credits/purchase', {
+        method: 'POST',
+        body: JSON.stringify({ pack }),
+      }),
+    unlock: (jobId: string) =>
+      apiFetch<UnlockJobResponse>(`/credits/unlock/${jobId}`, { method: 'POST' }),
   },
 };

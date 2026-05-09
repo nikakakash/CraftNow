@@ -11,8 +11,11 @@ import { useChat } from '@/lib/chat-context';
 import { MobileMenu } from './MobileMenu';
 import { NotificationBell } from './NotificationBell';
 import { PresenceToggle } from './PresenceToggle';
-import { MessageSquare, Menu, Heart, Sun, Moon } from 'lucide-react';
+import { MessageSquare, Menu, Heart, Sun, Moon, Coins } from 'lucide-react';
 import { useTheme } from '@/lib/theme-context';
+import { api } from '@/lib/api';
+import { UserRole } from '@/lib/types';
+import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
 
 /**
  * Editorial navbar. Transparent over the hero at scroll=0; when scrolled past
@@ -31,6 +34,15 @@ export function Navbar() {
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [showCreditModal, setShowCreditModal] = useState(false);
+  const isCraftsman = user?.role === UserRole.Craftsman;
+
+  // Fetch credit balance for craftsmen
+  useEffect(() => {
+    if (!isCraftsman) return;
+    api.credits.balance().then((b) => setCreditBalance(b.balance)).catch(() => {});
+  }, [isCraftsman]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -160,6 +172,23 @@ export function Navbar() {
             </button>
 
             <LanguageToggle />
+
+            {/* Credit balance chip for craftsmen */}
+            {isCraftsman && creditBalance !== null && (
+              <button
+                onClick={() => setShowCreditModal(true)}
+                className="hidden md:flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-opacity hover:opacity-70"
+                style={{
+                  border: '1px solid var(--accent)',
+                  color: 'var(--accent)',
+                  background: 'transparent',
+                }}
+                title={t('credits.buy')}
+              >
+                <Coins className="w-3 h-3" />
+                {creditBalance}
+              </button>
+            )}
 
             {user && <PresenceToggle />}
             {user && <NotificationBell />}
@@ -311,6 +340,12 @@ export function Navbar() {
       </header>
 
       <MobileMenu isOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
+
+      {/* Credit purchase modal (opened from navbar balance chip) */}
+      <CreditPurchaseModal
+        isOpen={showCreditModal}
+        onClose={() => setShowCreditModal(false)}
+      />
     </>
   );
 }

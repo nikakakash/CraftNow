@@ -1,8 +1,9 @@
 'use client';
 
+import { useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { formatGEL } from '@/lib/utils';
-import { StarRating } from '@/components/ui/StarRating';
+import { Kicker } from '@/components/editorial/Kicker';
 import { ClipboardList, CheckCircle, DollarSign, Star } from 'lucide-react';
 
 export interface CraftsmanStatsData {
@@ -25,88 +26,158 @@ interface StatsOverviewProps {
   loading?: boolean;
 }
 
+// ---------------------------------------------------------------------------
+// Single editorial stat tile — serif value, kicker label, hover accent border
+// ---------------------------------------------------------------------------
+function StatTile({
+  label,
+  value,
+  sub,
+  subColor,
+  icon: Icon,
+  accent,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  subColor?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accent?: boolean;
+}) {
+  const [hover, setHover] = useState(false);
+
+  return (
+    <div
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        padding: '28px 28px 26px',
+        borderRadius: 16,
+        border: `1px solid ${hover ? 'var(--accent)' : 'var(--line-soft)'}`,
+        background: 'var(--paper-warm)',
+        position: 'relative',
+        overflow: 'hidden',
+        transition: 'border-color 0.25s',
+      }}
+    >
+      <div
+        className="flex justify-between items-start"
+        style={{ marginBottom: 18 }}
+      >
+        <Kicker>{label}</Kicker>
+        <div
+          className="inline-flex items-center justify-center"
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 10,
+            background: accent ? 'var(--accent-soft)' : 'var(--paper)',
+            color: accent ? 'var(--accent)' : 'var(--muted)',
+          }}
+        >
+          <Icon className="w-4 h-4" />
+        </div>
+      </div>
+      <div
+        className="serif"
+        style={{
+          fontSize: 'clamp(28px, 3vw, 44px)',
+          lineHeight: 0.9,
+          letterSpacing: '-0.035em',
+          fontWeight: 400,
+          whiteSpace: 'nowrap',
+          color: 'var(--ink)',
+        }}
+      >
+        {value}
+      </div>
+      {sub && (
+        <div
+          className="font-mono"
+          style={{
+            marginTop: 10,
+            fontSize: 12,
+            color: subColor || 'var(--accent)',
+            letterSpacing: '0.04em',
+          }}
+        >
+          {sub}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Stats grid — 4 tiles responsive
+// ---------------------------------------------------------------------------
 export function StatsOverview({ stats, loading }: StatsOverviewProps) {
   const { t } = useLanguage();
 
   if (loading) {
     return (
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] h-28 animate-pulse" />
+          <div
+            key={i}
+            className="animate-pulse"
+            style={{
+              height: 160,
+              borderRadius: 16,
+              border: '1px solid var(--line-soft)',
+              background: 'var(--paper-warm)',
+            }}
+          />
         ))}
       </div>
     );
   }
 
+  const completionPct =
+    stats.totalOrders > 0
+      ? Math.round((stats.completedOrders / stats.totalOrders) * 100)
+      : 0;
+
   const cards = [
     {
       icon: ClipboardList,
-      iconBg: 'bg-blue-100',
-      iconColor: 'text-blue-600',
       value: stats.totalOrders.toString(),
       label: t('stats.totalOrders'),
       sub: `+${stats.activeOrders} ${t('stats.active')}`,
-      subColor: 'text-green-600',
+      subColor: '#2FB673',
+      accent: false,
     },
     {
       icon: CheckCircle,
-      iconBg: 'bg-green-100',
-      iconColor: 'text-green-600',
       value: stats.completedOrders.toString(),
       label: t('stats.completedJobs'),
-      sub: `${stats.totalOrders > 0 ? Math.round((stats.completedOrders / stats.totalOrders) * 100) : 0}% ${t('stats.completed')}`,
-      subColor: 'text-stone-500',
+      sub: `${completionPct}% ${t('stats.completed')}`,
+      subColor: 'var(--muted)',
+      accent: false,
     },
     {
       icon: DollarSign,
-      iconBg: 'bg-amber-100',
-      iconColor: 'text-amber-600',
       value: formatGEL(stats.totalEarnings),
       label: t('stats.earnings'),
       sub: `${stats.acceptedBids} ${t('stats.deals')}`,
-      subColor: 'text-green-600',
+      subColor: 'var(--accent)',
+      accent: true,
     },
     {
       icon: Star,
-      iconBg: 'bg-amber-100',
-      iconColor: 'text-amber-500',
       value: stats.averageRating > 0 ? stats.averageRating.toFixed(1) : '—',
       label: t('stats.rating'),
-      sub: '',
-      subColor: 'text-stone-500',
-      showStars: true,
+      sub: stats.averageRating > 0 ? '★'.repeat(Math.round(stats.averageRating)) : undefined,
+      subColor: 'var(--accent)',
+      accent: true,
     },
   ];
 
   return (
-    <div className="mb-6 animate-fade-in">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {cards.map((card, i) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={i}
-              className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-4"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs text-stone-500 font-medium">{card.label}</span>
-                <div className={`w-7 h-7 ${card.iconBg} rounded-lg flex items-center justify-center`}>
-                  <Icon className={`w-3.5 h-3.5 ${card.iconColor}`} />
-                </div>
-              </div>
-              <div className="text-2xl font-extrabold text-stone-900 dark:text-stone-100">{card.value}</div>
-              {card.showStars && stats.averageRating > 0 && (
-                <div className="mt-1">
-                  <StarRating rating={stats.averageRating} size="sm" />
-                </div>
-              )}
-              {card.sub && (
-                <div className={`text-xs mt-0.5 ${card.subColor}`}>{card.sub}</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+      {cards.map((card, i) => (
+        <StatTile key={i} {...card} />
+      ))}
     </div>
   );
 }

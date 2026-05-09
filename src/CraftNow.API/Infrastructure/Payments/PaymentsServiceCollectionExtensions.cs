@@ -18,7 +18,10 @@ public static class PaymentsServiceCollectionExtensions
                 var bogOpts = new BogIPayOptions();
                 configuration.GetSection("Payments:BogIPay").Bind(bogOpts);
                 services.AddSingleton(bogOpts);
-                services.AddSingleton<IPaymentGateway, BogIPayGateway>();
+                services.AddHttpClient<IPaymentGateway, BogIPayGateway>(client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                });
                 break;
 
             case "TbcPay":

@@ -29,6 +29,7 @@ public static class CraftNowServicesExtensions
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IReferralService, ReferralService>();
         services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<ICreditService, CreditService>();
         services.AddMemoryCache();
 
         // Geocoding (Nominatim / OpenStreetMap). Policy requires a real User-Agent

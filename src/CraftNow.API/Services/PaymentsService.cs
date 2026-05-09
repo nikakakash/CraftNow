@@ -11,18 +11,21 @@ public class PaymentsService : IPaymentsService
     private readonly ApplicationDbContext _db;
     private readonly IPaymentGateway _gateway;
     private readonly INotificationService _notifications;
+    private readonly ICreditService _creditService;
     private readonly ILogger<PaymentsService> _logger;
 
     public PaymentsService(
         ApplicationDbContext db,
         IPaymentGateway gateway,
         ILogger<PaymentsService> logger,
-        INotificationService notifications)
+        INotificationService notifications,
+        ICreditService creditService)
     {
         _db = db;
         _gateway = gateway;
         _logger = logger;
         _notifications = notifications;
+        _creditService = creditService;
     }
 
     public async Task<PaymentDto> CreateForBookingAsync(Guid requestingUserId, CreatePaymentRequest request, CancellationToken ct = default)
@@ -165,6 +168,15 @@ public class PaymentsService : IPaymentsService
             .FirstOrDefaultAsync(p => p.ExternalId == evt.ProviderTransactionId, ct);
         if (payment is null)
         {
+            // No matching Payment row — try credit purchases (same gateway, different entity).
+            var creditHandled = await _creditService.HandleCreditPurchaseWebhookAsync(
+                evt.ProviderTransactionId, evt.Status, ct);
+            if (creditHandled)
+            {
+                _logger.LogInformation("Webhook for credit purchase {ExternalId} handled successfully.", evt.ProviderTransactionId);
+                return true;
+            }
+
             _logger.LogWarning("Webhook {Type} for unknown transaction {ExternalId}", evt.Type, evt.ProviderTransactionId);
             return false;
         }

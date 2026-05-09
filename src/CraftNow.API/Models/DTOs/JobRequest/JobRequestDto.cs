@@ -32,6 +32,17 @@ public class JobRequestDto
     /// viewers receive <c>null</c>.
     /// </summary>
     public double? DistanceKm { get; set; }
+
+    /// <summary>
+    /// Whether the viewing craftsman has unlocked this job (paid credits).
+    /// Always true for the job owner and admins.
+    /// </summary>
+    public bool IsUnlocked { get; set; } = true;
+
+    /// <summary>
+    /// Number of credits required to unlock this job. 0 if already unlocked.
+    /// </summary>
+    public int CreditsToUnlock { get; set; } = 0;
 }
 
 public class BidDto

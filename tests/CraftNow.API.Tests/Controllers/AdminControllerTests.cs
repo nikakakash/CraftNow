@@ -41,7 +41,8 @@ public class AdminControllerTests
             TestDoubles.NoOpRefreshTokens(),
             new Microsoft.Extensions.Caching.Memory.MemoryCache(
                 new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
-            Mock.Of<IAuditLogger>());
+            Mock.Of<IAuditLogger>(),
+            TestDoubles.NoOpCreditService());
     }
 
     // ===== STATS =====

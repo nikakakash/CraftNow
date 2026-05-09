@@ -14,12 +14,14 @@ public class JobRequestService : IJobRequestService
     private readonly ApplicationDbContext _db;
     private readonly INotificationService _notifications;
     private readonly IGeocoder _geocoder;
+    private readonly ICreditService _creditService;
 
-    public JobRequestService(ApplicationDbContext db, INotificationService notifications, IGeocoder geocoder)
+    public JobRequestService(ApplicationDbContext db, INotificationService notifications, IGeocoder geocoder, ICreditService creditService)
     {
         _db = db;
         _notifications = notifications;
         _geocoder = geocoder;
+        _creditService = creditService;
     }
 
     public async Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request)
@@ -55,7 +57,8 @@ public class JobRequestService : IJobRequestService
         _db.JobRequests.Add(jobRequest);
         await _db.SaveChangesAsync();
 
-        return await GetJobRequestByIdAsync(jobRequest.Id)
+        // Job owner always sees full details.
+        return await GetJobRequestByIdAsync(jobRequest.Id, viewerId: customerId)
                ?? throw new InvalidOperationException("Failed to create job request.");
     }
 
@@ -65,7 +68,9 @@ public class JobRequestService : IJobRequestService
         int page = 1,
         int pageSize = 20,
         double? viewerLat = null,
-        double? viewerLng = null)
+        double? viewerLng = null,
+        Guid? viewerId = null,
+        bool viewerIsAdmin = false)
     {
         // D2: clamp before the query. Endpoint is anonymous, so without this
         // `?pageSize=99999999` would force EF to materialize tens of millions
@@ -95,7 +100,28 @@ public class JobRequestService : IJobRequestService
             .ToListAsync();
 
         var ratings = await FetchBidCraftsmanRatingsAsync(jobs);
-        var items = jobs.Select(j => MapToDto(j, ratings, viewerLat, viewerLng)).ToList();
+
+        // Determine which jobs the viewer has unlocked (creditS gate).
+        // Job owners always see full details. Admins see full details.
+        // Anonymous users and non-unlocked craftsmen see redacted previews.
+        var unlockedJobIds = new HashSet<Guid>();
+        if (viewerId.HasValue && !viewerIsAdmin)
+        {
+            var jobIds = jobs.Select(j => j.Id).ToList();
+            var unlocked = await _creditService.GetUnlockedJobIdsAsync(viewerId.Value, jobIds);
+            unlockedJobIds = new HashSet<Guid>(unlocked);
+        }
+
+        var items = jobs.Select(j =>
+        {
+            // No viewer = anonymous browsing → show redacted preview.
+            // viewerIsAdmin → full access. Job owner → full access.
+            // Craftsman who unlocked → full access.
+            bool isUnlocked = viewerIsAdmin
+                || (viewerId.HasValue && j.CustomerId == viewerId.Value)
+                || (viewerId.HasValue && unlockedJobIds.Contains(j.Id));
+            return MapToDto(j, ratings, viewerLat, viewerLng, isUnlocked);
+        }).ToList();
 
         return new PaginatedResponse<JobRequestDto>
         {
@@ -120,7 +146,7 @@ public class JobRequestService : IJobRequestService
         return jobs.Select(j => MapToDto(j, ratings)).ToList();
     }
 
-    public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id)
+    public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false)
     {
         var j = await _db.JobRequests
             .Include(x => x.Customer)
@@ -128,8 +154,16 @@ public class JobRequestService : IJobRequestService
             .FirstOrDefaultAsync(x => x.Id == id);
 
         if (j is null) return null;
+
+        // No viewer context = internal service call → full access.
+        // Viewer present = apply credit gate redaction.
+        bool isUnlocked = !viewerId.HasValue // internal call, no viewer
+            || viewerIsAdmin
+            || j.CustomerId == viewerId.Value // job owner
+            || await _creditService.IsJobUnlockedAsync(viewerId.Value, id);
+
         var ratings = await FetchBidCraftsmanRatingsAsync(new[] { j });
-        return MapToDto(j, ratings);
+        return MapToDto(j, ratings, null, null, isUnlocked);
     }
 
     /// <summary>
@@ -159,6 +193,11 @@ public class JobRequestService : IJobRequestService
 
     public async Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request)
     {
+        // Credit gate: craftsman must unlock the job before placing a bid.
+        var isUnlocked = await _creditService.IsJobUnlockedAsync(craftsmanId, jobRequestId);
+        if (!isUnlocked)
+            throw new InvalidOperationException("You must unlock this job before placing a bid.");
+
         var jobRequest = await _db.JobRequests.FindAsync(jobRequestId)
             ?? throw new KeyNotFoundException("Job request not found.");
 
@@ -200,7 +239,8 @@ public class JobRequestService : IJobRequestService
                 alsoEmail: true);
         }
 
-        return await GetJobRequestByIdAsync(jobRequestId)
+        // The craftsman has proven access (they unlocked + bid), so return full DTO.
+        return await GetJobRequestByIdAsync(jobRequestId, viewerId: craftsmanId)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
@@ -274,7 +314,8 @@ public class JobRequestService : IJobRequestService
                 metadata: new { jobRequestId, bidId = other.Id });
         }
 
-        return await GetJobRequestByIdAsync(jobRequestId)
+        // Job owner (customer) always sees full details.
+        return await GetJobRequestByIdAsync(jobRequestId, viewerId: customerId)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
@@ -298,7 +339,7 @@ public class JobRequestService : IJobRequestService
         jobRequest.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
 
-        return await GetJobRequestByIdAsync(jobRequestId)
+        return await GetJobRequestByIdAsync(jobRequestId, viewerId: customerId)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
@@ -321,15 +362,49 @@ public class JobRequestService : IJobRequestService
     }
 
     private JobRequestDto MapToDto(JobRequest j, IReadOnlyDictionary<Guid, double> craftsmanRatings)
-        => MapToDto(j, craftsmanRatings, null, null);
+        => MapToDto(j, craftsmanRatings, null, null, true);
 
     private JobRequestDto MapToDto(JobRequest j, IReadOnlyDictionary<Guid, double> craftsmanRatings, double? viewerLat, double? viewerLng)
+        => MapToDto(j, craftsmanRatings, viewerLat, viewerLng, true);
+
+    private JobRequestDto MapToDto(JobRequest j, IReadOnlyDictionary<Guid, double> craftsmanRatings,
+        double? viewerLat, double? viewerLng, bool isUnlocked)
     {
         double? distanceKm = null;
         if (viewerLat is { } vLat && viewerLng is { } vLng
             && j.Latitude is { } jLat && j.Longitude is { } jLng)
         {
             distanceKm = Haversine.DistanceKm(vLat, vLng, jLat, jLng);
+        }
+
+        if (!isUnlocked)
+        {
+            return new JobRequestDto
+            {
+                Id = j.Id,
+                CustomerId = j.CustomerId,
+                CustomerName = "", // redacted
+                TradeType = j.TradeType,
+                Description = j.Description.Length > 80
+                    ? j.Description[..80] + "..."
+                    : j.Description,
+                SubCategory = j.SubCategory,
+                Budget = null, // redacted — frontend shows budget range from trade/urgency context
+                Status = j.Status,
+                CreatedAt = j.CreatedAt,
+                PreferredDate = j.PreferredDate,
+                Address = ExtractDistrict(j.Address), // district only
+                Urgency = j.Urgency,
+                ContactPhone = null, // redacted
+                ImageUrls = [], // redacted
+                Latitude = null, // redacted
+                Longitude = null, // redacted
+                DistanceKm = distanceKm, // keep — uses viewer's coords, not job's exact location
+                BidCount = j.Bids.Count,
+                Bids = [], // redacted
+                IsUnlocked = false,
+                CreditsToUnlock = _creditService.CalculateUnlockCost(j.Budget),
+            };
         }
 
         return new JobRequestDto
@@ -366,7 +441,17 @@ public class JobRequestService : IJobRequestService
                 ProposedDate = b.ProposedDate,
                 Status = b.Status,
                 CreatedAt = b.CreatedAt
-            }).ToList()
+            }).ToList(),
+            IsUnlocked = true,
+            CreditsToUnlock = 0,
         };
+    }
+
+    /// <summary>Extract the first segment of the address (district) for redacted previews.</summary>
+    private static string? ExtractDistrict(string? address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) return null;
+        var commaIdx = address.IndexOf(',');
+        return commaIdx > 0 ? address[..commaIdx].Trim() : address.Trim();
     }
 }

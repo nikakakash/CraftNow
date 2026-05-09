@@ -29,6 +29,10 @@ export interface JobRequestDto {
    * has no service coord or the job wasn't geocoded. Always guard with <c>!= null</c>.
    */
   distanceKm?: number | null;
+  /** Whether the viewing craftsman has unlocked this job. Always true for job owners & admins. */
+  isUnlocked?: boolean;
+  /** Credits required to unlock. 0 if already unlocked. */
+  creditsToUnlock?: number;
 }
 
 export interface BidDto {

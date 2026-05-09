@@ -20,8 +20,10 @@ public interface IJobRequestService
         int page = 1,
         int pageSize = 20,
         double? viewerLat = null,
-        double? viewerLng = null);
-    Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id);
+        double? viewerLng = null,
+        Guid? viewerId = null,
+        bool viewerIsAdmin = false);
+    Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false);
     Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request);
     Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId);
     Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId);

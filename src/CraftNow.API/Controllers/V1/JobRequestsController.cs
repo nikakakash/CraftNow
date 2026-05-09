@@ -46,15 +46,31 @@ public class JobRequestsController : ControllerBase
             viewerLng = coords?.ServiceLongitude;
         }
 
+        Guid? viewerId = null;
+        bool viewerIsAdmin = false;
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            viewerId = GetUserId();
+            viewerIsAdmin = User.IsInRole("Admin");
+        }
+
         var jobs = await _jobRequestService.GetOpenJobRequestsAsync(
-            trade, search, page, pageSize, viewerLat, viewerLng);
+            trade, search, page, pageSize, viewerLat, viewerLng, viewerId, viewerIsAdmin);
         return Ok(jobs);
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<JobRequestDto>> GetJobRequest(Guid id)
     {
-        var job = await _jobRequestService.GetJobRequestByIdAsync(id);
+        Guid? viewerId = null;
+        bool viewerIsAdmin = false;
+        if (User.Identity?.IsAuthenticated == true)
+        {
+            viewerId = GetUserId();
+            viewerIsAdmin = User.IsInRole("Admin");
+        }
+
+        var job = await _jobRequestService.GetJobRequestByIdAsync(id, viewerId, viewerIsAdmin);
         if (job is null) return NotFound();
         return Ok(job);
     }

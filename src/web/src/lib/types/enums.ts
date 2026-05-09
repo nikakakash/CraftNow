@@ -73,3 +73,23 @@ export enum PaymentStatus {
   Cancelled = 5,
   PayInPerson = 10,
 }
+
+export enum CreditTransactionType {
+  Purchase = 1,
+  Unlock = 2,
+  AdminGrant = 3,
+  AdminDeduct = 4,
+  Refund = 5,
+}
+
+export enum CreditPackType {
+  Starter = 1,
+  Standard = 2,
+  Pro = 3,
+}
+
+export enum CreditPurchaseStatus {
+  Pending = 1,
+  Paid = 2,
+  Failed = 3,
+}

@@ -28,6 +28,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<QuoteLineItem> QuoteLineItems => Set<QuoteLineItem>();
     public DbSet<Referral> Referrals => Set<Referral>();
+    public DbSet<CreditBalance> CreditBalances => Set<CreditBalance>();
+    public DbSet<CreditTransaction> CreditTransactions => Set<CreditTransaction>();
+    public DbSet<CreditPurchase> CreditPurchases => Set<CreditPurchase>();
+    public DbSet<JobUnlock> JobUnlocks => Set<JobUnlock>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -411,6 +415,61 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
 
             e.HasIndex(r => r.Code).IsUnique();
             e.HasIndex(r => r.OwnerId);
+        });
+
+        // CreditBalance ----------------------------------------------------
+        builder.Entity<CreditBalance>(e =>
+        {
+            e.HasKey(cb => cb.Id);
+            e.HasOne(cb => cb.Craftsman)
+                .WithMany()
+                .HasForeignKey(cb => cb.CraftsmanId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(cb => cb.CraftsmanId).IsUnique();
+        });
+
+        // CreditTransaction ------------------------------------------------
+        builder.Entity<CreditTransaction>(e =>
+        {
+            e.HasKey(ct => ct.Id);
+            e.Property(ct => ct.ReferenceId).HasMaxLength(128);
+            e.Property(ct => ct.Description).HasMaxLength(500);
+            e.HasOne(ct => ct.Craftsman)
+                .WithMany()
+                .HasForeignKey(ct => ct.CraftsmanId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(ct => new { ct.CraftsmanId, ct.CreatedAt });
+        });
+
+        // CreditPurchase ---------------------------------------------------
+        builder.Entity<CreditPurchase>(e =>
+        {
+            e.HasKey(cp => cp.Id);
+            e.Property(cp => cp.AmountGel).HasColumnType("decimal(18,2)");
+            e.Property(cp => cp.Currency).HasMaxLength(3);
+            e.Property(cp => cp.ExternalPaymentId).HasMaxLength(128);
+            e.Property(cp => cp.CheckoutUrl).HasMaxLength(1000);
+            e.HasOne(cp => cp.Craftsman)
+                .WithMany()
+                .HasForeignKey(cp => cp.CraftsmanId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(cp => cp.ExternalPaymentId);
+            e.HasIndex(cp => new { cp.CraftsmanId, cp.Status });
+        });
+
+        // JobUnlock --------------------------------------------------------
+        builder.Entity<JobUnlock>(e =>
+        {
+            e.HasKey(ju => ju.Id);
+            e.HasOne(ju => ju.Craftsman)
+                .WithMany()
+                .HasForeignKey(ju => ju.CraftsmanId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(ju => ju.JobRequest)
+                .WithMany()
+                .HasForeignKey(ju => ju.JobRequestId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(ju => new { ju.CraftsmanId, ju.JobRequestId }).IsUnique();
         });
     }
 }

@@ -428,6 +428,114 @@ namespace CraftNow.API.Migrations
                     b.ToTable("CraftsmanTimeOffs");
                 });
 
+            modelBuilder.Entity("CraftNow.API.Models.Entities.CreditBalance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Balance")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CraftsmanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CraftsmanId")
+                        .IsUnique();
+
+                    b.ToTable("CreditBalances");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.CreditPurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("AmountGel")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("CheckoutUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("CraftsmanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("CreditsGranted")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("ExternalPaymentId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("Pack")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalPaymentId");
+
+                    b.HasIndex("CraftsmanId", "Status");
+
+                    b.ToTable("CreditPurchases");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.CreditTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BalanceAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CraftsmanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("ReferenceId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CraftsmanId", "CreatedAt");
+
+                    b.ToTable("CreditTransactions");
+                });
+
             modelBuilder.Entity("CraftNow.API.Models.Entities.Favorite", b =>
                 {
                     b.Property<Guid>("Id")
@@ -527,6 +635,34 @@ namespace CraftNow.API.Migrations
                     b.HasIndex("Status", "CreatedAt");
 
                     b.ToTable("JobRequests");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.JobUnlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CraftsmanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("CreditsSpent")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("JobRequestId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JobRequestId");
+
+                    b.HasIndex("CraftsmanId", "JobRequestId")
+                        .IsUnique();
+
+                    b.ToTable("JobUnlocks");
                 });
 
             modelBuilder.Entity("CraftNow.API.Models.Entities.Message", b =>
@@ -1189,6 +1325,39 @@ namespace CraftNow.API.Migrations
                     b.Navigation("Craftsman");
                 });
 
+            modelBuilder.Entity("CraftNow.API.Models.Entities.CreditBalance", b =>
+                {
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
+                        .WithMany()
+                        .HasForeignKey("CraftsmanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Craftsman");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.CreditPurchase", b =>
+                {
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
+                        .WithMany()
+                        .HasForeignKey("CraftsmanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Craftsman");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.CreditTransaction", b =>
+                {
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
+                        .WithMany()
+                        .HasForeignKey("CraftsmanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Craftsman");
+                });
+
             modelBuilder.Entity("CraftNow.API.Models.Entities.Favorite", b =>
                 {
                     b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
@@ -1217,6 +1386,25 @@ namespace CraftNow.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Customer");
+                });
+
+            modelBuilder.Entity("CraftNow.API.Models.Entities.JobUnlock", b =>
+                {
+                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
+                        .WithMany()
+                        .HasForeignKey("CraftsmanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("CraftNow.API.Models.Entities.JobRequest", "JobRequest")
+                        .WithMany()
+                        .HasForeignKey("JobRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Craftsman");
+
+                    b.Navigation("JobRequest");
                 });
 
             modelBuilder.Entity("CraftNow.API.Models.Entities.Message", b =>

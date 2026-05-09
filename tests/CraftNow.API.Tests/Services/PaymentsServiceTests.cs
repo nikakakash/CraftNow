@@ -6,6 +6,7 @@ using CraftNow.API.Services;
 using CraftNow.API.Tests.Helpers;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace CraftNow.API.Tests.Services;
 
@@ -31,7 +32,7 @@ public class PaymentsServiceTests
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
 
-        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
 
         var dto = await sut.CreateForBookingAsync(customer.Id, new CreatePaymentRequest
         {
@@ -64,7 +65,7 @@ public class PaymentsServiceTests
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
 
-        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var req = new CreatePaymentRequest { BookingId = booking.Id, Amount = 50m };
 
         var first = await sut.CreateForBookingAsync(customer.Id, req);
@@ -94,7 +95,7 @@ public class PaymentsServiceTests
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
 
-        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
 
         var act = () => sut.CreateForBookingAsync(stranger.Id, new CreatePaymentRequest
         {
@@ -133,7 +134,7 @@ public class PaymentsServiceTests
         db.Payments.Add(payment);
         await db.SaveChangesAsync();
 
-        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var act = () => sut.RequestRefundAsync(customer.Id, new RefundRequestDto
         {
             PaymentId = payment.Id,
@@ -172,7 +173,7 @@ public class PaymentsServiceTests
         db.Payments.Add(payment);
         await db.SaveChangesAsync();
 
-        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var act = () => sut.RequestRefundAsync(customer.Id, new RefundRequestDto
         {
             PaymentId = payment.Id,
@@ -211,7 +212,7 @@ public class PaymentsServiceTests
         db.Payments.Add(payment);
         await db.SaveChangesAsync();
 
-        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new PaymentsService(db, new NoOpPaymentGateway(), NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
 
         var refund = await sut.RequestRefundAsync(customer.Id, new RefundRequestDto
         {
@@ -223,5 +224,120 @@ public class PaymentsServiceTests
         refund.Status.Should().Be(RefundStatus.Pending);
         refund.Amount.Should().Be(40m);
         db.RefundRequests.Should().HaveCount(1);
+    }
+
+    [Fact]
+    public async Task HandleWebhookAsync_SuccessEvent_UpdatesStatusToPaid()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        var booking = new Booking
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            CraftsmanId = craftsman.Id,
+            TradeType = TradeType.Plumber,
+            Description = "Fix sink",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+        var payment = new Payment
+        {
+            Id = Guid.NewGuid(),
+            BookingId = booking.Id,
+            Amount = 150m,
+            Status = PaymentStatus.Pending,
+            Provider = "BogIPay",
+            ExternalId = "BOG-ORDER-001",
+        };
+        db.Bookings.Add(booking);
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync();
+
+        // Mock gateway to return a success event
+        var gatewayMock = new Mock<IPaymentGateway>();
+        gatewayMock.Setup(g => g.ProviderName).Returns("BogIPay");
+        gatewayMock
+            .Setup(g => g.HandleWebhookAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentWebhookEvent(
+                Type: "payment",
+                ProviderTransactionId: "BOG-ORDER-001",
+                Amount: 150m,
+                Status: "success",
+                Metadata: new Dictionary<string, string> { ["payment_hash"] = "abc123" }));
+
+        var sut = new PaymentsService(db, gatewayMock.Object, NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
+
+        var ok = await sut.HandleWebhookAsync("status=success&order_id=BOG-ORDER-001", "");
+
+        ok.Should().BeTrue();
+        payment.Status.Should().Be(PaymentStatus.Paid);
+        payment.PaidAt.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task HandleWebhookAsync_ErrorEvent_UpdatesStatusToFailed()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        var booking = new Booking
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            CraftsmanId = craftsman.Id,
+            TradeType = TradeType.Plumber,
+            Description = "x",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+        var payment = new Payment
+        {
+            Id = Guid.NewGuid(),
+            BookingId = booking.Id,
+            Amount = 100m,
+            Status = PaymentStatus.Pending,
+            Provider = "BogIPay",
+            ExternalId = "BOG-ORDER-002",
+        };
+        db.Bookings.Add(booking);
+        db.Payments.Add(payment);
+        await db.SaveChangesAsync();
+
+        var gatewayMock = new Mock<IPaymentGateway>();
+        gatewayMock.Setup(g => g.ProviderName).Returns("BogIPay");
+        gatewayMock
+            .Setup(g => g.HandleWebhookAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentWebhookEvent(
+                Type: "payment",
+                ProviderTransactionId: "BOG-ORDER-002",
+                Amount: 0,
+                Status: "error",
+                Metadata: new Dictionary<string, string>()));
+
+        var sut = new PaymentsService(db, gatewayMock.Object, NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
+
+        var ok = await sut.HandleWebhookAsync("status=error&order_id=BOG-ORDER-002", "");
+
+        ok.Should().BeTrue();
+        payment.Status.Should().Be(PaymentStatus.Failed);
+    }
+
+    [Fact]
+    public async Task HandleWebhookAsync_NullEvent_ReturnsFalse()
+    {
+        using var db = TestDbContextFactory.Create();
+        var gatewayMock = new Mock<IPaymentGateway>();
+        gatewayMock.Setup(g => g.ProviderName).Returns("BogIPay");
+        gatewayMock
+            .Setup(g => g.HandleWebhookAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((PaymentWebhookEvent?)null);
+
+        var sut = new PaymentsService(db, gatewayMock.Object, NullLogger<PaymentsService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
+
+        var ok = await sut.HandleWebhookAsync("", "");
+
+        ok.Should().BeFalse();
     }
 }

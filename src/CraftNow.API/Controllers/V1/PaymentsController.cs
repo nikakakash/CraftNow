@@ -82,14 +82,33 @@ public class PaymentsController : ControllerBase
     }
 
     /// <summary>
-    /// Public webhook endpoint (no auth) — signature verified by the active <c>IPaymentGateway</c>.
+    /// Public webhook endpoint (no auth) — verified by the active <c>IPaymentGateway</c>.
+    /// BOG iPay sends <c>application/x-www-form-urlencoded</c> callbacks and requires HTTP 200.
+    /// Other gateways may send JSON — we handle both by reading the raw body when the
+    /// content type is not form-urlencoded, or serializing form fields otherwise.
     /// </summary>
     [HttpPost("webhook")]
     [AllowAnonymous]
     public async Task<ActionResult> Webhook(CancellationToken ct)
     {
-        using var reader = new StreamReader(Request.Body);
-        var payload = await reader.ReadToEndAsync(ct);
+        string payload;
+
+        if (Request.HasFormContentType)
+        {
+            // BOG iPay sends application/x-www-form-urlencoded
+            var form = await Request.ReadFormAsync(ct);
+            payload = string.Join("&",
+                form.Select(kvp => $"{Uri.EscapeDataString(kvp.Key)}={Uri.EscapeDataString(kvp.Value.ToString())}"));
+        }
+        else
+        {
+            // Fallback for JSON-based gateways
+            using var reader = new StreamReader(Request.Body);
+            payload = await reader.ReadToEndAsync(ct);
+        }
+
+        // BOG doesn't use HMAC signatures — pass empty string.
+        // Other gateways can still read their header via the signature param.
         var signature = Request.Headers["X-Payment-Signature"].ToString();
 
         var ok = await _payments.HandleWebhookAsync(payload, signature, ct);
@@ -98,6 +117,8 @@ public class PaymentsController : ControllerBase
             _logger.LogWarning("Payment webhook rejected.");
             return BadRequest();
         }
-        return NoContent();
+
+        // BOG iPay requires HTTP 200 to acknowledge receipt.
+        return Ok();
     }
 }

@@ -1,0 +1,352 @@
+using CraftNow.API.Data;
+using CraftNow.API.Infrastructure.Payments;
+using CraftNow.API.Models.DTOs.Credits;
+using CraftNow.API.Models.DTOs.JobRequest;
+using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
+using Microsoft.EntityFrameworkCore;
+
+namespace CraftNow.API.Services;
+
+public class CreditService : ICreditService
+{
+    private readonly ApplicationDbContext _db;
+    private readonly IPaymentGateway _gateway;
+    private readonly ILogger<CreditService> _logger;
+
+    public CreditService(
+        ApplicationDbContext db,
+        IPaymentGateway gateway,
+        ILogger<CreditService> logger)
+    {
+        _db = db;
+        _gateway = gateway;
+        _logger = logger;
+    }
+
+    // ── Balance ──────────────────────────────────────────────────────────
+
+    public async Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default)
+    {
+        var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
+    }
+
+    // ── Transactions ─────────────────────────────────────────────────────
+
+    public async Task<List<CreditTransactionDto>> GetTransactionsAsync(Guid craftsmanId, int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 50);
+
+        var rows = await _db.CreditTransactions
+            .Where(t => t.CraftsmanId == craftsmanId)
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return rows.Select(t => new CreditTransactionDto
+        {
+            Id = t.Id,
+            Amount = t.Amount,
+            BalanceAfter = t.BalanceAfter,
+            Type = t.Type,
+            TypeText = t.Type.ToString(),
+            ReferenceId = t.ReferenceId,
+            Description = t.Description,
+            CreatedAt = t.CreatedAt,
+        }).ToList();
+    }
+
+    // ── Purchase credits ─────────────────────────────────────────────────
+
+    public List<CreditPackInfoDto> GetAvailablePacks() =>
+    [
+        new() { Pack = CreditPackType.Starter,  Name = "Starter",  PriceGel = 15, Credits = 5,  PerCredit = 3.00m },
+        new() { Pack = CreditPackType.Standard, Name = "Standard", PriceGel = 35, Credits = 15, PerCredit = 2.33m },
+        new() { Pack = CreditPackType.Pro,      Name = "Pro",      PriceGel = 60, Credits = 30, PerCredit = 2.00m },
+    ];
+
+    public async Task<PurchaseCreditsResponse> PurchaseCreditsAsync(Guid craftsmanId, PurchaseCreditsRequest request, CancellationToken ct = default)
+    {
+        var packInfo = GetAvailablePacks().FirstOrDefault(p => p.Pack == request.Pack)
+            ?? throw new InvalidOperationException("Invalid credit pack.");
+
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = craftsmanId,
+            Pack = request.Pack,
+            CreditsGranted = packInfo.Credits,
+            AmountGel = packInfo.PriceGel,
+            Status = CreditPurchaseStatus.Pending,
+        };
+        _db.CreditPurchases.Add(purchase);
+        await _db.SaveChangesAsync(ct);
+
+        // Use the existing payment gateway — pass CreditPurchase.Id as the bookingId
+        // (the gateway only uses it for shop_order_id).
+        var checkout = await _gateway.CreateCheckoutAsync(
+            bookingId: purchase.Id,
+            amount: packInfo.PriceGel,
+            currency: "GEL",
+            description: $"CraftNow credit pack: {packInfo.Name} ({packInfo.Credits} credits)",
+            cancellationToken: ct);
+
+        purchase.ExternalPaymentId = checkout.ProviderTransactionId;
+        purchase.CheckoutUrl = checkout.CheckoutUrl;
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Credit purchase {PurchaseId} created for craftsman {CraftsmanId}: {Pack} ({Credits} credits, {Amount} GEL)",
+            purchase.Id, craftsmanId, request.Pack, packInfo.Credits, packInfo.PriceGel);
+
+        return new PurchaseCreditsResponse
+        {
+            PurchaseId = purchase.Id,
+            CheckoutUrl = checkout.CheckoutUrl,
+            RequiresPayment = checkout.RequiresAction,
+        };
+    }
+
+    // ── Webhook: credit purchase paid ────────────────────────────────────
+
+    public async Task<bool> HandleCreditPurchaseWebhookAsync(string externalPaymentId, string status, CancellationToken ct = default)
+    {
+        var purchase = await _db.CreditPurchases
+            .FirstOrDefaultAsync(p => p.ExternalPaymentId == externalPaymentId, ct);
+
+        if (purchase is null) return false;
+
+        if (purchase.Status == CreditPurchaseStatus.Paid)
+        {
+            _logger.LogInformation("Credit purchase {PurchaseId} already paid — skipping duplicate webhook.", purchase.Id);
+            return true; // idempotent
+        }
+
+        var normalizedStatus = status.ToLowerInvariant();
+        if (normalizedStatus is "success" or "paid" or "captured")
+        {
+            purchase.Status = CreditPurchaseStatus.Paid;
+            purchase.PaidAt = DateTime.UtcNow;
+
+            // Add credits atomically
+            var balance = await GetOrCreateBalanceAsync(purchase.CraftsmanId, ct);
+            balance.Balance += purchase.CreditsGranted;
+            balance.UpdatedAt = DateTime.UtcNow;
+
+            // Audit log
+            _db.CreditTransactions.Add(new CreditTransaction
+            {
+                CraftsmanId = purchase.CraftsmanId,
+                Amount = purchase.CreditsGranted,
+                BalanceAfter = balance.Balance,
+                Type = CreditTransactionType.Purchase,
+                ReferenceId = purchase.Id.ToString(),
+                Description = $"Purchased {purchase.Pack} pack ({purchase.CreditsGranted} credits)",
+            });
+
+            await _db.SaveChangesAsync(ct);
+
+            _logger.LogInformation(
+                "Credit purchase {PurchaseId} paid: +{Credits} credits for craftsman {CraftsmanId}. New balance: {Balance}",
+                purchase.Id, purchase.CreditsGranted, purchase.CraftsmanId, balance.Balance);
+        }
+        else if (normalizedStatus is "error" or "failed")
+        {
+            purchase.Status = CreditPurchaseStatus.Failed;
+            await _db.SaveChangesAsync(ct);
+
+            _logger.LogWarning("Credit purchase {PurchaseId} failed for craftsman {CraftsmanId}.", purchase.Id, purchase.CraftsmanId);
+        }
+
+        return true;
+    }
+
+    // ── Unlock job ───────────────────────────────────────────────────────
+
+    public async Task<UnlockJobResponse> UnlockJobAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
+    {
+        // Idempotent: if already unlocked, return without charging
+        var existingUnlock = await _db.JobUnlocks
+            .FirstOrDefaultAsync(u => u.CraftsmanId == craftsmanId && u.JobRequestId == jobRequestId, ct);
+
+        if (existingUnlock is not null)
+        {
+            var job = await _db.JobRequests
+                .Include(j => j.Customer)
+                .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
+                .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct)
+                ?? throw new KeyNotFoundException("Job request not found.");
+
+            var bal = await GetOrCreateBalanceAsync(craftsmanId, ct);
+
+            return new UnlockJobResponse
+            {
+                AlreadyUnlocked = true,
+                CreditsSpent = 0,
+                RemainingBalance = bal.Balance,
+                Job = MapToFullDto(job),
+            };
+        }
+
+        // Load job
+        var jobRequest = await _db.JobRequests
+            .Include(j => j.Customer)
+            .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct)
+            ?? throw new KeyNotFoundException("Job request not found.");
+
+        var cost = CalculateUnlockCost(jobRequest.Budget);
+
+        // Check balance
+        var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+        if (balance.Balance < cost)
+            throw new InvalidOperationException($"Insufficient credits. You need {cost} credits but have {balance.Balance}.");
+
+        // Deduct
+        balance.Balance -= cost;
+        balance.UpdatedAt = DateTime.UtcNow;
+
+        // Create unlock record
+        var unlock = new JobUnlock
+        {
+            CraftsmanId = craftsmanId,
+            JobRequestId = jobRequestId,
+            CreditsSpent = cost,
+        };
+        _db.JobUnlocks.Add(unlock);
+
+        // Audit log
+        _db.CreditTransactions.Add(new CreditTransaction
+        {
+            CraftsmanId = craftsmanId,
+            Amount = -cost,
+            BalanceAfter = balance.Balance,
+            Type = CreditTransactionType.Unlock,
+            ReferenceId = jobRequestId.ToString(),
+            Description = $"Unlocked job: {jobRequest.SubCategory ?? jobRequest.TradeType.ToString()}",
+        });
+
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Craftsman {CraftsmanId} unlocked job {JobRequestId} for {Cost} credits. Remaining: {Balance}",
+            craftsmanId, jobRequestId, cost, balance.Balance);
+
+        return new UnlockJobResponse
+        {
+            AlreadyUnlocked = false,
+            CreditsSpent = cost,
+            RemainingBalance = balance.Balance,
+            Job = MapToFullDto(jobRequest),
+        };
+    }
+
+    public async Task<bool> IsJobUnlockedAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
+    {
+        return await _db.JobUnlocks
+            .AnyAsync(u => u.CraftsmanId == craftsmanId && u.JobRequestId == jobRequestId, ct);
+    }
+
+    public async Task<List<Guid>> GetUnlockedJobIdsAsync(Guid craftsmanId, IEnumerable<Guid> jobRequestIds, CancellationToken ct = default)
+    {
+        var ids = jobRequestIds.ToList();
+        if (ids.Count == 0) return [];
+
+        return await _db.JobUnlocks
+            .Where(u => u.CraftsmanId == craftsmanId && ids.Contains(u.JobRequestId))
+            .Select(u => u.JobRequestId)
+            .ToListAsync(ct);
+    }
+
+    // ── Unlock cost calculation ──────────────────────────────────────────
+
+    public int CalculateUnlockCost(decimal? budget)
+    {
+        if (budget is null or < 100) return 1;
+        if (budget < 300) return 2;
+        if (budget < 800) return 3;
+        return 5;
+    }
+
+    // ── Admin: grant credits ─────────────────────────────────────────────
+
+    public async Task<CreditBalanceDto> AdminGrantCreditsAsync(Guid adminId, AdminGrantCreditsRequest request, CancellationToken ct = default)
+    {
+        var balance = await GetOrCreateBalanceAsync(request.CraftsmanId, ct);
+        balance.Balance += request.Credits;
+        balance.UpdatedAt = DateTime.UtcNow;
+
+        _db.CreditTransactions.Add(new CreditTransaction
+        {
+            CraftsmanId = request.CraftsmanId,
+            Amount = request.Credits,
+            BalanceAfter = balance.Balance,
+            Type = CreditTransactionType.AdminGrant,
+            ReferenceId = adminId.ToString(),
+            Description = request.Reason ?? "Admin credit grant",
+        });
+
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Admin {AdminId} granted {Credits} credits to craftsman {CraftsmanId}. New balance: {Balance}",
+            adminId, request.Credits, request.CraftsmanId, balance.Balance);
+
+        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
+    }
+
+    // ── Private helpers ──────────────────────────────────────────────────
+
+    private async Task<CreditBalance> GetOrCreateBalanceAsync(Guid craftsmanId, CancellationToken ct)
+    {
+        var balance = await _db.CreditBalances
+            .FirstOrDefaultAsync(b => b.CraftsmanId == craftsmanId, ct);
+
+        if (balance is null)
+        {
+            balance = new CreditBalance { CraftsmanId = craftsmanId, Balance = 0 };
+            _db.CreditBalances.Add(balance);
+            await _db.SaveChangesAsync(ct);
+        }
+
+        return balance;
+    }
+
+    private static JobRequestDto MapToFullDto(JobRequest j) => new()
+    {
+        Id = j.Id,
+        CustomerId = j.CustomerId,
+        CustomerName = j.Customer?.FullName ?? "",
+        TradeType = j.TradeType,
+        Description = j.Description,
+        SubCategory = j.SubCategory,
+        Budget = j.Budget,
+        Status = j.Status,
+        CreatedAt = j.CreatedAt,
+        PreferredDate = j.PreferredDate,
+        Address = j.Address,
+        Urgency = j.Urgency,
+        ContactPhone = j.ContactPhone,
+        ImageUrls = j.ImageUrls,
+        Latitude = j.Latitude,
+        Longitude = j.Longitude,
+        BidCount = j.Bids.Count,
+        Bids = j.Bids.Select(b => new BidDto
+        {
+            Id = b.Id,
+            CraftsmanId = b.CraftsmanId,
+            CraftsmanName = b.Craftsman?.FullName ?? "",
+            CraftsmanPhone = b.Craftsman?.PhoneNumber ?? "",
+            CraftsmanWhatsApp = b.Craftsman?.WhatsAppLink ?? "",
+            Price = b.Price,
+            Message = b.Message,
+            ProposedDate = b.ProposedDate,
+            Status = b.Status,
+            CreatedAt = b.CreatedAt,
+        }).ToList(),
+        IsUnlocked = true,
+        CreditsToUnlock = 0,
+    };
+}

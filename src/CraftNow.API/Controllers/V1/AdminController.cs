@@ -30,6 +30,7 @@ public class AdminController : ControllerBase
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IMemoryCache _cache;
     private readonly IAuditLogger _audit;
+    private readonly ICreditService _creditService;
 
     public AdminController(
         ApplicationDbContext db,
@@ -39,7 +40,8 @@ public class AdminController : ControllerBase
         IHubContext<ChatHub> hubContext,
         IRefreshTokenService refreshTokens,
         IMemoryCache cache,
-        IAuditLogger audit)
+        IAuditLogger audit,
+        ICreditService creditService)
     {
         _db = db;
         _userManager = userManager;
@@ -49,6 +51,7 @@ public class AdminController : ControllerBase
         _refreshTokens = refreshTokens;
         _cache = cache;
         _audit = audit;
+        _creditService = creditService;
     }
 
     // ===== READ-ONLY AGGREGATES (delegated to AdminService) =====
@@ -422,6 +425,58 @@ public class AdminController : ControllerBase
         {
             Items = rows.Cast<object>().ToList(), TotalCount = total, Page = page, PageSize = pageSize
         });
+    }
+
+    // ===== CREDITS =====
+
+    /// <summary>Grant credits to a craftsman (for promotions, refunds, onboarding).</summary>
+    [HttpPost("credits/grant")]
+    public async Task<IActionResult> GrantCredits([FromBody] Models.DTOs.Credits.AdminGrantCreditsRequest request, CancellationToken ct)
+    {
+        var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        try
+        {
+            var result = await _creditService.AdminGrantCreditsAsync(adminId, request, ct);
+            await AuditAsync("GrantCredits", "CreditBalance", request.CraftsmanId,
+                $"Granted {request.Credits} credits. Reason: {request.Reason ?? "N/A"}");
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>List all craftsmen credit balances (paged).</summary>
+    [HttpGet("credits")]
+    public async Task<IActionResult> GetAllCreditBalances(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.CreditBalances
+            .Include(cb => cb.Craftsman)
+            .OrderByDescending(cb => cb.UpdatedAt);
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(cb => new
+            {
+                cb.CraftsmanId,
+                CraftsmanName = cb.Craftsman != null
+                    ? cb.Craftsman.FirstName + " " + cb.Craftsman.LastName
+                    : "Unknown",
+                cb.Balance,
+                cb.UpdatedAt
+            })
+            .ToListAsync(ct);
+
+        return Ok(new { items, totalCount = total, page, pageSize });
     }
 
     // ===== HELPERS =====
