@@ -266,51 +266,25 @@ If you touch JWT claims, `Jwt:Key`, access-token lifetime, or the refresh endpoi
 ## Coding Conventions
 
 ### Backend (.NET)
-- Controllers in `Controllers/V1/` — route pattern: `/api/v1/[controller]`
-- Services implement interfaces (IAuthService → AuthService)
-- All services registered as Scoped in Program.cs
-- DTOs in `Models/DTOs/{Feature}/` — separate Create/Update/Response DTOs
-- Entity changes require EF migration: `dotnet ef migrations add [Name] && dotnet ef database update`
-- DateTime: `AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true)` is set — handles UTC/Unspecified
-- File uploads: POST /api/v1/files/upload — saves to wwwroot/uploads/{type}/ — returns full URL
-- **After ANY backend change (service signature, DTO field, entity, controller endpoint, enum value, validation rule) you MUST update `tests/CraftNow.API.Tests/` in the same change.** Add new tests for new behavior; fix existing tests whose setup/assertions are now wrong. Do not leave the test project broken "to fix later" — a red test suite is treated as a failing build.
+
+See `.claude/rules/backend.md` for full conventions. Key points:
+- Controllers in `Controllers/V1/`, services implement interfaces, DTOs in `Models/DTOs/{Feature}/`
+- **Test-update mandate:** every backend change MUST include matching test updates. A red test suite = failing build.
+- Rate-limit recovery: on 429, `apiFetch` auto-retries short waits. Background polling enters 60s cooldown.
+- Error boundaries: `app/error.tsx` + `app/global-error.tsx` + `GlobalErrorListeners.tsx`.
+- Logout dispatches `AUTH_LOGOUT_EVENT` — per-session caches wipe themselves (M19).
 
 ### Frontend (Next.js)
-- App Router — pages in `src/app/`
-- `'use client'` on any component with hooks, state, or event handlers
-- API calls: use `api.{namespace}.{method}()` from `lib/api.ts` — never raw fetch. Errors throw `ApiError` with `.message` (user-safe canned/curated text — fine to show in toasts), `.detail` (raw server text — log only, never render), `.status` (HTTP code), and `.isCanned` (true when `.message` is a generic status-class fallback that should be localized via `useErrorMessage`; false when the server returned a specific message we passed through). 5xx responses always get a canned message; backend ProblemDetails titles are filtered out so users never see "An error occurred while processing your request."
-- Localized errors: `useErrorMessage()` (from `@/lib/i18n`) returns a translator function — `const errMsg = useErrorMessage(); ... catch (err) { setError(errMsg(err)); }` — that returns a localized string for canned errors and passes through server-curated `ApiError.message` unchanged. Use this everywhere user-facing instead of `err.message` directly.
-- Rate-limit recovery: on 429 with a short `Retry-After`, `apiFetch` automatically waits + retries once (capped at 5s) so brief throttling is invisible. Long waits surface as `ApiError(429)` for the UI. Background polling in `chat-context.tsx` enters a 60s cooldown after any 429 from a refresh, then resumes on its own.
-- Error boundaries: `app/error.tsx` catches render-time errors below the root layout; `app/global-error.tsx` is the last-resort boundary if the layout itself throws. Unhandled promise rejections + window errors flow through `components/layout/GlobalErrorListeners.tsx` which logs to `console.warn` (and is the hook for any future Sentry-style telemetry).
-- Auth: `useAuth()` hook — provides user, token, login, register, logout, isAdmin
-- i18n: `useLanguage()` hook — `t('key.path')` for all UI text. NEVER hardcode Georgian / Russian strings in JSX. If a key is missing `t()` returns the key itself as a fallback, so don't rely on `t('x') !== 'x'` checks — add the key to all dicts instead.
-- Images: always use `imageUrl(url)` from utils — prepends API host for relative paths and refuses non-http(s) schemes (H9).
-- Redirects: use `isSafeRedirect()` from utils before calling `router.push()` on any query-param-derived URL (H8 open-redirect guard).
-- Dates: always use `formatDate(iso)` or `timeAgo(iso, locale)` — handles UTC normalization. For DTOs that cross the wire use `DateTimeOffset` not `DateTime` (M13 timezone fix).
-- Design system: warm light theme (cream `#FFFDF7` + stone palette + amber `#f59e0b` accents) with a dark-mode toggle (stone-950 / stone-800 / amber on dark). Managed via `ThemeProvider` in `lib/theme-context.tsx` + Tailwind `dark:` variant classes. NO glassmorphism — that design was removed. Icons are Lucide (`lucide-react`), NOT emoji.
-- All text must be at minimum ka + en — add keys to **both** `lib/i18n/dicts/ka.ts` and `lib/i18n/dicts/en.ts`. Russian (`dicts/ru.ts`) is optional; missing ru keys fall through to en via the resolver in `language-context.tsx`. New editorial-redesign copy lives under the `cn.*` namespace.
-- New pages for craftsmen browsing, jobs, etc. need `Suspense` wrapper if using `useSearchParams()`
-- Logout: the `logout()` function in `auth-context.tsx` dispatches an `AUTH_LOGOUT_EVENT` on window. Per-session caches (chat unread counts, notification list, presence heartbeat) listen for it and wipe themselves so user B logging in on the same device doesn't inherit user A's state (M19).
 
-### Translations Pattern
+See `.claude/rules/frontend.md` for full conventions. Key points:
+- `api.{namespace}.{method}()` for API calls, `useErrorMessage()` for localized errors
+- `useLanguage()` + `t('key')` for i18n — never hardcode Georgian/Russian
+- `imageUrl()`, `isSafeRedirect()`, `formatDate()` — always use these utilities
+- Editorial design system: `var(--ink/paper/accent/line-soft)`, no glassmorphism, Lucide icons
 
-Dicts live in `src/web/src/lib/i18n/dicts/{ka,en,ru}.ts` — one file per locale, same shape. `translations.ts` just re-exports them. Adding a key means editing **both** `ka.ts` and `en.ts` (ru is optional — falls through to en).
+### Translations
 
-```typescript
-// In src/web/src/lib/i18n/dicts/ka.ts:
-sectionName: {
-  keyName: 'ქართული ტექსტი აქ',
-}
-
-// In src/web/src/lib/i18n/dicts/en.ts:
-sectionName: {
-  keyName: 'English text here',
-}
-
-// In components:
-const { t } = useLanguage();
-<span>{t('sectionName.keyName')}</span>
-```
+Use `/add-translations` skill. Dicts: `src/web/src/lib/i18n/dicts/{ka,en,ru}.ts`. Edit both `ka.ts` and `en.ts` for every key (ru optional, falls through to en).
 
 ### Subcategories
 - Defined in `lib/subcategories.ts` as static constants — NOT in the database
@@ -319,16 +293,8 @@ const { t } = useLanguage();
 - To add a new subcategory: add to SUBCATEGORIES + add translations + add price
 
 ### Adding New Trades
-No DB migration needed — trades are stored as native Postgres `int[]` on `AspNetUsers.TradeIds` with a GIN index, and EF Core translates `.Contains()` to `= ANY(...)` so filtering is server-side. Checklist of every place to update (missing any breaks type-exhaustiveness):
 
-1. **Backend enum:** `src/CraftNow.API/Models/Enums/TradeType.cs`
-2. **Frontend enum mirror:** `src/web/src/lib/types.ts` — must match backend exactly
-3. **`src/web/src/lib/constants.ts`:** add entry to ALL of these records — `TRADE_LABELS`, `TRADE_ICON_NAMES`, `TRADE_ICON_COLORS`, `TRADE_BANNER_COLORS`, `TRADE_ICONS` (emoji fallback), `TRADE_KEYS`, and append to `ALL_TRADES`
-4. **`src/web/src/lib/subcategories.ts`:** add `SUBCATEGORIES[TradeType.X]` entry + `TRADE_SLUGS`, `TRADE_TO_SLUG`, `TRADE_HERO_GRADIENTS`
-5. **`src/web/src/lib/trade-search.ts`:** add keyword aliases so the hero search resolves plain-language queries to the new trade
-6. **`src/web/src/components/ui/TradeIcon.tsx`:** import Lucide icon and add to `TRADE_LUCIDE_ICONS`
-7. **`src/web/src/lib/i18n/dicts/ka.ts` + `dicts/en.ts`:** add entries across `trades`, `tradeDescriptions`, `subDescriptions`, and `subcategories` objects (ru optional)
-8. **`src/web/src/app/admin/jobs/page.tsx`:** has a hardcoded `TRADES` array (does NOT use `ALL_TRADES`) — append there too
+Use `/add-trade` skill — walks through all 8+ locations that must be updated (enum, constants, subcategories, icons, translations, admin page). Missing any breaks type-exhaustiveness.
 
 ---
 
@@ -426,16 +392,7 @@ Extensions of existing page namespaces (e.g. the Phase 6 additions to `craftsman
 
 ## Testing
 
-- xUnit + FluentAssertions + Moq + EF InMemory. **Current count: 307 tests, all green.** Run: `dotnet test tests/CraftNow.API.Tests`.
-- InMemory EF Core for service tests, Moq (`Mock<UserManager<ApplicationUser>>` etc.) for Identity-dependent paths, Moq for controllers that need claims.
-- Test helpers:
-  - `TestDbContextFactory.Create()` — fresh InMemory DbContext per test
-  - `TestDataSeeder.*` — pre-built users / bookings / jobs / reviews
-  - `ControllerTestHelper.SetUserClaims()` — stamps a HttpContext.User onto a controller
-  - `Validation/DataAnnotationsRunner` — runs `[Validate]` attributes against a DTO so you can assert exact boundary behavior (used heavily by the M1 DTO-bounds tests)
-- Pattern: `MethodName_Scenario_ExpectedResult`. Example: `RegisterAsync_JwtIncludesSecurityStampClaim`, `UpdateBookingStatusAsync_CompletedToCancelled_ReturnsInvalidOperation`.
-- **InMemory limitation you will hit:** `ExecuteUpdateAsync`, raw SQL, and any `FromSqlRaw`/`ExecuteSqlRaw` require a relational provider and throw at test time. Services that want to use them need either (a) a code path that still works with SaveChanges for testing, or (b) a separate Testcontainers-Postgres integration test. See `CraftsmanService.UpdatePresenceAsync` for the documented trade-off (M6).
-- **Test-update rule (see also Coding Conventions → Backend):** every backend change must be accompanied by matching test updates in the same change. This includes: new service methods → add tests; changed signatures/fields → fix existing tests; new DTO validation → add boundary tests; new controller endpoint → add at least happy-path + auth-failure tests; new state-machine transition in `StateMachines.cs` → add allowed + rejected cases. A red test suite is treated as a failing build.
+See `.claude/rules/testing.md` for full conventions, helpers, and InMemory limitations. **Current count: 354 tests, all green.** Run: `dotnet test tests/CraftNow.API.Tests`. Use `/verify-build` skill to run tests + frontend build together.
 
 ---
 
@@ -555,35 +512,18 @@ All coords returned by `GET /craftsmen/map` pass through `Infrastructure/Geocodi
 ## Quick Reference — Key Commands
 
 ```bash
-# Build backend
-dotnet build src/CraftNow.API
+# Start everything
+docker compose up -d                          # PostgreSQL
+dotnet run --project src/CraftNow.API         # API (port 5000)
+cd src/web && npm run dev                     # Frontend (port 3000)
 
-# Build frontend
+# Build + test (or use /verify-build skill)
+dotnet test tests/CraftNow.API.Tests
 cd src/web && npm run build
 
-# Run all tests
-dotnet test tests/CraftNow.API.Tests
-
-# Create migration
-cd src/CraftNow.API && dotnet ef migrations add [MigrationName]
-
-# Apply migration
+# Migrations
+cd src/CraftNow.API && dotnet ef migrations add [Name]
 cd src/CraftNow.API && dotnet ef database update
-
-# Start PostgreSQL
-docker compose up -d
-
-# Stop PostgreSQL (keeps data)
-docker compose down
-
-# Stop PostgreSQL (DELETES ALL DATA)
-docker compose down -v
-
-# Start API
-dotnet run --project src/CraftNow.API
-
-# Start frontend
-cd src/web && npm run dev
 ```
 
 ---

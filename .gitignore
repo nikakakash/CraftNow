@@ -41,8 +41,10 @@ logs/
 src/CraftNow.API/logs/
 
 
-#claude
-.claude/
+# Claude Code — commit shared config, ignore machine-local state
+.claude/settings.local.json
+.claude/worktrees/
+.claude/plans/
 
 
 .superpowers/
