@@ -72,6 +72,9 @@ export default function AdminUserDetailPage() {
 
   const handleVerify = async () => {
     if (!user) return;
+    if (user.isVerified) {
+      if (!window.confirm(t('admin.confirmRevoke'))) return;
+    }
     try {
       await api.admin.updateUser(user.id, { isVerified: !user.isVerified });
       fetchUser();
@@ -381,12 +384,16 @@ export default function AdminUserDetailPage() {
             {user.isBanned ? t('admin.unban') : t('admin.ban')}
           </button>
 
-          {/* Verify */}
+          {/* Verify / Revoke */}
           <button
             onClick={handleVerify}
-            className="px-4 py-2 rounded-lg text-sm font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 border border-green-200 dark:border-green-500/30 transition-colors"
+            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+              user.isVerified
+                ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30'
+                : 'bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 border border-green-200 dark:border-green-500/30'
+            }`}
           >
-            {t('admin.verify')}
+            {user.isVerified ? t('admin.revokeVerification') : t('admin.verify')}
           </button>
 
           {/* Make Admin */}

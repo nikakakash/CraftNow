@@ -50,8 +50,11 @@ export default function AdminUsersPage() {
   };
 
   const handleVerify = async (user: AdminUserDto) => {
+    if (user.isVerified) {
+      if (!window.confirm(t('admin.confirmRevoke'))) return;
+    }
     try {
-      await api.admin.updateUser(user.id, { isVerified: true });
+      await api.admin.updateUser(user.id, { isVerified: !user.isVerified });
       fetchUsers();
     } catch {
       // ignore
@@ -188,14 +191,16 @@ export default function AdminUsersPage() {
                         >
                           {user.isBanned ? t('admin.unban') : t('admin.ban')}
                         </button>
-                        {!user.isVerified && (
-                          <button
-                            onClick={() => handleVerify(user)}
-                            className="px-2 py-1 rounded text-xs font-medium bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20 transition-colors"
-                          >
-                            {t('admin.verify')}
-                          </button>
-                        )}
+                        <button
+                          onClick={() => handleVerify(user)}
+                          className={`px-2 py-1 rounded text-xs font-medium transition-colors ${
+                            user.isVerified
+                              ? 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20'
+                              : 'bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-500/20'
+                          }`}
+                        >
+                          {user.isVerified ? t('admin.revokeVerification') : t('admin.verify')}
+                        </button>
                         <button
                           onClick={() => handleDelete(user)}
                           className="px-2 py-1 rounded text-xs font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 transition-colors"

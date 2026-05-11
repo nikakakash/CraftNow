@@ -28,7 +28,7 @@ export function SectionHead({ kicker, title, em, right }: SectionHeadProps) {
         <h2
           className="serif m-0 font-normal max-w-[900px]"
           style={{
-            fontSize: 'clamp(44px, 6vw, 88px)',
+            fontSize: 'clamp(36px, 6vw, 88px)',
             lineHeight: 0.95,
             letterSpacing: '-0.02em',
           }}

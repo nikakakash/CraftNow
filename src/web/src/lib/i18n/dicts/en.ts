@@ -906,6 +906,8 @@ const en: TranslationDict = {
       ban: 'Ban',
       unban: 'Unban',
       verify: 'Verify',
+      revokeVerification: 'Revoke',
+      confirmRevoke: 'Are you sure you want to revoke this user\'s verification? They will lose their verified badge.',
       delete: 'Delete',
       confirmDelete: 'Are you sure you want to delete?',
       confirmBan: 'Are you sure you want to ban this user?',

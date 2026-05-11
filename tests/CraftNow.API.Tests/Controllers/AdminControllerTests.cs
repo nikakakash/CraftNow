@@ -10,6 +10,7 @@ using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Admin;
+using CraftNow.API.Models.DTOs.Messaging;
 using CraftNow.API.Services;
 using CraftNow.API.Tests.Helpers;
 
@@ -27,7 +28,14 @@ public class AdminControllerTests
         _userManager = new Mock<UserManager<ApplicationUser>>(
             store.Object, null, null, null, null, null, null, null, null);
         _messageService = new Mock<IMessageService>();
+        _messageService
+            .Setup(m => m.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>()))
+            .ReturnsAsync(new MessageDto { Id = Guid.NewGuid(), Content = "test", CreatedAt = DateTime.UtcNow });
         _hubContext = new Mock<IHubContext<ChatHub>>();
+        var mockClients = new Mock<IHubClients>();
+        var mockClient = new Mock<ISingleClientProxy>();
+        mockClients.Setup(c => c.User(It.IsAny<string>())).Returns(mockClient.Object);
+        _hubContext.Setup(h => h.Clients).Returns(mockClients.Object);
     }
 
     private AdminController CreateController(Data.ApplicationDbContext db)
@@ -222,5 +230,85 @@ public class AdminControllerTests
         users.TotalCount.Should().Be(2);
         users.Page.Should().Be(1);
         users.PageSize.Should().Be(10);
+    }
+
+    // ===== VERIFICATION SYNC =====
+
+    [Fact]
+    public async Task UpdateUser_SetIsVerifiedTrue_SyncsVerificationStatusToApproved()
+    {
+        // Arrange
+        var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = false;
+        craftsman.VerificationStatus = VerificationStatus.None;
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        var adminId = Guid.NewGuid();
+        ControllerTestHelper.SetUserClaims(controller, adminId, "Admin");
+
+        // Act
+        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = true });
+
+        // Assert
+        result.Should().BeOfType<OkObjectResult>();
+        var updated = await db.Users.FindAsync(craftsman.Id);
+        updated!.IsVerified.Should().BeTrue();
+        updated.VerificationStatus.Should().Be(VerificationStatus.Approved);
+        updated.VerificationDeniedReason.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateUser_SetIsVerifiedFalse_SyncsVerificationStatusToNone()
+    {
+        // Arrange
+        var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = true;
+        craftsman.VerificationStatus = VerificationStatus.Approved;
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        var adminId = Guid.NewGuid();
+        ControllerTestHelper.SetUserClaims(controller, adminId, "Admin");
+
+        // Act
+        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = false });
+
+        // Assert
+        result.Should().BeOfType<OkObjectResult>();
+        var updated = await db.Users.FindAsync(craftsman.Id);
+        updated!.IsVerified.Should().BeFalse();
+        updated.VerificationStatus.Should().Be(VerificationStatus.None);
+    }
+
+    [Fact]
+    public async Task UpdateUser_RevokeVerifiedUser_ClearsVerificationDeniedReason()
+    {
+        // Arrange
+        var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = true;
+        craftsman.VerificationStatus = VerificationStatus.Approved;
+        craftsman.VerificationDeniedReason = "old reason from a previous denial";
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        var adminId = Guid.NewGuid();
+        ControllerTestHelper.SetUserClaims(controller, adminId, "Admin");
+
+        // Act
+        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = false });
+
+        // Assert
+        result.Should().BeOfType<OkObjectResult>();
+        var updated = await db.Users.FindAsync(craftsman.Id);
+        updated!.IsVerified.Should().BeFalse();
+        updated.VerificationStatus.Should().Be(VerificationStatus.None);
+        updated.VerificationDeniedReason.Should().BeNull();
     }
 }

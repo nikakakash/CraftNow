@@ -132,6 +132,9 @@ body.lang-ka {
    which has the proper italic forms for accent words. */
 body.lang-ka .serif {
   font-family: var(--font-georgian-serif), "Noto Serif Georgian", Georgia, serif;
+  /* Georgian glyphs are ~30% taller/wider than Latin at the same font-size.
+     Scale down so headlines visually match the editorial sizing. */
+  font-size: 0.88em;
 }
 
 .mono {

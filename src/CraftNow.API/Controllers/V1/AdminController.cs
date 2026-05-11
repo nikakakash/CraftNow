@@ -106,7 +106,14 @@ public class AdminController : ControllerBase
         var verificationChanging = request.IsVerified.HasValue && request.IsVerified.Value != user.IsVerified;
 
         if (request.IsBanned.HasValue) user.IsBanned = request.IsBanned.Value;
-        if (request.IsVerified.HasValue) user.IsVerified = request.IsVerified.Value;
+        if (request.IsVerified.HasValue)
+        {
+            user.IsVerified = request.IsVerified.Value;
+            user.VerificationStatus = request.IsVerified.Value
+                ? VerificationStatus.Approved
+                : VerificationStatus.None;
+            user.VerificationDeniedReason = null;
+        }
         if (request.Role.HasValue && Enum.IsDefined(typeof(UserRole), request.Role.Value))
             user.Role = (UserRole)request.Role.Value;
 
@@ -128,7 +135,16 @@ public class AdminController : ControllerBase
         if (roleChanging)
             await AuditAsync("user.role_change", "User", user.Id, $"new={user.Role}");
         if (verificationChanging)
+        {
             await AuditAsync(user.IsVerified ? "user.verify" : "user.unverify", "User", user.Id);
+
+            var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var sysMsg = user.IsVerified
+                ? "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile."
+                : "❌ თქვენი ვერიფიკაცია გაუქმებულია. / Your verification has been revoked.";
+            var msg = await _messageService.SendMessageAsync(adminId, user.Id, sysMsg, isSystem: true);
+            await _hubContext.Clients.User(user.Id.ToString()).SendAsync("ReceiveMessage", msg);
+        }
 
         return Ok(new { message = "User updated." });
     }
