@@ -18,7 +18,12 @@
       "Bash(git diff *)",
       "Bash(git log *)",
       "Bash(git add *)",
-      "Bash(git commit *)"
+      "Bash(git commit *)",
+      "Bash(git branch *)",
+      "Bash(git checkout *)",
+      "Bash(cd src/web && npm run build)",
+      "Bash(ls *)",
+      "Bash(mkdir *)"
     ]
   },
   "hooks": {

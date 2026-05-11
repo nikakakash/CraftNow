@@ -117,6 +117,9 @@ export function ImageUpload({
           ...urls,
         ];
         onMultiUpload(allUrls);
+        // Clear internal files — the parent now owns the URLs
+        // and renders them in its own grid (e.g. PortfolioSection)
+        setFiles([]);
       }
     },
     [multiple, files, maxFiles, type, onUpload, onMultiUpload, uploadFile]
@@ -133,18 +136,18 @@ export function ImageUpload({
 
   const handleRemove = useCallback(
     (id: string) => {
-      setFiles((prev) => {
-        const updated = prev.filter((f) => f.id !== id);
-        if (multiple && onMultiUpload) {
-          const urls = updated
-            .filter((f) => f.status === 'done' && f.url)
-            .map((f) => f.url!);
-          onMultiUpload(urls);
-        }
-        return updated;
-      });
+      setFiles((prev) => prev.filter((f) => f.id !== id));
+      // Call onMultiUpload outside the state updater to avoid
+      // "Cannot update a component while rendering a different component"
+      if (multiple && onMultiUpload) {
+        const updated = files.filter((f) => f.id !== id);
+        const urls = updated
+          .filter((f) => f.status === 'done' && f.url)
+          .map((f) => f.url!);
+        onMultiUpload(urls);
+      }
     },
-    [multiple, onMultiUpload]
+    [multiple, onMultiUpload, files]
   );
 
   const hasImage = files.length > 0 || currentImage;

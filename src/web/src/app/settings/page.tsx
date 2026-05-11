@@ -441,11 +441,7 @@ export default function SettingsPage() {
         style={{ paddingTop: 64, paddingBottom: 140 }}
       >
         <div
-          className="grid items-start"
-          style={{
-            gridTemplateColumns: '220px 1fr',
-            gap: 72,
-          }}
+          className="grid items-start gap-10 lg:gap-[72px] grid-cols-1 lg:grid-cols-[220px_1fr]"
         >
           <SidebarNav
             sections={sections}

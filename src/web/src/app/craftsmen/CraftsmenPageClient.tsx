@@ -212,8 +212,9 @@ function CraftsmenContent() {
         }}
       >
         <div className="container">
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex-1 min-w-[240px]">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:flex-wrap">
+            {/* Trade chips — full width on mobile, flex-1 on desktop */}
+            <div className="w-full md:w-auto md:flex-1 md:min-w-[240px]">
               <TradeFilter
                 selected={selectedTrade}
                 onSelect={handleTradeSelect}
@@ -221,9 +222,9 @@ function CraftsmenContent() {
               />
             </div>
 
-            {/* Search + sort + Available/Verified toggles, right-aligned */}
+            {/* Search + sort + toggles — own row on mobile, inline on desktop */}
             <div className="flex items-center gap-3 flex-wrap">
-              <div className="relative">
+              <div className="relative flex-1 min-w-[160px] md:flex-none">
                 <input
                   type="text"
                   value={searchQuery}
@@ -232,10 +233,9 @@ function CraftsmenContent() {
                   // M21: 100-char cap matches hero search — keeps pasted junk
                   // out of the ILIKE query that backs /craftsmen?search=.
                   maxLength={100}
-                  className="pl-4 pr-10 py-2 text-[13px] bg-transparent focus:outline-none rounded-full"
+                  className="w-full md:w-[220px] pl-4 pr-10 py-2 text-[13px] bg-transparent focus:outline-none rounded-full"
                   style={{
                     border: '1px solid var(--line-soft)',
-                    width: 220,
                     color: 'var(--ink)',
                   }}
                 />

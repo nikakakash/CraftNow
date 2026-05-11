@@ -427,6 +427,8 @@ const en: TranslationDict = {
       roleCraftsman: 'Craftsman',
       portfolio: 'Portfolio',
       portfolioDesc: 'Upload photos of your completed work',
+      portfolioSave: 'Save Portfolio',
+      portfolioSaved: 'Portfolio saved successfully',
       verification: 'Verification',
       verificationDesc: 'Upload your ID or certificate for verification',
       verificationNone: 'Verification not requested',

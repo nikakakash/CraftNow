@@ -115,13 +115,12 @@ export default function ServicesPageClient() {
               <h1
                 className="serif m-0 font-normal"
                 style={{
-                  // Tuned down from clamp(64, 8vw, 120) — Georgian words run
-                  // 1.3-1.5x wider than English so the old ceiling ate the
-                  // viewport in ka mode (see services subtitle "აირჩიეთ
-                  // სერვისის კატეგორია" — 3 long words vs English "Choose a
-                  // service category").
-                  fontSize: 'clamp(40px, 6vw, 96px)',
-                  lineHeight: 1.02,
+                  // Fluid type from 320px → 1440px+. Georgian words run
+                  // 1.3-1.5x wider than English so we keep the minimum low
+                  // enough that the longest Georgian headline wraps cleanly
+                  // on any phone.
+                  fontSize: 'clamp(28px, 5vw + 8px, 96px)',
+                  lineHeight: 1.05,
                   letterSpacing: '-0.025em',
                   maxWidth: 1000,
                 }}
@@ -134,7 +133,7 @@ export default function ServicesPageClient() {
             </div>
 
             {/* 3-stat strip */}
-            <div className="flex gap-10">
+            <div className="flex gap-5 md:gap-10 flex-wrap">
               {[
                 { n: ALL_TRADES.reduce((s, t) => s + SUBCATEGORIES[t].length, 0).toString(), k: t('nav.services') },
                 { n: '₾30', k: t('common.price') },
@@ -143,7 +142,7 @@ export default function ServicesPageClient() {
                 <div key={i}>
                   <div
                     className="serif"
-                    style={{ fontSize: 48, lineHeight: 1, letterSpacing: '-0.02em' }}
+                    style={{ fontSize: 'clamp(24px, 4vw + 4px, 48px)', lineHeight: 1, letterSpacing: '-0.02em' }}
                   >
                     {s.n}
                   </div>
@@ -168,9 +167,9 @@ export default function ServicesPageClient() {
         }}
       >
         <div className="container">
-          {/* Column headers — mono, muted */}
+          {/* Column headers — mono, muted — hidden on mobile */}
           <div
-            className="grid font-mono uppercase opacity-50"
+            className="hidden md:grid font-mono uppercase opacity-50"
             style={{
               gridTemplateColumns: '60px 1fr 120px 120px 120px 60px',
               padding: '14px 0',
@@ -201,11 +200,12 @@ export default function ServicesPageClient() {
 
             return (
               <Reveal key={trade} delay={i * 40}>
+                {/* Desktop: 6-column grid */}
                 <div
                   onMouseEnter={() => setHoverIdx(i)}
                   onMouseLeave={() => setHoverIdx(null)}
                   onClick={() => setOpenTrade(trade)}
-                  className="grid items-center cursor-pointer relative overflow-hidden transition-all"
+                  className="hidden md:grid items-center cursor-pointer relative overflow-hidden transition-all"
                   style={{
                     gridTemplateColumns: '60px 1fr 120px 120px 120px 60px',
                     padding: '26px 0',
@@ -273,6 +273,50 @@ export default function ServicesPageClient() {
                     →
                   </div>
                 </div>
+
+                {/* Mobile: simplified row */}
+                <div
+                  onClick={() => setOpenTrade(trade)}
+                  className="flex md:hidden items-center gap-4 cursor-pointer relative overflow-hidden"
+                  style={{
+                    padding: '18px 0',
+                    borderTop: '1px solid var(--line-soft)',
+                  }}
+                >
+                  <span className="font-mono text-[11px] opacity-55 w-6 flex-shrink-0">
+                    {String(i + 1).padStart(2, '0')}
+                  </span>
+                  <Photo
+                    label=""
+                    aspect="1/1"
+                    tint={visual.tint}
+                    src={visual.img}
+                    className="rounded-[8px] flex-shrink-0"
+                    style={{ width: 48, height: 48 }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <h2
+                      className="serif m-0 font-normal"
+                      style={{
+                        fontSize: 'clamp(22px, 3vw + 10px, 36px)',
+                        lineHeight: 1.1,
+                        letterSpacing: '-0.02em',
+                        color: 'var(--ink)',
+                      }}
+                    >
+                      {t(`trades.${TRADE_KEYS[trade]}`)}
+                    </h2>
+                    <div className="text-[11px] opacity-55 mt-1">
+                      {subs.length} {t('services.nServices')} · {fromPriceStr}
+                    </div>
+                  </div>
+                  <div
+                    className="flex-shrink-0"
+                    style={{ color: 'var(--accent)', fontSize: 20 }}
+                  >
+                    →
+                  </div>
+                </div>
               </Reveal>
             );
           })}
@@ -280,7 +324,7 @@ export default function ServicesPageClient() {
       </section>
 
       {/* ============ FEATURED BENTO ============ */}
-      <section style={{ padding: '140px 0 120px' }}>
+      <section className="py-16 md:pt-[140px] md:pb-[120px]">
         <div className="container">
           <SectionHead
             kicker={`02 — ${t('hero.popularServices')}`}
@@ -289,10 +333,9 @@ export default function ServicesPageClient() {
           />
 
           <div
-            className="grid gap-3.5"
+            className="grid gap-3.5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
             style={{
-              gridTemplateColumns: 'repeat(4, 1fr)',
-              gridAutoRows: 280,
+              gridAutoRows: 'minmax(200px, 280px)',
             }}
           >
             {BENTO.map((item, i) => {
