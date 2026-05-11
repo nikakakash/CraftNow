@@ -21,10 +21,10 @@ import { Photo } from '@/components/editorial/Photo';
 const TRADE_VISUAL: Record<TradeType, { img: string; tint: string }> = {
   1: { img: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=1200&q=75', tint: '#B45E3A' }, // Plumber
   2: { img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=75', tint: '#C89838' },  // Electrician
-  3: { img: 'https://images.unsplash.com/photo-1588854337236-6889d631faa8?w=1200&q=75', tint: '#8B5A3C' },  // Carpenter
+  3: { img: 'https://images.unsplash.com/photo-1497219055242-93359eeed651?w=1200&q=75', tint: '#8B5A3C' },  // Carpenter
   4: { img: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1200&q=75', tint: '#4C6B7B' },  // DrainCleaning
   5: { img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1200&q=75', tint: '#6B6354' },  // Handyman
-  6: { img: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=1200&q=75', tint: '#5B7B8C' },  // HVAC
+  6: { img: 'https://images.unsplash.com/photo-1757219525975-03b5984bc6e8?w=1200&q=75', tint: '#5B7B8C' },  // HVAC
   7: { img: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?w=1200&q=75', tint: '#A8553E' },  // Finisher
 };
 
@@ -41,9 +41,9 @@ const BENTO: BentoItem[] = [
   { trade: 1, subId: 'onkani', size: 'lg', img: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1600&q=75' },
   { trade: 2, subId: 'sanatebi', size: 'md', img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1200&q=75' },
   { trade: 7, subId: 'kafel-metlakhi', size: 'md', img: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?w=1200&q=75' },
-  { trade: 5, subId: 'tv-montaji', size: 'md', img: 'https://images.unsplash.com/photo-1586771107445-d3ca888129ff?w=1200&q=75' },
-  { trade: 6, subId: 'kondicioneri', size: 'lg', img: 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?w=1600&q=75' },
-  { trade: 3, subId: 'karis-montaji', size: 'md', img: 'https://images.unsplash.com/photo-1588854337236-6889d631faa8?w=1200&q=75' },
+  { trade: 5, subId: 'tv-montaji', size: 'md', img: 'https://images.unsplash.com/photo-1586024486164-ce9b3d87e09f?w=1200&q=75' },
+  { trade: 6, subId: 'kondicioneri', size: 'lg', img: 'https://images.unsplash.com/photo-1757219525975-03b5984bc6e8?w=1600&q=75' },
+  { trade: 3, subId: 'karis-montaji', size: 'md', img: 'https://images.unsplash.com/photo-1536160885591-301854e2ed04?w=1200&q=75' },
 ];
 
 // Sub-services are currently fixed in `SUBCATEGORIES`. Mark a subset as
