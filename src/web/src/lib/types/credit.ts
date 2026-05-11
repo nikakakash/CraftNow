@@ -4,6 +4,8 @@ import type { JobRequestDto } from './job';
 export interface CreditBalanceDto {
   balance: number;
   updatedAt: string;
+  /** When true, all jobs are free — credit UI should be hidden. */
+  freeStage?: boolean;
 }
 
 export interface CreditTransactionDto {

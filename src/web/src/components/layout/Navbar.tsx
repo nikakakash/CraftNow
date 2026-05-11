@@ -35,13 +35,17 @@ export function Navbar() {
   const userMenuRef = useRef<HTMLDivElement | null>(null);
   const { theme, toggleTheme } = useTheme();
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [freeStage, setFreeStage] = useState(false);
   const [showCreditModal, setShowCreditModal] = useState(false);
   const isCraftsman = user?.role === UserRole.Craftsman;
 
   // Fetch credit balance for craftsmen
   useEffect(() => {
     if (!isCraftsman) return;
-    api.credits.balance().then((b) => setCreditBalance(b.balance)).catch(() => {});
+    api.credits.balance().then((b) => {
+      setCreditBalance(b.balance);
+      setFreeStage(!!b.freeStage);
+    }).catch(() => {});
   }, [isCraftsman]);
 
   useEffect(() => {
@@ -173,8 +177,8 @@ export function Navbar() {
 
             <LanguageToggle />
 
-            {/* Credit balance chip for craftsmen */}
-            {isCraftsman && creditBalance !== null && (
+            {/* Credit balance chip for craftsmen (hidden during free stage) */}
+            {isCraftsman && creditBalance !== null && !freeStage && (
               <button
                 onClick={() => setShowCreditModal(true)}
                 className="hidden md:flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-opacity hover:opacity-70"

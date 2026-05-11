@@ -4,6 +4,12 @@ namespace CraftNow.API.Services;
 
 public interface ICreditService
 {
+    /// <summary>
+    /// When true, all jobs are free to view — no credit deduction on unlock.
+    /// Controlled by Credits:FreeStage in appsettings.json.
+    /// </summary>
+    bool IsFreeStage { get; }
+
     Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default);
     Task<List<CreditTransactionDto>> GetTransactionsAsync(Guid craftsmanId, int page, int pageSize, CancellationToken ct = default);
     Task<PurchaseCreditsResponse> PurchaseCreditsAsync(Guid craftsmanId, PurchaseCreditsRequest request, CancellationToken ct = default);

@@ -13,23 +13,29 @@ public class CreditService : ICreditService
     private readonly ApplicationDbContext _db;
     private readonly IPaymentGateway _gateway;
     private readonly ILogger<CreditService> _logger;
+    private readonly bool _freeStage;
 
     public CreditService(
         ApplicationDbContext db,
         IPaymentGateway gateway,
-        ILogger<CreditService> logger)
+        ILogger<CreditService> logger,
+        IConfiguration configuration)
     {
         _db = db;
         _gateway = gateway;
         _logger = logger;
+        _freeStage = configuration.GetValue<bool>("Credits:FreeStage");
     }
+
+    /// <inheritdoc />
+    public bool IsFreeStage => _freeStage;
 
     // ── Balance ──────────────────────────────────────────────────────────
 
     public async Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default)
     {
         var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
-        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
+        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage };
     }
 
     // ── Transactions ─────────────────────────────────────────────────────
@@ -199,6 +205,28 @@ public class CreditService : ICreditService
 
         var cost = CalculateUnlockCost(jobRequest.Budget);
 
+        // Free stage: create unlock record without charging credits
+        if (_freeStage)
+        {
+            var freeUnlock = new JobUnlock
+            {
+                CraftsmanId = craftsmanId,
+                JobRequestId = jobRequestId,
+                CreditsSpent = 0,
+            };
+            _db.JobUnlocks.Add(freeUnlock);
+            await _db.SaveChangesAsync(ct);
+
+            var bal = await GetOrCreateBalanceAsync(craftsmanId, ct);
+            return new UnlockJobResponse
+            {
+                AlreadyUnlocked = false,
+                CreditsSpent = 0,
+                RemainingBalance = bal.Balance,
+                Job = MapToFullDto(jobRequest),
+            };
+        }
+
         // Check balance
         var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
         if (balance.Balance < cost)
@@ -245,6 +273,8 @@ public class CreditService : ICreditService
 
     public async Task<bool> IsJobUnlockedAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
     {
+        if (_freeStage) return true;
+
         return await _db.JobUnlocks
             .AnyAsync(u => u.CraftsmanId == craftsmanId && u.JobRequestId == jobRequestId, ct);
     }
@@ -253,6 +283,8 @@ public class CreditService : ICreditService
     {
         var ids = jobRequestIds.ToList();
         if (ids.Count == 0) return [];
+
+        if (_freeStage) return ids;
 
         return await _db.JobUnlocks
             .Where(u => u.CraftsmanId == craftsmanId && ids.Contains(u.JobRequestId))
@@ -264,6 +296,7 @@ public class CreditService : ICreditService
 
     public int CalculateUnlockCost(decimal? budget)
     {
+        if (_freeStage) return 0;
         if (budget is null or < 100) return 1;
         if (budget < 300) return 2;
         if (budget < 800) return 3;

@@ -1060,6 +1060,8 @@ const ru: TranslationDict = {
       noTransactions: 'Транзакций пока нет',
       purchaseSuccess: 'Кредиты успешно куплены!',
       unlockSuccess: 'Заявка успешно разблокирована!',
+      freeStageTitle: 'На раннем этапе всё бесплатно',
+      freeStageDesc: 'Все заявки сейчас доступны бесплатно. Кредиты не нужны — просматривайте, предлагайте и работайте.',
     },
 
     cookie: {

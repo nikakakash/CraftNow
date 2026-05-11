@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { Kicker } from '@/components/editorial/Kicker';
 import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
-import { Coins, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { Coins, ArrowUpRight, ArrowDownRight, Gift } from 'lucide-react';
 import type { CreditTransactionDto } from '@/lib/types';
 import { CreditTransactionType } from '@/lib/types';
 
@@ -16,6 +16,7 @@ export function CraftsmanCreditsTab() {
   const { t } = useLanguage();
   const errMsg = useErrorMessage();
   const [balance, setBalance] = useState<number | null>(null);
+  const [freeStage, setFreeStage] = useState(false);
   const [transactions, setTransactions] = useState<CreditTransactionDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [txPage, setTxPage] = useState(1);
@@ -36,6 +37,7 @@ export function CraftsmanCreditsTab() {
         ]);
         if (cancelled) return;
         setBalance(bal.balance);
+        setFreeStage(!!bal.freeStage);
         setTransactions(txs);
         setHasMoreTx(txs.length === PAGE_SIZE);
       } catch (err) {
@@ -87,30 +89,50 @@ export function CraftsmanCreditsTab() {
         <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
       )}
 
-      {/* Balance card */}
-      <div
-        className="flex items-center justify-between rounded-2xl p-8"
-        style={{
-          border: '1px solid var(--line-soft)',
-          background: 'var(--paper-warm)',
-        }}
-      >
-        <div>
-          <Kicker className="mb-2">{t('credits.balance')}</Kicker>
-          <div className="flex items-center gap-3">
-            <Coins className="w-8 h-8" style={{ color: 'var(--accent)' }} />
-            <span
-              className="serif"
-              style={{ fontSize: 56, lineHeight: 0.95, letterSpacing: '-0.035em' }}
-            >
-              {balance ?? 0}
-            </span>
+      {/* Balance card — or free stage banner */}
+      {freeStage ? (
+        <div
+          className="flex items-center gap-5 rounded-2xl p-8"
+          style={{
+            border: '1px solid var(--accent)',
+            background: 'var(--paper-warm)',
+          }}
+        >
+          <Gift className="w-10 h-10 shrink-0" style={{ color: 'var(--accent)' }} />
+          <div>
+            <div className="serif text-xl mb-1" style={{ letterSpacing: '-0.02em' }}>
+              {t('credits.freeStageTitle')}
+            </div>
+            <p className="text-sm" style={{ opacity: 0.7 }}>
+              {t('credits.freeStageDesc')}
+            </p>
           </div>
         </div>
-        <Button variant="primary" onClick={() => setShowPurchaseModal(true)}>
-          {t('credits.buy')}
-        </Button>
-      </div>
+      ) : (
+        <div
+          className="flex items-center justify-between rounded-2xl p-8"
+          style={{
+            border: '1px solid var(--line-soft)',
+            background: 'var(--paper-warm)',
+          }}
+        >
+          <div>
+            <Kicker className="mb-2">{t('credits.balance')}</Kicker>
+            <div className="flex items-center gap-3">
+              <Coins className="w-8 h-8" style={{ color: 'var(--accent)' }} />
+              <span
+                className="serif"
+                style={{ fontSize: 56, lineHeight: 0.95, letterSpacing: '-0.035em' }}
+              >
+                {balance ?? 0}
+              </span>
+            </div>
+          </div>
+          <Button variant="primary" onClick={() => setShowPurchaseModal(true)}>
+            {t('credits.buy')}
+          </Button>
+        </div>
+      )}
 
       {/* Transaction history */}
       <div>

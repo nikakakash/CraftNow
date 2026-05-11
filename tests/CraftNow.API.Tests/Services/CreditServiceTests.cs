@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using CraftNow.API.Infrastructure.Payments;
@@ -14,10 +15,17 @@ public class CreditServiceTests
 {
     private static CreditService CreateSut(
         CraftNow.API.Data.ApplicationDbContext db,
-        IPaymentGateway? gateway = null)
+        IPaymentGateway? gateway = null,
+        bool freeStage = false)
     {
         gateway ??= new NoOpPaymentGateway();
-        return new CreditService(db, gateway, NullLogger<CreditService>.Instance);
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Credits:FreeStage"] = freeStage.ToString()
+            })
+            .Build();
+        return new CreditService(db, gateway, NullLogger<CreditService>.Instance, config);
     }
 
     // ── Balance ──────────────────────────────────────────────────────────
@@ -343,5 +351,70 @@ public class CreditServiceTests
         var result = await sut.GetTransactionsAsync(craftsmanId, page: 1, pageSize: 3);
 
         result.Should().HaveCount(3);
+    }
+
+    // ── Free stage ───────────────────────────────────────────────────────
+
+    [Fact]
+    public void IsFreeStage_ReturnsTrue_WhenConfigEnabled()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db, freeStage: true);
+
+        sut.IsFreeStage.Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsFreeStage_ReturnsFalse_WhenConfigDisabled()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db, freeStage: false);
+
+        sut.IsFreeStage.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task FreeStage_IsJobUnlocked_AlwaysTrue()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db, freeStage: true);
+
+        var result = await sut.IsJobUnlockedAsync(Guid.NewGuid(), Guid.NewGuid());
+        result.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task FreeStage_GetUnlockedJobIds_ReturnsAllProvided()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db, freeStage: true);
+        var ids = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+
+        var result = await sut.GetUnlockedJobIdsAsync(Guid.NewGuid(), ids);
+
+        result.Should().BeEquivalentTo(ids);
+    }
+
+    [Fact]
+    public void FreeStage_CalculateUnlockCost_ReturnsZero()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db, freeStage: true);
+
+        sut.CalculateUnlockCost(500m).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task FreeStage_GetBalance_IncludesFreeStageFlag()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+
+        var sut = CreateSut(db, freeStage: true);
+        var result = await sut.GetBalanceAsync(craftsman.Id);
+
+        result.FreeStage.Should().BeTrue();
     }
 }

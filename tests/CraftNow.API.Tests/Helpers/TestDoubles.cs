@@ -41,6 +41,7 @@ internal static class TestDoubles
     public static ICreditService NoOpCreditService(bool allUnlocked = true)
     {
         var mock = new Mock<ICreditService>();
+        mock.Setup(x => x.IsFreeStage).Returns(allUnlocked);
         mock.Setup(x => x.IsJobUnlockedAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(allUnlocked);
         mock.Setup(x => x.GetUnlockedJobIdsAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))

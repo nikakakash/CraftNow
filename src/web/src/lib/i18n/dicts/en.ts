@@ -1083,6 +1083,8 @@ const en: TranslationDict = {
       noTransactions: 'No transactions yet',
       purchaseSuccess: 'Credits purchased successfully!',
       unlockSuccess: 'Job unlocked successfully!',
+      freeStageTitle: 'Everything is free during early access',
+      freeStageDesc: 'All jobs are currently free to view and bid on. No credits needed — just browse, bid, and get to work.',
     },
 
     cookie: {

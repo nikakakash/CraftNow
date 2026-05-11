@@ -48,6 +48,7 @@ function JobsContent() {
 
   // Credit system state
   const [creditBalance, setCreditBalance] = useState<number>(0);
+  const [freeStage, setFreeStage] = useState(false);
   const [unlockModalJob, setUnlockModalJob] = useState<JobRequestDto | null>(null);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
 
@@ -89,7 +90,10 @@ function JobsContent() {
   // Fetch credit balance for craftsmen
   useEffect(() => {
     if (!isCraftsman) return;
-    api.credits.balance().then((b) => setCreditBalance(b.balance)).catch(() => {});
+    api.credits.balance().then((b) => {
+      setCreditBalance(b.balance);
+      setFreeStage(!!b.freeStage);
+    }).catch(() => {});
   }, [isCraftsman]);
 
   const handleLoadMore = () => {
@@ -219,8 +223,8 @@ function JobsContent() {
             <TradeFilter selected={selectedTrade} onSelect={setSelectedTrade} />
           </div>
           <div className="flex items-center gap-4 shrink-0">
-            {/* Credit balance chip for craftsmen */}
-            {isCraftsman && (
+            {/* Credit balance chip for craftsmen (hidden during free stage) */}
+            {isCraftsman && !freeStage && (
               <button
                 onClick={() => setShowPurchaseModal(true)}
                 className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)]"
