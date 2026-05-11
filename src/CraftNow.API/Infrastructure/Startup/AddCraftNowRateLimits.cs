@@ -155,14 +155,14 @@ public static class CraftNowRateLimitsExtensions
                     }));
 
             // M4: stricter than `auth` so one IP can't create thousands of
-            // spam accounts per day. 1 per 5 minutes is tight enough to need
-            // a botnet to abuse.
+            // spam accounts per day. 3 per 5 minutes allows a human to retry
+            // after a validation error while still requiring a botnet to abuse.
             options.AddPolicy("register", context =>
                 RateLimitPartition.GetFixedWindowLimiter(
                     partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anon",
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 1,
+                        PermitLimit = 3,
                         Window = TimeSpan.FromMinutes(5),
                         QueueLimit = 0,
                         AutoReplenishment = true

@@ -72,7 +72,17 @@ function LoginForm() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-stone-500 dark:text-stone-400">
+        <div className="mt-4 text-center">
+          <Link
+            href="/auth/forgot-password"
+            className="text-sm hover:underline transition-colors"
+            style={{ color: 'var(--muted)' }}
+          >
+            {t('login.forgotPassword')}
+          </Link>
+        </div>
+
+        <p className="mt-4 text-center text-sm text-stone-500 dark:text-stone-400">
           {t('login.noAccount')}{' '}
           <Link href="/auth/register" className="text-amber-600 dark:text-amber-400 hover:text-amber-500 transition-colors">
             {t('nav.register')}

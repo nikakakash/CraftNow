@@ -8,6 +8,8 @@ public static class EmailServiceCollectionExtensions
     {
         var provider = configuration["Email:Provider"] ?? "Console";
 
+        Console.WriteLine($"[EMAIL-SETUP] Email provider resolved to: {provider}");
+
         switch (provider)
         {
             case "Smtp":

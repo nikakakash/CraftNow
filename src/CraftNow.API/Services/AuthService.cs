@@ -279,6 +279,49 @@ public class AuthService : IAuthService
         await _refreshTokens.RevokeAllForUserAsync(user.Id);
     }
 
+    public async Task DeleteAccountAsync(Guid userId, string password)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString())
+            ?? throw new KeyNotFoundException("User not found.");
+
+        // Require password confirmation to prevent CSRF / stolen-session abuse.
+        if (!await _userManager.CheckPasswordAsync(user, password))
+            throw new InvalidOperationException("Incorrect password.");
+
+        // Admins cannot self-delete — force another admin to remove them
+        // to prevent accidental platform lockout.
+        var roles = await _userManager.GetRolesAsync(user);
+        if (roles.Contains("Admin"))
+            throw new InvalidOperationException("Admin accounts cannot be self-deleted. Contact another administrator.");
+
+        // Soft-delete: flip the flag and scrub PII. EF global query filters
+        // hide this user from all normal reads (craftsmen list, reviews, etc.).
+        user.IsDeleted = true;
+        user.DeletedAt = DateTime.UtcNow;
+
+        // Anonymize PII so the row is GDPR-safe. Keep the Id for referential
+        // integrity (bookings, reviews, bids still reference it).
+        user.FirstName = "Deleted";
+        user.LastName = "User";
+        user.Email = $"deleted-{userId}@craftnow.invalid";
+        user.NormalizedEmail = _userManager.NormalizeEmail(user.Email);
+        user.PhoneNumber = null;
+        user.UserName = $"deleted-{userId}";
+        user.NormalizedUserName = user.UserName.ToUpperInvariant();
+        user.Bio = null;
+        user.ProfilePhotoUrl = null;
+        user.PortfolioUrls = [];
+        user.VerificationDocumentUrl = null;
+        user.City = null;
+
+        await _userManager.UpdateAsync(user);
+
+        // Kill every session — access tokens die on next request (ssv mismatch
+        // after the SecurityStamp bump from UpdateAsync), refresh tokens are
+        // explicitly revoked.
+        await _refreshTokens.RevokeAllForUserAsync(user.Id);
+    }
+
     private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user, string? ip, string? userAgent)
     {
         var roles = await _userManager.GetRolesAsync(user);

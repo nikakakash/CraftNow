@@ -12,4 +12,5 @@ public interface IAuthService
     Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request);
     Task RequestPasswordResetAsync(string email);
     Task<bool> ResetPasswordAsync(string email, string token, string newPassword);
+    Task DeleteAccountAsync(Guid userId, string password);
 }

@@ -43,13 +43,17 @@ The code maps every secret to a config key like `Section:Key` → env var
 - [ ] `Cors__AllowedOrigins__1` → e.g. `https://www.craftnow.ge`.
 - [ ] `FileStorage__Provider` → `Local` until Azure Blob is ready, then
       `AzureBlob`.
-- [ ] `FileStorage__AzureConnectionString` (when flipped to `AzureBlob`).
-- [ ] `FileStorage__AzureContainerName` (when flipped to `AzureBlob`).
-- [ ] `Email__Provider` → `Console` until SMTP is wired, then `Smtp`.
-- [ ] `Email__SmtpHost`, `Email__SmtpPort`, `Email__SmtpUser`,
-      `Email__SmtpPassword`, `Email__FromAddress`, `Email__FromName`.
+- [ ] `FileStorage__AzureBlob__ConnectionString` (when flipped to `AzureBlob`).
+- [ ] `FileStorage__AzureBlob__ContainerName` (when flipped to `AzureBlob`).
+- [ ] `Email__Provider` → `Smtp` (Brevo is live).
+- [ ] `Email__FromAddress`, `Email__FromName`.
+- [ ] `Email__Smtp__Host`, `Email__Smtp__Port`, `Email__Smtp__Username`,
+      `Email__Smtp__Password`, `Email__Smtp__UseStartTls`.
 - [ ] `Payments__Provider` → `NoOp` until the bank contract is signed.
-- [ ] `Payments__MerchantId`, `Payments__ApiKey`, `Payments__WebhookSecret`.
+- [ ] `Payments__BogIPay__ClientId`, `Payments__BogIPay__ClientSecret`,
+      `Payments__BogIPay__WebhookSecret` (when BogIPay is enabled).
+
+See `docs/env-vars.md` for the full reference with defaults and descriptions.
 
 **No secret is ever committed to git.** Verify with:
 

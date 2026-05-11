@@ -17,6 +17,15 @@ public static class ProductionSeeder
 {
     public static async Task<int> RunAsync(IServiceProvider services, ILogger logger)
     {
+        var env = services.GetRequiredService<IHostEnvironment>();
+        if (env.IsProduction())
+        {
+            logger.LogWarning(
+                "Seed: refusing to run demo seeder in Production environment. " +
+                "Set ASPNETCORE_ENVIRONMENT to Development or Staging to use --seed.");
+            return 0;
+        }
+
         var db = services.GetRequiredService<ApplicationDbContext>();
         var userManager = services.GetRequiredService<UserManager<ApplicationUser>>();
 

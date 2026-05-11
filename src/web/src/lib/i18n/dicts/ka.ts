@@ -99,7 +99,32 @@ const ka: TranslationDict = {
       passwordPlaceholder: '\u10E8\u10D4\u10D8\u10E7\u10D5\u10D0\u10DC\u10D4\u10D7 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
       submit: '\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0',
       noAccount: '\u10D0\u10E0 \u10D2\u10D0\u10E5\u10D5\u10D7 \u10D0\u10DC\u10D2\u10D0\u10E0\u10D8\u10E8\u10D8?',
+      forgotPassword: '\u10D3\u10D0\u10D2\u10D0\u10D5\u10D8\u10EC\u10E7\u10D3\u10D0\u10D7 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8?',
       loginFailed: '\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0 \u10D5\u10D4\u10E0 \u10DB\u10DD\u10EE\u10D4\u10E0\u10EE\u10D3\u10D0',
+    },
+
+    forgotPassword: {
+      title: '\u10DE\u10D0\u10E0\u10DD\u10DA\u10D8\u10E1 \u10D0\u10E6\u10D3\u10D2\u10D4\u10DC\u10D0',
+      subtitle: '\u10E8\u10D4\u10D8\u10E7\u10D5\u10D0\u10DC\u10D4\u10D7 \u10D4\u10DA. \u10E4\u10DD\u10E1\u10E2\u10D0 \u10D3\u10D0 \u10D2\u10D0\u10DB\u10DD\u10D2\u10D8\u10D2\u10D6\u10D0\u10D5\u10DC\u10D8\u10D7 \u10D0\u10E6\u10D3\u10D2\u10D4\u10DC\u10D8\u10E1 \u10D1\u10DB\u10E3\u10DA\u10D8',
+      email: '\u10D4\u10DA. \u10E4\u10DD\u10E1\u10E2\u10D0',
+      emailPlaceholder: 'your@email.com',
+      submit: '\u10D1\u10DB\u10E3\u10DA\u10D8\u10E1 \u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0',
+      success: '\u10D7\u10E3 \u10D4\u10E1 \u10D4\u10DA. \u10E4\u10DD\u10E1\u10E2\u10D0 \u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D8\u10E0\u10D4\u10D1\u10E3\u10DA\u10D8\u10D0, \u10DB\u10D0\u10DA\u10D4 \u10DB\u10D8\u10D8\u10E6\u10D4\u10D1\u10D7 \u10D0\u10E6\u10D3\u10D2\u10D4\u10DC\u10D8\u10E1 \u10D1\u10DB\u10E3\u10DA\u10E1.',
+      backToLogin: '\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0\u10D6\u10D4 \u10D3\u10D0\u10D1\u10E0\u10E3\u10DC\u10D4\u10D1\u10D0',
+    },
+
+    resetPassword: {
+      title: '\u10DE\u10D0\u10E0\u10DD\u10DA\u10D8\u10E1 \u10E8\u10D4\u10EA\u10D5\u10DA\u10D0',
+      subtitle: '\u10E8\u10D4\u10D8\u10E7\u10D5\u10D0\u10DC\u10D4\u10D7 \u10D0\u10EE\u10D0\u10DA\u10D8 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
+      newPassword: '\u10D0\u10EE\u10D0\u10DA\u10D8 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
+      newPasswordPlaceholder: '\u10E8\u10D4\u10D8\u10E7\u10D5\u10D0\u10DC\u10D4\u10D7 \u10D0\u10EE\u10D0\u10DA\u10D8 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
+      confirmPassword: '\u10D2\u10D0\u10D8\u10DB\u10D4\u10DD\u10E0\u10D4\u10D7 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
+      confirmPasswordPlaceholder: '\u10D2\u10D0\u10D8\u10DB\u10D4\u10DD\u10E0\u10D4\u10D7 \u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
+      submit: '\u10DE\u10D0\u10E0\u10DD\u10DA\u10D8\u10E1 \u10E8\u10D4\u10EA\u10D5\u10DA\u10D0',
+      success: '\u10DE\u10D0\u10E0\u10DD\u10DA\u10D8 \u10EC\u10D0\u10E0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D8\u10D7 \u10E8\u10D4\u10D8\u10EA\u10D5\u10D0\u10DA\u10D0! \u10E8\u10D4\u10D2\u10D8\u10EB\u10DA\u10D8\u10D0\u10D7 \u10E8\u10D4\u10E1\u10D5\u10DA\u10D0.',
+      passwordMismatch: '\u10DE\u10D0\u10E0\u10DD\u10DA\u10D4\u10D1\u10D8 \u10D0\u10E0 \u10D4\u10DB\u10D7\u10EE\u10D5\u10D4\u10D5\u10D0.',
+      invalidLink: '\u10D0\u10E6\u10D3\u10D2\u10D4\u10DC\u10D8\u10E1 \u10D1\u10DB\u10E3\u10DA\u10D8 \u10D0\u10E0\u10D0\u10E1\u10EC\u10DD\u10E0\u10D8\u10D0 \u10D0\u10DC \u10D5\u10D0\u10D3\u10D0 \u10D2\u10D0\u10E1\u10E3\u10DA\u10D8\u10D0.',
+      goToLogin: '\u10E8\u10D4\u10E1\u10D5\u10DA\u10D0\u10D6\u10D4 \u10D2\u10D0\u10D3\u10D0\u10E1\u10D5\u10DA\u10D0',
     },
 
     // ===== REGISTER =====
@@ -442,6 +467,14 @@ const ka: TranslationDict = {
       sectionMap: 'რუკაზე ხილვადობა',
       sectionPassword: 'პაროლი',
       sectionAccount: 'ანგარიში',
+      dangerZone: 'საშიში ზონა',
+      deleteAccountBtn: 'ანგარიშის წაშლა',
+      deleteAccountDesc: 'სამუდამოდ წაშალეთ თქვენი ანგარიში და ყველა დაკავშირებული მონაცემი. ეს მოქმედება ვერ გაუქმდება.',
+      deleteAccountTitle: 'ანგარიშის წაშლა',
+      deleteAccountWarning: 'ეს სამუდამოდ წაშლის თქვენს ანგარიშს, ანონიმურს გახდის თქვენს პირად მონაცემებს და გამოგიყვანთ ყველა სესიიდან. თქვენი ჯავშნები და მიმოხილვები დარჩება, მაგრამ აღარ იქნება თქვენს ვინაობასთან დაკავშირებული.',
+      deleteAccountPasswordLabel: 'შეიყვანეთ პაროლი დასადასტურებლად',
+      deleteAccountPasswordPlaceholder: 'თქვენი მიმდინარე პაროლი',
+      deleteAccountConfirm: 'ანგარიშის წაშლა',
     },
 
     // ===== FAVORITES =====
@@ -1066,6 +1099,13 @@ const ka: TranslationDict = {
       noTransactions: 'ტრანზაქციები ჯერ არ გაქვთ',
       purchaseSuccess: 'კრედიტები წარმატებით შეიძინეთ!',
       unlockSuccess: 'სამუშაო წარმატებით გაიხსნა!',
+    },
+
+    cookie: {
+      message: 'ჩვენ ვიყენებთ მხოლოდ აუცილებელ ქუქიებს, რომ დარჩეთ სისტემაში და პლატფორმა გამართულად იმუშაოს. თვალთვალის ან სარეკლამო ქუქიები არ გამოიყენება.',
+      accept: 'მიღება',
+      decline: 'უარყოფა',
+      learnMore: 'კონფიდენციალურობა',
     },
 };
 

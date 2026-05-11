@@ -1,22 +1,21 @@
+using MailKit.Net.Smtp;
+using MailKit.Security;
+using MimeKit;
+
 namespace CraftNow.API.Infrastructure.Email;
 
 /// <summary>
-/// SMTP implementation of <see cref="IEmailSender"/>. Stub.
+/// SMTP implementation of <see cref="IEmailSender"/> using MailKit + Brevo relay.
 ///
-/// Activate with config:
+/// Activate with config (user-secrets or env vars):
 ///   Email__Provider=Smtp
-///   Email__FromAddress=no-reply@craftnow.ge
+///   Email__FromAddress=craftnow.api@gmail.com
 ///   Email__FromName=CraftNow
-///   Email__Smtp__Host=smtp-relay.brevo.com   (or Azure Communication Services, SendGrid, etc.)
+///   Email__Smtp__Host=smtp-relay.brevo.com
 ///   Email__Smtp__Port=587
-///   Email__Smtp__Username=...
-///   Email__Smtp__Password=...
+///   Email__Smtp__Username=craftnow.api@gmail.com
+///   Email__Smtp__Password=xsmtpsib-...
 ///   Email__Smtp__UseStartTls=true
-///
-/// To finish the implementation:
-///   1. Add NuGet:  dotnet add package MailKit
-///   2. Connect with <c>SmtpClient</c>, <c>ConnectAsync</c>, <c>AuthenticateAsync</c>, <c>SendAsync</c>.
-///   3. Build the <c>MimeMessage</c> from <see cref="EmailMessage"/>.
 /// </summary>
 public sealed class SmtpEmailSender : IEmailSender
 {
@@ -34,14 +33,51 @@ public sealed class SmtpEmailSender : IEmailSender
             throw new InvalidOperationException("Email__FromAddress is required when Email__Provider=Smtp.");
     }
 
-    public Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
+    public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
-        // TODO(smtp): wire MailKit here; until then, no-op so the flow still works in dev.
-        _logger.LogWarning(
-            "SmtpEmailSender is a stub; install MailKit and finish the implementation. " +
-            "Would send to {To} subject={Subject}.",
-            message.ToAddress, message.Subject);
-        return Task.CompletedTask;
+        var mime = new MimeMessage();
+        mime.From.Add(new MailboxAddress(_options.FromName ?? "CraftNow", _options.FromAddress));
+        mime.To.Add(new MailboxAddress(message.ToName, message.ToAddress));
+        mime.Subject = message.Subject;
+
+        var builder = new BodyBuilder();
+        if (!string.IsNullOrWhiteSpace(message.HtmlBody))
+            builder.HtmlBody = message.HtmlBody;
+        if (!string.IsNullOrWhiteSpace(message.TextBody))
+            builder.TextBody = message.TextBody;
+        mime.Body = builder.ToMessageBody();
+
+        using var client = new SmtpClient();
+        try
+        {
+            var socketOptions = _options.UseStartTls
+                ? SecureSocketOptions.StartTls
+                : SecureSocketOptions.Auto;
+
+            await client.ConnectAsync(_options.Host, _options.Port, socketOptions, cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(_options.Username))
+                await client.AuthenticateAsync(_options.Username, _options.Password, cancellationToken);
+
+            await client.SendAsync(mime, cancellationToken);
+
+            _logger.LogInformation(
+                "Email sent to {To} subject={Subject} template={Template}",
+                message.ToAddress, message.Subject, message.Template ?? "(none)");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(
+                ex,
+                "Failed to send email to {To} subject={Subject} via {Host}:{Port}",
+                message.ToAddress, message.Subject, _options.Host, _options.Port);
+            throw;
+        }
+        finally
+        {
+            if (client.IsConnected)
+                await client.DisconnectAsync(true, cancellationToken);
+        }
     }
 }
 

@@ -7,15 +7,34 @@ export default function NotFound() {
   const { t } = useLanguage();
 
   return (
-    <div className="min-h-screen page-glow flex items-center justify-center px-4">
-      <div className="glass p-12 rounded-2xl text-center max-w-md w-full">
-        <h1 className="text-8xl font-extrabold gradient-text mb-4">{t('notFound.title')}</h1>
-        <p className="text-xl text-slate-400 mb-8">
+    <div
+      className="min-h-screen flex items-center justify-center px-4 py-16"
+      style={{ background: 'var(--paper)' }}
+    >
+      <div
+        className="max-w-md w-full text-center p-10 rounded-[14px]"
+        style={{ border: '1px solid var(--line-soft)', background: 'var(--paper-warm)' }}
+      >
+        <p
+          className="font-mono uppercase mb-2"
+          style={{ fontSize: 11, letterSpacing: '0.12em', opacity: 0.55 }}
+        >
+          404
+        </p>
+        <h1
+          className="serif font-normal mb-4"
+          style={{ fontSize: 'clamp(28px, 5vw, 40px)', lineHeight: 1.1, letterSpacing: '-0.02em' }}
+        >
+          {t('notFound.title')}
+        </h1>
+        <p className="text-sm mb-8" style={{ color: 'var(--muted)' }}>
           {t('notFound.message')}
         </p>
+
         <Link
           href="/"
-          className="inline-flex items-center justify-center gap-2 px-7 py-3.5 text-base font-bold rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 text-navy-900 hover:shadow-lg hover:shadow-amber-500/25 hover:scale-[1.02] transition-all duration-300"
+          className="btn btn-primary inline-block"
+          style={{ padding: '10px 24px', fontSize: 14 }}
         >
           {t('notFound.goHome')}
         </Link>

@@ -91,7 +91,32 @@ const en: TranslationDict = {
       passwordPlaceholder: 'Enter your password',
       submit: 'Login',
       noAccount: "Don't have an account?",
+      forgotPassword: 'Forgot password?',
       loginFailed: 'Login failed',
+    },
+
+    forgotPassword: {
+      title: 'Forgot Password',
+      subtitle: 'Enter your email and we will send you a reset link',
+      email: 'Email',
+      emailPlaceholder: 'your@email.com',
+      submit: 'Send Reset Link',
+      success: 'If this email is registered, you will receive a reset link shortly.',
+      backToLogin: 'Back to Login',
+    },
+
+    resetPassword: {
+      title: 'Reset Password',
+      subtitle: 'Enter your new password',
+      newPassword: 'New Password',
+      newPasswordPlaceholder: 'Enter new password',
+      confirmPassword: 'Confirm Password',
+      confirmPasswordPlaceholder: 'Repeat new password',
+      submit: 'Reset Password',
+      success: 'Password reset successfully! You can now log in.',
+      passwordMismatch: 'Passwords do not match.',
+      invalidLink: 'This reset link is invalid or has expired.',
+      goToLogin: 'Go to Login',
     },
 
     register: {
@@ -428,6 +453,14 @@ const en: TranslationDict = {
       sectionMap: 'Map visibility',
       sectionPassword: 'Password',
       sectionAccount: 'Account',
+      dangerZone: 'Danger Zone',
+      deleteAccountBtn: 'Delete my account',
+      deleteAccountDesc: 'Permanently delete your account and all associated data. This action cannot be undone.',
+      deleteAccountTitle: 'Delete Account',
+      deleteAccountWarning: 'This will permanently delete your account, anonymize your personal data, and log you out of all sessions. Your bookings and reviews will remain but will no longer be linked to your identity.',
+      deleteAccountPasswordLabel: 'Enter your password to confirm',
+      deleteAccountPasswordPlaceholder: 'Your current password',
+      deleteAccountConfirm: 'Delete my account',
     },
 
     favorites: {
@@ -1046,6 +1079,13 @@ const en: TranslationDict = {
       noTransactions: 'No transactions yet',
       purchaseSuccess: 'Credits purchased successfully!',
       unlockSuccess: 'Job unlocked successfully!',
+    },
+
+    cookie: {
+      message: 'We use essential cookies to keep you logged in and make the platform work. No tracking or advertising cookies are used.',
+      accept: 'Accept',
+      decline: 'Decline',
+      learnMore: 'Privacy policy',
     },
 };
 

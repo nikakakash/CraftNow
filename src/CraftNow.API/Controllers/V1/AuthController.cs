@@ -130,6 +130,26 @@ public class AuthController : ControllerBase
         }
     }
 
+    [Authorize]
+    [HttpPost("delete-account")]
+    public async Task<ActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
+    {
+        try
+        {
+            var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            await _authService.DeleteAccountAsync(userId, request.Password);
+            return Ok(new { message = "Account deleted successfully." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { error = ex.Message });
+        }
+    }
+
     private string? GetClientIp()
         => HttpContext?.Connection?.RemoteIpAddress?.ToString();
 

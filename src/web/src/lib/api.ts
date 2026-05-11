@@ -431,6 +431,21 @@ export const api = {
         method: "POST",
         body: JSON.stringify(data),
       }),
+    forgotPassword: (email: string) =>
+      apiFetch<{ message: string }>("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }),
+    resetPassword: (data: { email: string; token: string; newPassword: string }) =>
+      apiFetch<{ message: string }>("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify(data),
+      }),
+    deleteAccount: (password: string) =>
+      apiFetch<{ message: string }>("/auth/delete-account", {
+        method: "POST",
+        body: JSON.stringify({ password }),
+      }),
   },
 
   craftsmen: {
@@ -694,5 +709,13 @@ export const api = {
       }),
     unlock: (jobId: string) =>
       apiFetch<UnlockJobResponse>(`/credits/unlock/${jobId}`, { method: 'POST' }),
+  },
+
+  contact: {
+    submit: (data: { name: string; email: string; message: string }) =>
+      apiFetch<{ success: boolean }>('/contact', {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }),
   },
 };

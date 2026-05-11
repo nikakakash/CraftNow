@@ -16,6 +16,7 @@ import { FooterCn } from "@/components/layout/FooterCn";
 import { GlobalErrorListeners } from "@/components/layout/GlobalErrorListeners";
 import { ServiceWorkerRegistrar } from "@/components/layout/ServiceWorkerRegistrar";
 import { EmailCaptureGate } from "@/components/auth/EmailCaptureGate";
+import { CookieConsent } from "@/components/layout/CookieConsent";
 import { cn } from "@/lib/utils";
 import "./globals.css";
 
@@ -155,6 +156,7 @@ export default function RootLayout({
                       interacting with the app until they supply an email.
                       No-ops for new signups and for unauthenticated visitors. */}
                   <EmailCaptureGate />
+                  <CookieConsent />
                 </PresenceProvider>
               </ChatProvider>
             </AuthProvider>

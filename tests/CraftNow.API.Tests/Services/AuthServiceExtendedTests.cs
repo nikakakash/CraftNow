@@ -250,6 +250,72 @@ public class AuthServiceExtendedTests
             .WithMessage("*Update failed*");
     }
 
+    // --- DeleteAccountAsync Tests ---
+
+    [Fact]
+    public async Task DeleteAccountAsync_ValidPassword_SoftDeletesAndAnonymizes()
+    {
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.CheckPasswordAsync(user, "CorrectPassword!")).ReturnsAsync(true);
+        _userManagerMock.Setup(x => x.GetRolesAsync(user)).ReturnsAsync(new List<string> { "Customer" });
+        _userManagerMock.Setup(x => x.NormalizeEmail(It.IsAny<string>())).Returns((string e) => e.ToUpperInvariant());
+        _userManagerMock.Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>())).ReturnsAsync(IdentityResult.Success);
+
+        await _sut.DeleteAccountAsync(user.Id, "CorrectPassword!");
+
+        user.IsDeleted.Should().BeTrue();
+        user.DeletedAt.Should().NotBeNull();
+        user.FirstName.Should().Be("Deleted");
+        user.LastName.Should().Be("User");
+        user.Email.Should().Contain("craftnow.invalid");
+        user.PhoneNumber.Should().BeNull();
+        user.Bio.Should().BeNull();
+        user.ProfilePhotoUrl.Should().BeNull();
+        user.PortfolioUrls.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_WrongPassword_ThrowsInvalidOperationException()
+    {
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.CheckPasswordAsync(user, "WrongPassword!")).ReturnsAsync(false);
+
+        var act = () => _sut.DeleteAccountAsync(user.Id, "WrongPassword!");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Incorrect password*");
+        user.IsDeleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_UserNotFound_ThrowsKeyNotFoundException()
+    {
+        var userId = Guid.NewGuid();
+        _userManagerMock.Setup(x => x.FindByIdAsync(userId.ToString())).ReturnsAsync((ApplicationUser?)null);
+
+        var act = () => _sut.DeleteAccountAsync(userId, "AnyPassword!");
+
+        await act.Should().ThrowAsync<KeyNotFoundException>()
+            .WithMessage("*User not found*");
+    }
+
+    [Fact]
+    public async Task DeleteAccountAsync_AdminAccount_ThrowsInvalidOperationException()
+    {
+        var user = CreateTestUser();
+        _userManagerMock.Setup(x => x.FindByIdAsync(user.Id.ToString())).ReturnsAsync(user);
+        _userManagerMock.Setup(x => x.CheckPasswordAsync(user, "CorrectPassword!")).ReturnsAsync(true);
+        _userManagerMock.Setup(x => x.GetRolesAsync(user)).ReturnsAsync(new List<string> { "Admin" });
+
+        var act = () => _sut.DeleteAccountAsync(user.Id, "CorrectPassword!");
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Admin accounts cannot be self-deleted*");
+        user.IsDeleted.Should().BeFalse();
+    }
+
     // --- ChangePasswordAsync Tests ---
 
     // 5
