@@ -310,6 +310,15 @@ public class AuthServiceTests
             .Contain(c => c.Type == "ssv" && c.Value == (capturedStamp ?? ""));
     }
 
+    [Fact]
+    public async Task RegisterAsync_AdminRole_ThrowsInvalidOperationException()
+    {
+        var request = CreateRegisterRequest(role: UserRole.Admin);
+        var act = () => _sut.RegisterAsync(request);
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Cannot self-register as Admin*");
+    }
+
     // --- Login Tests ---
 
     [Fact]

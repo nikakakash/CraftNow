@@ -27,7 +27,7 @@ public class ReviewsControllerTests
         // Arrange
         var craftsmanId = Guid.NewGuid();
         var request = new CreateReviewRequest { Rating = 5, Comment = "Excellent work!" };
-        _reviewServiceMock.Setup(s => s.CreateReviewAsync(_userId, craftsmanId, request))
+        _reviewServiceMock.Setup(s => s.CreateReviewAsync(_userId, craftsmanId, request, It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         // Act
@@ -44,7 +44,7 @@ public class ReviewsControllerTests
         // Arrange
         var craftsmanId = Guid.NewGuid();
         var request = new CreateReviewRequest { Rating = 3, Comment = "Average" };
-        _reviewServiceMock.Setup(s => s.CreateReviewAsync(_userId, craftsmanId, request))
+        _reviewServiceMock.Setup(s => s.CreateReviewAsync(_userId, craftsmanId, request, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("Cannot review this craftsman"));
 
         // Act
@@ -60,14 +60,14 @@ public class ReviewsControllerTests
         // Arrange
         var craftsmanId = Guid.NewGuid();
         var request = new CreateReviewRequest { Rating = 4, Comment = "Good job" };
-        _reviewServiceMock.Setup(s => s.CreateReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateReviewRequest>()))
+        _reviewServiceMock.Setup(s => s.CreateReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateReviewRequest>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         // Act
         await _controller.CreateReview(craftsmanId, request);
 
         // Assert
-        _reviewServiceMock.Verify(s => s.CreateReviewAsync(_userId, craftsmanId, request), Times.Once);
+        _reviewServiceMock.Verify(s => s.CreateReviewAsync(_userId, craftsmanId, request, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class ReviewsControllerTests
         // Arrange
         var craftsmanId = Guid.NewGuid();
         var request = new CreateReviewRequest { Rating = 5, Comment = "Great" };
-        _reviewServiceMock.Setup(s => s.CreateReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateReviewRequest>()))
+        _reviewServiceMock.Setup(s => s.CreateReviewAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateReviewRequest>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
 
         // Act
@@ -84,6 +84,6 @@ public class ReviewsControllerTests
 
         // Assert
         _reviewServiceMock.Verify(
-            s => s.CreateReviewAsync(It.IsAny<Guid>(), craftsmanId, It.IsAny<CreateReviewRequest>()), Times.Once);
+            s => s.CreateReviewAsync(It.IsAny<Guid>(), craftsmanId, It.IsAny<CreateReviewRequest>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -19,7 +19,7 @@ public class RefreshTokenService : IRefreshTokenService
     private int LifetimeDays =>
         int.TryParse(_config["Jwt:RefreshTokenDays"], out var d) && d > 0 ? d : 30;
 
-    public async Task<IssuedRefreshToken> IssueAsync(Guid userId, string? ip, string? userAgent)
+    public async Task<IssuedRefreshToken> IssueAsync(Guid userId, string? ip, string? userAgent, CancellationToken ct = default)
     {
         var raw = GenerateRawToken();
         var hash = Hash(raw);
@@ -34,18 +34,18 @@ public class RefreshTokenService : IRefreshTokenService
             UserAgent = Truncate(userAgent, 256)
         });
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
         return new IssuedRefreshToken(raw, expiresAt);
     }
 
-    public async Task<(ApplicationUser User, IssuedRefreshToken NewToken)?> RotateAsync(string rawToken, string? ip, string? userAgent)
+    public async Task<(ApplicationUser User, IssuedRefreshToken NewToken)?> RotateAsync(string rawToken, string? ip, string? userAgent, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken)) return null;
 
         var hash = Hash(rawToken);
         var existing = await _db.RefreshTokens
             .Include(t => t.User)
-            .FirstOrDefaultAsync(t => t.TokenHash == hash);
+            .FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
 
         if (existing is null || existing.User is null) return null;
         if (!existing.IsActive) return null;
@@ -70,7 +70,7 @@ public class RefreshTokenService : IRefreshTokenService
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -88,31 +88,31 @@ public class RefreshTokenService : IRefreshTokenService
         return (existing.User, new IssuedRefreshToken(newRaw, newExpires));
     }
 
-    public async Task RevokeAsync(string rawToken)
+    public async Task RevokeAsync(string rawToken, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(rawToken)) return;
 
         var hash = Hash(rawToken);
-        var existing = await _db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash);
+        var existing = await _db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
         if (existing is null || existing.RevokedAt is not null) return;
 
         existing.RevokedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
     }
 
-    public async Task RevokeAllForUserAsync(Guid userId)
+    public async Task RevokeAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var active = await _db.RefreshTokens
             .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ToListAsync();
+            .ToListAsync(ct);
 
         if (active.Count == 0) return;
 
         foreach (var t in active)
             t.RevokedAt = now;
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
     }
 
     private static string GenerateRawToken()

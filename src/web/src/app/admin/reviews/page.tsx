@@ -3,10 +3,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
+import type { AdminReviewDto, PaginatedResponse } from '@/lib/types';
 
 export default function AdminReviewsPage() {
   const { t } = useLanguage();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<PaginatedResponse<AdminReviewDto> | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const pageSize = 15;
@@ -71,7 +72,7 @@ export default function AdminReviewsPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((review: any) => (
+                {data.items.map((review: AdminReviewDto) => (
                   <tr
                     key={review.id}
                     className="border-b border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors"

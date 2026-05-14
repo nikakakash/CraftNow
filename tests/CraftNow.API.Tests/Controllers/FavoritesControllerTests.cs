@@ -26,7 +26,7 @@ public class FavoritesControllerTests
     {
         // Arrange
         var craftsmanId = Guid.NewGuid();
-        _favoriteService.Setup(s => s.ToggleFavoriteAsync(_userId, craftsmanId)).ReturnsAsync(true);
+        _favoriteService.Setup(s => s.ToggleFavoriteAsync(_userId, craftsmanId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
         var result = await _controller.ToggleFavorite(craftsmanId);
@@ -44,7 +44,7 @@ public class FavoritesControllerTests
             new() { Id = Guid.NewGuid(), FullName = "John Craftsman" },
             new() { Id = Guid.NewGuid(), FullName = "Jane Craftsman" }
         };
-        _favoriteService.Setup(s => s.GetFavoritesAsync(_userId)).ReturnsAsync(favorites);
+        _favoriteService.Setup(s => s.GetFavoritesAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(favorites);
 
         // Act
         var result = await _controller.GetFavorites();
@@ -60,12 +60,12 @@ public class FavoritesControllerTests
     {
         // Arrange
         var craftsmanId = Guid.NewGuid();
-        _favoriteService.Setup(s => s.ToggleFavoriteAsync(It.IsAny<Guid>(), It.IsAny<Guid>())).ReturnsAsync(true);
+        _favoriteService.Setup(s => s.ToggleFavoriteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
         // Act
         await _controller.ToggleFavorite(craftsmanId);
 
         // Assert
-        _favoriteService.Verify(s => s.ToggleFavoriteAsync(_userId, craftsmanId), Times.Once);
+        _favoriteService.Verify(s => s.ToggleFavoriteAsync(_userId, craftsmanId, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

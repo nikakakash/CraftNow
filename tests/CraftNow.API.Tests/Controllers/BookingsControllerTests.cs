@@ -41,7 +41,7 @@ public class BookingsControllerTests
             Description = request.Description,
             Status = BookingStatus.Pending
         };
-        _bookingServiceMock.Setup(s => s.CreateBookingAsync(_userId, request)).ReturnsAsync(bookingDto);
+        _bookingServiceMock.Setup(s => s.CreateBookingAsync(_userId, request, It.IsAny<CancellationToken>())).ReturnsAsync(bookingDto);
 
         // Act
         var result = await _controller.CreateBooking(request);
@@ -63,8 +63,8 @@ public class BookingsControllerTests
             Description = "Install outlet",
             PreferredDate = DateTime.UtcNow.AddDays(1)
         };
-        _bookingServiceMock.Setup(s => s.CreateBookingAsync(_userId, request))
-            .ThrowsAsync(new Exception("Craftsman not available"));
+        _bookingServiceMock.Setup(s => s.CreateBookingAsync(_userId, request, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Craftsman not available"));
 
         // Act
         var result = await _controller.CreateBooking(request);
@@ -84,14 +84,14 @@ public class BookingsControllerTests
             Description = "Fix sink",
             PreferredDate = DateTime.UtcNow.AddDays(2)
         };
-        _bookingServiceMock.Setup(s => s.CreateBookingAsync(It.IsAny<Guid>(), It.IsAny<CreateBookingRequest>()))
+        _bookingServiceMock.Setup(s => s.CreateBookingAsync(It.IsAny<Guid>(), It.IsAny<CreateBookingRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BookingDto { Id = Guid.NewGuid() });
 
         // Act
         await _controller.CreateBooking(request);
 
         // Assert
-        _bookingServiceMock.Verify(s => s.CreateBookingAsync(_userId, request), Times.Once);
+        _bookingServiceMock.Verify(s => s.CreateBookingAsync(_userId, request, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public class BookingsControllerTests
         // Arrange
         var bookingId = Guid.NewGuid();
         var bookingDto = new BookingDto { Id = bookingId, Description = "Test booking" };
-        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId)).ReturnsAsync(bookingDto);
+        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(bookingDto);
 
         // Act
         var result = await _controller.GetBooking(bookingId);
@@ -115,7 +115,7 @@ public class BookingsControllerTests
     {
         // Arrange
         var bookingId = Guid.NewGuid();
-        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId))
+        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((BookingDto?)null);
 
         // Act
@@ -134,7 +134,7 @@ public class BookingsControllerTests
             new() { Id = Guid.NewGuid(), CustomerId = _userId },
             new() { Id = Guid.NewGuid(), CustomerId = _userId }
         };
-        _bookingServiceMock.Setup(s => s.GetBookingsForUserAsync(_userId)).ReturnsAsync(bookings);
+        _bookingServiceMock.Setup(s => s.GetBookingsForUserAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(bookings);
 
         // Act
         var result = await _controller.GetMyBookings();
@@ -152,7 +152,7 @@ public class BookingsControllerTests
         var bookingId = Guid.NewGuid();
         var request = new UpdateBookingStatusRequest { Status = BookingStatus.Accepted };
         var updatedBooking = new BookingDto { Id = bookingId, Status = BookingStatus.Accepted };
-        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status))
+        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status, It.IsAny<CancellationToken>()))
             .ReturnsAsync(updatedBooking);
 
         // Act
@@ -169,7 +169,7 @@ public class BookingsControllerTests
         // Arrange
         var bookingId = Guid.NewGuid();
         var request = new UpdateBookingStatusRequest { Status = BookingStatus.Accepted };
-        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status))
+        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new KeyNotFoundException("Booking not found"));
 
         // Act
@@ -185,7 +185,7 @@ public class BookingsControllerTests
         // Arrange
         var bookingId = Guid.NewGuid();
         var request = new UpdateBookingStatusRequest { Status = BookingStatus.Accepted };
-        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status))
+        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException());
 
         // Act
@@ -201,7 +201,7 @@ public class BookingsControllerTests
         // Arrange
         var bookingId = Guid.NewGuid();
         var request = new UpdateBookingStatusRequest { Status = BookingStatus.Completed };
-        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<BookingStatus>()))
+        _bookingServiceMock.Setup(s => s.UpdateBookingStatusAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<BookingStatus>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new BookingDto { Id = bookingId });
 
         // Act
@@ -209,6 +209,6 @@ public class BookingsControllerTests
 
         // Assert
         _bookingServiceMock.Verify(
-            s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status), Times.Once);
+            s => s.UpdateBookingStatusAsync(bookingId, _userId, request.Status, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

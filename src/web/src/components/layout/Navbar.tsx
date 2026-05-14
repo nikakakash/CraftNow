@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
@@ -40,13 +40,25 @@ export function Navbar() {
   const isCraftsman = user?.role === UserRole.Craftsman;
 
   // Fetch credit balance for craftsmen
-  useEffect(() => {
+  const fetchBalance = useCallback(() => {
     if (!isCraftsman) return;
     api.credits.balance().then((b) => {
       setCreditBalance(b.balance);
       setFreeStage(!!b.freeStage);
     }).catch(() => {});
   }, [isCraftsman]);
+
+  useEffect(() => {
+    fetchBalance();
+  }, [fetchBalance]);
+
+  // Refresh balance when credits are purchased or spent elsewhere
+  useEffect(() => {
+    if (!isCraftsman) return;
+    const handler = () => fetchBalance();
+    window.addEventListener('credits-updated', handler);
+    return () => window.removeEventListener('credits-updated', handler);
+  }, [isCraftsman, fetchBalance]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);

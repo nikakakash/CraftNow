@@ -18,7 +18,7 @@ public class BookingService : IBookingService
         _notifications = notifications;
     }
 
-    public async Task<BookingDto> CreateBookingAsync(Guid customerId, CreateBookingRequest request)
+    public async Task<BookingDto> CreateBookingAsync(Guid customerId, CreateBookingRequest request, CancellationToken ct = default)
     {
         // H5 role guards: verify the target before inserting the row. Without
         // these the Booking table can end up with (a) CustomerId == CraftsmanId,
@@ -29,7 +29,7 @@ public class BookingService : IBookingService
 
         var craftsman = await _db.Users
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == request.CraftsmanId)
+            .FirstOrDefaultAsync(u => u.Id == request.CraftsmanId, ct)
             ?? throw new KeyNotFoundException("Craftsman not found.");
 
         if (craftsman.Role != UserRole.Craftsman)
@@ -55,7 +55,7 @@ public class BookingService : IBookingService
         };
 
         _db.Bookings.Add(booking);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         // H7: craftsman lands on /dashboard?tab=orders&highlight={id}. The old
         // `#booking-{id}` hash anchor pointed at nothing (dashboard doesn't
@@ -71,40 +71,43 @@ public class BookingService : IBookingService
             alsoEmail: true,
             emailSubject: "New booking request on CraftNow");
 
-        return await GetBookingByIdAsync(booking.Id)
+        return await GetBookingByIdAsync(booking.Id, ct: ct)
                ?? throw new InvalidOperationException("Failed to create booking.");
     }
 
-    public async Task<BookingDto?> GetBookingByIdAsync(Guid id)
+    public async Task<BookingDto?> GetBookingByIdAsync(Guid id, Guid? viewerId = null, CancellationToken ct = default)
     {
         var b = await _db.Bookings
             .Include(x => x.Customer)
             .Include(x => x.Craftsman)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (b is null) return null;
+
+        if (viewerId.HasValue && b.CustomerId != viewerId && b.CraftsmanId != viewerId)
+            return null;
 
         return MapToDto(b);
     }
 
-    public async Task<List<BookingDto>> GetBookingsForUserAsync(Guid userId)
+    public async Task<List<BookingDto>> GetBookingsForUserAsync(Guid userId, CancellationToken ct = default)
     {
         var bookings = await _db.Bookings
             .Include(x => x.Customer)
             .Include(x => x.Craftsman)
             .Where(x => x.CustomerId == userId || x.CraftsmanId == userId)
             .OrderByDescending(x => x.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
 
         return bookings.Select(MapToDto).ToList();
     }
 
-    public async Task<BookingDto> UpdateBookingStatusAsync(Guid bookingId, Guid craftsmanId, BookingStatus status)
+    public async Task<BookingDto> UpdateBookingStatusAsync(Guid bookingId, Guid craftsmanId, BookingStatus status, CancellationToken ct = default)
     {
         var booking = await _db.Bookings
             .Include(x => x.Customer)
             .Include(x => x.Craftsman)
-            .FirstOrDefaultAsync(x => x.Id == bookingId)
+            .FirstOrDefaultAsync(x => x.Id == bookingId, ct)
             ?? throw new KeyNotFoundException("Booking not found.");
 
         if (booking.CraftsmanId != craftsmanId)
@@ -119,7 +122,7 @@ public class BookingService : IBookingService
 
         booking.Status = status;
         booking.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         var (title, type) = status switch
         {

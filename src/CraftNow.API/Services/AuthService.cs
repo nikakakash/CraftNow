@@ -46,8 +46,11 @@ public class AuthService : IAuthService
         _geocoder = geocoder;
     }
 
-    public async Task<AuthResponse> RegisterAsync(RegisterRequest request, string? ip = null, string? userAgent = null)
+    public async Task<AuthResponse> RegisterAsync(RegisterRequest request, string? ip = null, string? userAgent = null, CancellationToken ct = default)
     {
+        if (request.Role == UserRole.Admin)
+            throw new InvalidOperationException("Cannot self-register as Admin.");
+
         var user = new ApplicationUser
         {
             UserName = request.PhoneNumber,
@@ -69,10 +72,10 @@ public class AuthService : IAuthService
 
         await _userManager.AddToRoleAsync(user, request.Role.ToString());
 
-        return await BuildAuthResponseAsync(user, ip, userAgent);
+        return await BuildAuthResponseAsync(user, ip, userAgent, ct);
     }
 
-    public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip = null, string? userAgent = null)
+    public async Task<AuthResponse> LoginAsync(LoginRequest request, string? ip = null, string? userAgent = null, CancellationToken ct = default)
     {
         var user = await _userManager.FindByNameAsync(request.PhoneOrEmail)
                    ?? await _userManager.FindByEmailAsync(request.PhoneOrEmail);
@@ -83,12 +86,12 @@ public class AuthService : IAuthService
         if (user.IsBanned)
             throw new UnauthorizedAccessException("Your account has been suspended.");
 
-        return await BuildAuthResponseAsync(user, ip, userAgent);
+        return await BuildAuthResponseAsync(user, ip, userAgent, ct);
     }
 
-    public async Task<AuthResponse?> RefreshAsync(string refreshToken, string? ip = null, string? userAgent = null)
+    public async Task<AuthResponse?> RefreshAsync(string refreshToken, string? ip = null, string? userAgent = null, CancellationToken ct = default)
     {
-        var result = await _refreshTokens.RotateAsync(refreshToken, ip, userAgent);
+        var result = await _refreshTokens.RotateAsync(refreshToken, ip, userAgent, ct);
         if (result is null) return null;
 
         var (user, newToken) = result.Value;
@@ -106,10 +109,10 @@ public class AuthService : IAuthService
         };
     }
 
-    public Task LogoutAsync(string refreshToken)
-        => _refreshTokens.RevokeAsync(refreshToken);
+    public Task LogoutAsync(string refreshToken, CancellationToken ct = default)
+        => _refreshTokens.RevokeAsync(refreshToken, ct);
 
-    public async Task RequestPasswordResetAsync(string email)
+    public async Task RequestPasswordResetAsync(string email, CancellationToken ct = default)
     {
         // Intentionally opaque: we do the work if the user exists, but never reveal
         // to the caller whether the address is registered (prevents user enumeration).
@@ -147,7 +150,7 @@ public class AuthService : IAuthService
                 HtmlBody = html,
                 TextBody = text,
                 Template = "password-reset"
-            });
+            }, ct);
         }
         catch
         {
@@ -155,7 +158,7 @@ public class AuthService : IAuthService
         }
     }
 
-    public async Task<bool> ResetPasswordAsync(string email, string token, string newPassword)
+    public async Task<bool> ResetPasswordAsync(string email, string token, string newPassword, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
             return false;
@@ -167,12 +170,12 @@ public class AuthService : IAuthService
         if (!result.Succeeded) return false;
 
         // Security: invalidate every outstanding refresh token so stolen sessions are cut.
-        await _refreshTokens.RevokeAllForUserAsync(user.Id);
+        await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
 
         return true;
     }
 
-    public async Task UpdateProfileAsync(Guid userId, UpdateProfileRequest request)
+    public async Task UpdateProfileAsync(Guid userId, UpdateProfileRequest request, CancellationToken ct = default)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString())
             ?? throw new KeyNotFoundException("User not found.");
@@ -223,7 +226,7 @@ public class AuthService : IAuthService
             }
             else
             {
-                var coords = await _geocoder.GeocodeAsync(query);
+                var coords = await _geocoder.GeocodeAsync(query, ct);
                 user.ServiceLatitude = coords?.Latitude;
                 user.ServiceLongitude = coords?.Longitude;
             }
@@ -261,7 +264,7 @@ public class AuthService : IAuthService
         }
     }
 
-    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request)
+    public async Task ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken ct = default)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString())
             ?? throw new KeyNotFoundException("User not found.");
@@ -276,10 +279,10 @@ public class AuthService : IAuthService
         // Security best practice: invalidate every outstanding session on password change.
         user.MustChangePassword = false;
         await _userManager.UpdateAsync(user);
-        await _refreshTokens.RevokeAllForUserAsync(user.Id);
+        await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
     }
 
-    public async Task DeleteAccountAsync(Guid userId, string password)
+    public async Task DeleteAccountAsync(Guid userId, string password, CancellationToken ct = default)
     {
         var user = await _userManager.FindByIdAsync(userId.ToString())
             ?? throw new KeyNotFoundException("User not found.");
@@ -319,16 +322,16 @@ public class AuthService : IAuthService
         // Kill every session — access tokens die on next request (ssv mismatch
         // after the SecurityStamp bump from UpdateAsync), refresh tokens are
         // explicitly revoked.
-        await _refreshTokens.RevokeAllForUserAsync(user.Id);
+        await _refreshTokens.RevokeAllForUserAsync(user.Id, ct);
     }
 
-    private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user, string? ip, string? userAgent)
+    private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user, string? ip, string? userAgent, CancellationToken ct = default)
     {
         var roles = await _userManager.GetRolesAsync(user);
         var expiresMinutes = AccessTokenMinutes();
         var accessToken = GenerateJwtToken(user, roles, expiresMinutes);
 
-        var issued = await _refreshTokens.IssueAsync(user.Id, ip, userAgent);
+        var issued = await _refreshTokens.IssueAsync(user.Id, ip, userAgent, ct);
 
         return new AuthResponse
         {
@@ -363,6 +366,10 @@ public class AuthService : IAuthService
             // Drop expired stamps first — keeps the queue tight and lets the
             // dict entry be garbage-collected for emails that go quiet.
             while (queue.Count > 0 && queue.Peek() < cutoff) queue.Dequeue();
+            // M3: remove the dict entry entirely when the queue drains so
+            // emails that go quiet don't leak memory indefinitely.
+            if (queue.Count == 0)
+                _resetHits.TryRemove(key, out _);
             if (queue.Count >= ResetMaxPerWindow) return false;
             queue.Enqueue(now);
             return true;

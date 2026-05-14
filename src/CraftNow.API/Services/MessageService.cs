@@ -14,48 +14,30 @@ public class MessageService : IMessageService
         _db = db;
     }
 
-    public async Task<List<ConversationDto>> GetConversationsAsync(Guid userId)
+    public async Task<List<ConversationDto>> GetConversationsAsync(Guid userId, CancellationToken ct = default)
     {
-        var conversations = await _db.Conversations
-            .Include(c => c.User1)
-            .Include(c => c.User2)
+        var result = await _db.Conversations
             .Where(c => c.User1Id == userId || c.User2Id == userId)
             .OrderByDescending(c => c.LastMessageAt)
-            .ToListAsync();
-
-        var result = new List<ConversationDto>();
-
-        foreach (var conv in conversations)
-        {
-            var otherUser = conv.User1Id == userId ? conv.User2 : conv.User1;
-
-            var lastMessage = await _db.Messages
-                .Where(m => m.ConversationId == conv.Id)
-                .OrderByDescending(m => m.CreatedAt)
-                .Select(m => m.Content)
-                .FirstOrDefaultAsync();
-
-            var unreadCount = await _db.Messages
-                .CountAsync(m => m.ConversationId == conv.Id && m.SenderId != userId && !m.IsRead);
-
-            result.Add(new ConversationDto
+            .Select(c => new ConversationDto
             {
-                Id = conv.Id,
-                OtherUserId = otherUser.Id,
-                OtherUserName = otherUser.FullName,
-                OtherUserPhoto = otherUser.ProfilePhotoUrl,
-                LastMessage = lastMessage,
-                LastMessageAt = conv.LastMessageAt,
-                UnreadCount = unreadCount
-            });
-        }
+                Id = c.Id,
+                OtherUserId = c.User1Id == userId ? c.User2Id : c.User1Id,
+                OtherUserName = c.User1Id == userId ? c.User2.FullName : c.User1.FullName,
+                OtherUserPhoto = c.User1Id == userId ? c.User2.ProfilePhotoUrl : c.User1.ProfilePhotoUrl,
+                LastMessage = _db.Messages.Where(m => m.ConversationId == c.Id)
+                    .OrderByDescending(m => m.CreatedAt).Select(m => m.Content).FirstOrDefault(),
+                LastMessageAt = c.LastMessageAt,
+                UnreadCount = _db.Messages.Count(m => m.ConversationId == c.Id && m.SenderId != userId && !m.IsRead),
+            })
+            .ToListAsync(ct);
 
         return result;
     }
 
-    public async Task<(Guid conversationId, List<MessageDto> messages)> GetOrCreateConversationAsync(Guid userId, Guid otherUserId)
+    public async Task<(Guid conversationId, List<MessageDto> messages)> GetOrCreateConversationAsync(Guid userId, Guid otherUserId, CancellationToken ct = default)
     {
-        var conv = await FindConversationAsync(userId, otherUserId);
+        var conv = await FindConversationAsync(userId, otherUserId, ct);
 
         if (conv == null)
         {
@@ -67,7 +49,7 @@ public class MessageService : IMessageService
                 User2Id = u2
             };
             _db.Conversations.Add(conv);
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
 
         var messages = await _db.Messages
@@ -84,14 +66,14 @@ public class MessageService : IMessageService
                 IsRead = m.IsRead,
                 IsSystem = m.IsSystem,
             })
-            .ToListAsync();
+            .ToListAsync(ct);
 
         return (conv.Id, messages);
     }
 
-    public async Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content, bool isSystem = false)
+    public async Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content, bool isSystem = false, CancellationToken ct = default)
     {
-        var conv = await FindConversationAsync(senderId, recipientId);
+        var conv = await FindConversationAsync(senderId, recipientId, ct);
 
         if (conv == null)
         {
@@ -116,9 +98,9 @@ public class MessageService : IMessageService
 
         _db.Messages.Add(message);
         conv.LastMessageAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
-        var sender = await _db.Users.FindAsync(senderId);
+        var sender = await _db.Users.FindAsync(new object[] { senderId }, ct);
 
         return new MessageDto
         {
@@ -132,7 +114,7 @@ public class MessageService : IMessageService
         };
     }
 
-    public async Task<IMessageService.MarkAsReadResult> MarkAsReadAsync(Guid conversationId, Guid userId)
+    public async Task<IMessageService.MarkAsReadResult> MarkAsReadAsync(Guid conversationId, Guid userId, CancellationToken ct = default)
     {
         // D1: validate the caller is actually a participant. Without this,
         // user C could call MarkAsRead on conversation A↔B and the filter
@@ -142,7 +124,7 @@ public class MessageService : IMessageService
         // conversation-ID enumeration oracle — both closed here.
         var conversation = await _db.Conversations
             .AsNoTracking()
-            .FirstOrDefaultAsync(c => c.Id == conversationId);
+            .FirstOrDefaultAsync(c => c.Id == conversationId, ct);
         if (conversation is null)
             return IMessageService.MarkAsReadResult.NotFound;
         if (conversation.User1Id != userId && conversation.User2Id != userId)
@@ -150,11 +132,11 @@ public class MessageService : IMessageService
 
         await _db.Messages
             .Where(m => m.ConversationId == conversationId && m.SenderId != userId && !m.IsRead)
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true));
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true), ct);
         return IMessageService.MarkAsReadResult.Ok;
     }
 
-    public async Task<int> GetUnreadCountAsync(Guid userId)
+    public async Task<int> GetUnreadCountAsync(Guid userId, CancellationToken ct = default)
     {
         return await _db.Messages
             .Where(m => m.SenderId != userId && !m.IsRead &&
@@ -162,24 +144,24 @@ public class MessageService : IMessageService
                     .Where(c => c.User1Id == userId || c.User2Id == userId)
                     .Select(c => c.Id)
                     .Contains(m.ConversationId))
-            .CountAsync();
+            .CountAsync(ct);
     }
 
-    public async Task<ApplicationUser?> GetUserAsync(Guid userId)
+    public async Task<ApplicationUser?> GetUserAsync(Guid userId, CancellationToken ct = default)
     {
-        return await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+        return await _db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct);
     }
 
-    public async Task<bool> IsAdminAsync(Guid userId)
+    public async Task<bool> IsAdminAsync(Guid userId, CancellationToken ct = default)
     {
         return await _db.UserRoles
-            .AnyAsync(ur => ur.UserId == userId && _db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Admin"));
+            .AnyAsync(ur => ur.UserId == userId && _db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Admin"), ct);
     }
 
-    private async Task<Conversation?> FindConversationAsync(Guid userId, Guid otherUserId)
+    private async Task<Conversation?> FindConversationAsync(Guid userId, Guid otherUserId, CancellationToken ct = default)
     {
         return await _db.Conversations.FirstOrDefaultAsync(c =>
             (c.User1Id == userId && c.User2Id == otherUserId) ||
-            (c.User1Id == otherUserId && c.User2Id == userId));
+            (c.User1Id == otherUserId && c.User2Id == userId), ct);
     }
 }

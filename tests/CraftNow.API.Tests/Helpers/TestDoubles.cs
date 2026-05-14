@@ -20,7 +20,7 @@ internal static class TestDoubles
         var mock = new Mock<IRefreshTokenService>();
         // IssueAsync's return value is dereferenced by AuthService — a null default would
         // NRE. Hand back a throwaway token so the happy path in tests keeps running.
-        mock.Setup(x => x.IssueAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string?>()))
+        mock.Setup(x => x.IssueAsync(It.IsAny<Guid>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new IssuedRefreshToken("test-refresh-token", DateTime.UtcNow.AddDays(7)));
         return mock.Object;
     }

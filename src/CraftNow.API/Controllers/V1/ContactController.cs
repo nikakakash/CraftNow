@@ -36,7 +36,7 @@ public class ContactController : ControllerBase
         {
             ToAddress = "info@craftnow.ge",
             ToName = "CraftNow Support",
-            Subject = $"[CraftNow Contact] from {request.Name}",
+            Subject = $"[CraftNow Contact] from {request.Name.Replace("\r", "").Replace("\n", "")}",
             HtmlBody = $"""
                 <h3>Contact form submission</h3>
                 <p><strong>Name:</strong> {System.Net.WebUtility.HtmlEncode(request.Name)}</p>

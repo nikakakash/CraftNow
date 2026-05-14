@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using CraftNow.API.Data;
 using CraftNow.API.Hubs;
+using CraftNow.API.Infrastructure;
 using CraftNow.API.Infrastructure.Security;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Admin;
@@ -221,6 +222,9 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<PaginatedResponse<object>>> GetBookings(
         [FromQuery] int? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(page, 1);
+
         var query = _db.Bookings.Include(b => b.Customer).Include(b => b.Craftsman).AsQueryable();
         if (status.HasValue) query = query.Where(b => (int)b.Status == status.Value);
 
@@ -251,6 +255,9 @@ public class AdminController : ControllerBase
         if (booking is null) return NotFound();
 
         var previous = booking.Status;
+        if (!StateMachines.CanTransition(previous, request.Status))
+            return BadRequest(new { error = $"Invalid transition: {previous} -> {request.Status}" });
+
         booking.Status = request.Status;
         booking.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
@@ -266,6 +273,9 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<PaginatedResponse<object>>> GetJobs(
         [FromQuery] int? status, [FromQuery] int? trade, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(page, 1);
+
         var query = _db.JobRequests.Include(j => j.Customer).Include(j => j.Bids).AsQueryable();
         if (status.HasValue) query = query.Where(j => (int)j.Status == status.Value);
         if (trade.HasValue) query = query.Where(j => (int)j.TradeType == trade.Value);
@@ -314,6 +324,9 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<PaginatedResponse<object>>> GetReviews(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        page = Math.Max(page, 1);
+
         var total = await _db.Reviews.CountAsync();
         var reviews = await _db.Reviews.Include(r => r.Reviewer).Include(r => r.Craftsman)
             .OrderByDescending(r => r.CreatedAt)
@@ -457,7 +470,7 @@ public class AdminController : ControllerBase
                 $"Granted {request.Credits} credits. Reason: {request.Reason ?? "N/A"}");
             return Ok(result);
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
             return BadRequest(new { error = ex.Message });
         }

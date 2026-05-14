@@ -12,15 +12,15 @@ public class FavoriteService : IFavoriteService
 
     public FavoriteService(ApplicationDbContext db) => _db = db;
 
-    public async Task<bool> ToggleFavoriteAsync(Guid userId, Guid craftsmanId)
+    public async Task<bool> ToggleFavoriteAsync(Guid userId, Guid craftsmanId, CancellationToken ct = default)
     {
         var existing = await _db.Favorites
-            .FirstOrDefaultAsync(f => f.UserId == userId && f.CraftsmanId == craftsmanId);
+            .FirstOrDefaultAsync(f => f.UserId == userId && f.CraftsmanId == craftsmanId, ct);
 
         if (existing is not null)
         {
             _db.Favorites.Remove(existing);
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
             return false;
         }
 
@@ -30,23 +30,38 @@ public class FavoriteService : IFavoriteService
             UserId = userId,
             CraftsmanId = craftsmanId
         });
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
         return true;
     }
 
-    public async Task<List<CraftsmanProfileDto>> GetFavoritesAsync(Guid userId)
+    public async Task<List<CraftsmanProfileDto>> GetFavoritesAsync(Guid userId, CancellationToken ct = default)
     {
         var favoriteIds = await _db.Favorites
             .Where(f => f.UserId == userId)
             .Select(f => f.CraftsmanId)
-            .ToListAsync();
+            .ToListAsync(ct);
 
         if (favoriteIds.Count == 0) return [];
 
         var craftsmen = await _db.Users
             .AsNoTracking()
             .Where(u => favoriteIds.Contains(u.Id) && u.Role == UserRole.Craftsman)
-            .ToListAsync();
+            .Select(u => new
+            {
+                u.Id,
+                u.FullName,
+                u.PhoneNumber,
+                u.WhatsAppLink,
+                u.City,
+                u.Trades,
+                u.Bio,
+                u.ProfilePhotoUrl,
+                u.IsAvailable,
+                u.AvailabilityNote,
+                u.IsVerified,
+                u.HourlyRate,
+            })
+            .ToListAsync(ct);
 
         // M8: single GROUP BY aggregate instead of one Reviews query per favorite.
         // Before: 2 + N queries for a user with N favorites. After: 3 queries flat.
@@ -55,7 +70,7 @@ public class FavoriteService : IFavoriteService
             .Where(r => favoriteIds.Contains(r.CraftsmanId))
             .GroupBy(r => r.CraftsmanId)
             .Select(g => new { CraftsmanId = g.Key, Avg = g.Average(r => (double)r.Rating), Count = g.Count() })
-            .ToDictionaryAsync(a => a.CraftsmanId);
+            .ToDictionaryAsync(a => a.CraftsmanId, ct);
 
         return craftsmen.Select(c =>
         {
@@ -80,9 +95,9 @@ public class FavoriteService : IFavoriteService
         }).ToList();
     }
 
-    public async Task<bool> IsFavoritedAsync(Guid userId, Guid craftsmanId)
+    public async Task<bool> IsFavoritedAsync(Guid userId, Guid craftsmanId, CancellationToken ct = default)
     {
         return await _db.Favorites
-            .AnyAsync(f => f.UserId == userId && f.CraftsmanId == craftsmanId);
+            .AnyAsync(f => f.UserId == userId && f.CraftsmanId == craftsmanId, ct);
     }
 }

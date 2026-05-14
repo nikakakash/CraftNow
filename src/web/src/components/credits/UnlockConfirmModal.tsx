@@ -39,6 +39,7 @@ export function UnlockConfirmModal({
     setError("");
     try {
       const result = await api.credits.unlock(job.id);
+      window.dispatchEvent(new Event('credits-updated'));
       onUnlocked(result);
       onClose();
     } catch (err) {

@@ -181,10 +181,9 @@ public class CraftsmanService : ICraftsmanService
         if (verifiedOnly) query = query.Where(u => u.IsVerified);
         if (availableOnly) query = query.Where(u => u.IsAvailable);
 
-        // Project to a minimal shape. Rating + review count are subqueries to
-        // avoid pulling the whole Reviews table per user. Coord fields are both
-        // candidates flattened here; jitter + pin-type selection happens in-memory
-        // after the query returns so we don't bloat the SQL.
+        // M7: same two-query pattern as GetCraftsmenAsync — fetch pin data first,
+        // then batch GROUP BY on Reviews for all IDs. Before: 2 correlated
+        // subqueries per craftsman row. After: one flat query + one aggregate.
         var raw = await query
             .Select(u => new MapPinProjection
             {
@@ -193,11 +192,8 @@ public class CraftsmanService : ICraftsmanService
                 LastName = u.LastName,
                 ProfilePhotoUrl = u.ProfilePhotoUrl,
                 TradeIds = u.TradeIds,
-                AverageRating = _db.Reviews
-                    .Where(r => r.CraftsmanId == u.Id)
-                    .Select(r => (double?)r.Rating)
-                    .Average() ?? 0,
-                ReviewCount = _db.Reviews.Count(r => r.CraftsmanId == u.Id),
+                AverageRating = 0,
+                ReviewCount = 0,
                 IsVerified = u.IsVerified,
                 IsAvailable = u.IsAvailable,
                 PresenceMode = u.MapPresenceMode,
@@ -207,6 +203,28 @@ public class CraftsmanService : ICraftsmanService
                 CurrentLongitude = u.CurrentLongitude,
             })
             .ToListAsync(ct);
+
+        // Batch review aggregates in a single GROUP BY query.
+        if (raw.Count > 0)
+        {
+            var ids = raw.Select(p => p.Id).ToList();
+            var byId = raw.ToDictionary(p => p.Id);
+            var aggregates = await _db.Reviews
+                .AsNoTracking()
+                .Where(r => ids.Contains(r.CraftsmanId))
+                .GroupBy(r => r.CraftsmanId)
+                .Select(g => new { CraftsmanId = g.Key, Avg = g.Average(r => (double)r.Rating), Count = g.Count() })
+                .ToListAsync(ct);
+
+            foreach (var a in aggregates)
+            {
+                if (byId.TryGetValue(a.CraftsmanId, out var pin))
+                {
+                    pin.AverageRating = a.Avg;
+                    pin.ReviewCount = a.Count;
+                }
+            }
+        }
 
         return raw.Select(p =>
         {

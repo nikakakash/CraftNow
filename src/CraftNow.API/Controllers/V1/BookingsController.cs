@@ -25,17 +25,21 @@ public class BookingsController : ControllerBase
             var booking = await _bookingService.CreateBookingAsync(userId, request);
             return CreatedAtAction(nameof(GetBooking), new { id = booking.Id }, booking);
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
-            var message = ex.InnerException?.Message ?? ex.Message;
-            return BadRequest(new { error = message });
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
         }
     }
 
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<BookingDto>> GetBooking(Guid id)
     {
-        var booking = await _bookingService.GetBookingByIdAsync(id);
+        var userId = GetUserId();
+        var booking = await _bookingService.GetBookingByIdAsync(id, userId);
         if (booking is null) return NotFound();
         return Ok(booking);
     }

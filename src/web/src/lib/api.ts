@@ -20,6 +20,9 @@ import type {
   AdminStatsDto,
   AdminUserDto,
   AdminUpdateUserRequest,
+  AdminBookingDto,
+  AdminJobDto,
+  AdminReviewDto,
   ConversationDto,
   MessageDto,
   SendMessageRequest,
@@ -647,7 +650,7 @@ export const api = {
       if (params?.page) q.set('page', String(params.page));
       if (params?.pageSize) q.set('pageSize', String(params.pageSize));
       const qs = q.toString();
-      return apiFetch<PaginatedResponse<any>>(`/admin/bookings${qs ? `?${qs}` : ''}`);
+      return apiFetch<PaginatedResponse<AdminBookingDto>>(`/admin/bookings${qs ? `?${qs}` : ''}`);
     },
     updateBookingStatus: (id: string, status: number) =>
       apiFetch<void>(`/admin/bookings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
@@ -658,7 +661,7 @@ export const api = {
       if (params?.page) q.set('page', String(params.page));
       if (params?.pageSize) q.set('pageSize', String(params.pageSize));
       const qs = q.toString();
-      return apiFetch<PaginatedResponse<any>>(`/admin/jobs${qs ? `?${qs}` : ''}`);
+      return apiFetch<PaginatedResponse<AdminJobDto>>(`/admin/jobs${qs ? `?${qs}` : ''}`);
     },
     deleteJob: (id: string) => apiFetch<void>(`/admin/jobs/${id}`, { method: 'DELETE' }),
     reviews: (params?: { page?: number; pageSize?: number }) => {
@@ -666,7 +669,7 @@ export const api = {
       if (params?.page) q.set('page', String(params.page));
       if (params?.pageSize) q.set('pageSize', String(params.pageSize));
       const qs = q.toString();
-      return apiFetch<PaginatedResponse<any>>(`/admin/reviews${qs ? `?${qs}` : ''}`);
+      return apiFetch<PaginatedResponse<AdminReviewDto>>(`/admin/reviews${qs ? `?${qs}` : ''}`);
     },
     deleteReview: (id: string) => apiFetch<void>(`/admin/reviews/${id}`, { method: 'DELETE' }),
     verifications: (params?: { page?: number; pageSize?: number }) => {

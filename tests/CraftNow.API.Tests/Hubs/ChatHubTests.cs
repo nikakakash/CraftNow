@@ -50,11 +50,11 @@ public class ChatHubTests
             Content = "hi",
             CreatedAt = DateTime.UtcNow
         };
-        msgs.Setup(m => m.SendMessageAsync(senderId, recipientId, "hi", false)).ReturnsAsync(persisted);
+        msgs.Setup(m => m.SendMessageAsync(senderId, recipientId, "hi", false, It.IsAny<CancellationToken>())).ReturnsAsync(persisted);
 
         await hub.SendMessage(recipientId.ToString(), "hi");
 
-        msgs.Verify(m => m.SendMessageAsync(senderId, recipientId, "hi", false), Times.Once);
+        msgs.Verify(m => m.SendMessageAsync(senderId, recipientId, "hi", false, It.IsAny<CancellationToken>()), Times.Once);
         clients.Verify(c => c.User(recipientId.ToString()), Times.Once);
         userProxy.Verify(p => p.SendCoreAsync("ReceiveMessage", It.IsAny<object[]>(), default), Times.Once);
         callerProxy.Verify(p => p.SendCoreAsync("ReceiveMessage", It.IsAny<object[]>(), default), Times.Once);
@@ -72,6 +72,6 @@ public class ChatHubTests
 
         await hub.SendMessage(Guid.NewGuid().ToString(), "hi");
 
-        msgs.Verify(m => m.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>()), Times.Never);
+        msgs.Verify(m => m.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

@@ -120,7 +120,7 @@ export default function ChatPage() {
 
     // Optimistic update
     const optimisticMsg: MessageDto = {
-      id: `temp-${Date.now()}`,
+      id: crypto.randomUUID(),
       senderId: user!.userId,
       senderName: user!.fullName,
       content,

@@ -562,6 +562,66 @@ public class BookingServiceTests
     }
 
     [Fact]
+    public async Task GetBookingByIdAsync_AsCustomer_ReturnsDto()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var result = await sut.GetBookingByIdAsync(booking.Id, customer.Id);
+
+        result.Should().NotBeNull();
+        result!.Id.Should().Be(booking.Id);
+    }
+
+    [Fact]
+    public async Task GetBookingByIdAsync_AsCraftsman_ReturnsDto()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var result = await sut.GetBookingByIdAsync(booking.Id, craftsman.Id);
+
+        result.Should().NotBeNull();
+        result!.Id.Should().Be(booking.Id);
+    }
+
+    [Fact]
+    public async Task GetBookingByIdAsync_NotOwner_ReturnsNull()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        var stranger = TestDataSeeder.CreateCustomer();
+        db.Users.AddRange(customer, craftsman, stranger);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+
+        var result = await sut.GetBookingByIdAsync(booking.Id, stranger.Id);
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
     public async Task CreateBookingAsync_TargetCraftsmanBanned_Throws()
     {
         using var db = TestDbContextFactory.Create();

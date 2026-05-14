@@ -58,7 +58,7 @@ public class MessagesController : ControllerBase
             await _hubContext.Clients.User(request.RecipientId.ToString()).SendAsync("ReceiveMessage", message);
             return Ok(message);
         }
-        catch (Exception ex)
+        catch (InvalidOperationException ex)
         {
             return BadRequest(new { error = ex.Message });
         }

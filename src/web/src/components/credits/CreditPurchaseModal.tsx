@@ -41,6 +41,7 @@ export function CreditPurchaseModal({
       if (result.requiresPayment && result.checkoutUrl) {
         window.location.href = result.checkoutUrl;
       } else {
+        window.dispatchEvent(new Event('credits-updated'));
         onClose();
       }
     } catch (err) {

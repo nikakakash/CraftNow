@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { TradeType } from '@/lib/types';
+import type { AdminJobDto, PaginatedResponse } from '@/lib/types';
 
 const JOB_STATUSES = [
   { value: 1, key: 'statuses.open' },
@@ -24,7 +25,7 @@ const TRADES = [
 
 export default function AdminJobsPage() {
   const { t } = useLanguage();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<PaginatedResponse<AdminJobDto> | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<number | undefined>(undefined);
   const [tradeFilter, setTradeFilter] = useState<number | undefined>(undefined);
@@ -62,17 +63,22 @@ export default function AdminJobsPage() {
     }
   };
 
-  const statusBadge = (status: number) => {
-    const colors: Record<number, string> = {
-      1: 'bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400',
-      2: 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400',
-      3: 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400',
-      4: 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400',
+  const statusBadge = (status: string) => {
+    const colors: Record<string, string> = {
+      Open: 'bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400',
+      InProgress: 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400',
+      Completed: 'bg-stone-100 dark:bg-stone-800 text-stone-500 dark:text-stone-400',
+      Cancelled: 'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400',
     };
-    const statusItem = JOB_STATUSES.find((s) => s.value === status);
+    const statusKeyMap: Record<string, string> = {
+      Open: 'statuses.open',
+      InProgress: 'statuses.inProgress',
+      Completed: 'statuses.completed',
+      Cancelled: 'statuses.cancelled',
+    };
     return (
       <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${colors[status] || 'bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100'}`}>
-        {statusItem ? t(statusItem.key) : status}
+        {statusKeyMap[status] ? t(statusKeyMap[status]) : status}
       </span>
     );
   };
@@ -135,7 +141,7 @@ export default function AdminJobsPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((job: any) => (
+                {data.items.map((job: AdminJobDto) => (
                   <tr
                     key={job.id}
                     className="border-b border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 transition-colors"

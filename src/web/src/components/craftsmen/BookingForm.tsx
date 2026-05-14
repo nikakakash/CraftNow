@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
 import { api } from '@/lib/api';
 import { dateToIso } from '@/lib/utils';
 import { TRADE_KEYS } from '@/lib/constants';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +19,11 @@ interface BookingFormProps {
 
 export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+
   const [tradeType, setTradeType] = useState<TradeType>(
     craftsman.trades[0] ?? TradeType.Plumber
   );
@@ -51,7 +56,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
         imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
       });
       setSuccess(true);
-      setTimeout(() => {
+      timerRef.current = setTimeout(() => {
         onClose();
         setSuccess(false);
         setDescription('');
@@ -61,7 +66,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
         setImageUrls([]);
       }, 2000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('booking.failed'));
+      setError(errMsg(err));
     } finally {
       setLoading(false);
     }

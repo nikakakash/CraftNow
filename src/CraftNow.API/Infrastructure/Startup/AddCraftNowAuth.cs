@@ -117,8 +117,7 @@ public static class CraftNowAuthExtensions
         services.Configure<ForwardedHeadersOptions>(options =>
         {
             options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-            options.KnownNetworks.Clear();
-            options.KnownProxies.Clear();
+            options.ForwardLimit = 1;
         });
 
         return services;

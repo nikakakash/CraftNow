@@ -12,7 +12,7 @@ public class ReviewService : IReviewService
 
     public ReviewService(ApplicationDbContext db) => _db = db;
 
-    public async Task CreateReviewAsync(Guid reviewerId, Guid craftsmanId, CreateReviewRequest request)
+    public async Task CreateReviewAsync(Guid reviewerId, Guid craftsmanId, CreateReviewRequest request, CancellationToken ct = default)
     {
         // H3: authorization — the reviewer must have a concrete relationship
         // with the craftsman before a review is allowed. The rule (per the
@@ -20,7 +20,7 @@ public class ReviewService : IReviewService
         // where the reviewer is the customer, OR an accepted bid on a
         // JobRequest the reviewer posted. This blocks the trivial review-
         // fraud attack where an anonymous hostile user posts 1-star reviews.
-        if (!await ReviewerIsAuthorizedAsync(reviewerId, craftsmanId, request))
+        if (!await ReviewerIsAuthorizedAsync(reviewerId, craftsmanId, request, ct))
         {
             throw new UnauthorizedAccessException(
                 "You can only review a craftsman after an accepted booking or an accepted bid on one of your jobs.");
@@ -38,7 +38,7 @@ public class ReviewService : IReviewService
         };
 
         _db.Reviews.Add(review);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
     }
 
     /// <summary>
@@ -52,7 +52,7 @@ public class ReviewService : IReviewService
     /// complete informally without the customer explicitly flipping status.
     /// </summary>
     private async Task<bool> ReviewerIsAuthorizedAsync(
-        Guid reviewerId, Guid craftsmanId, CreateReviewRequest request)
+        Guid reviewerId, Guid craftsmanId, CreateReviewRequest request, CancellationToken ct = default)
     {
         if (request.BookingId is { } bookingId)
         {
@@ -60,7 +60,7 @@ public class ReviewService : IReviewService
                 b.Id == bookingId &&
                 b.CustomerId == reviewerId &&
                 b.CraftsmanId == craftsmanId &&
-                (b.Status == BookingStatus.Accepted || b.Status == BookingStatus.Completed));
+                (b.Status == BookingStatus.Accepted || b.Status == BookingStatus.Completed), ct);
             if (bookingOk) return true;
         }
 
@@ -71,20 +71,20 @@ public class ReviewService : IReviewService
                 j.CustomerId == reviewerId &&
                 j.Bids.Any(bid =>
                     bid.CraftsmanId == craftsmanId &&
-                    bid.Status == BidStatus.Accepted));
+                    bid.Status == BidStatus.Accepted), ct);
             if (jobOk) return true;
         }
 
         return false;
     }
 
-    public async Task<List<ReviewDto>> GetReviewsForCraftsmanAsync(Guid craftsmanId)
+    public async Task<List<ReviewDto>> GetReviewsForCraftsmanAsync(Guid craftsmanId, CancellationToken ct = default)
     {
         var reviews = await _db.Reviews
             .Include(r => r.Reviewer)
             .Where(r => r.CraftsmanId == craftsmanId)
             .OrderByDescending(r => r.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
 
         return reviews.Select(r => new ReviewDto
         {

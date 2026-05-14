@@ -29,7 +29,7 @@ public class AdminControllerTests
             store.Object, null, null, null, null, null, null, null, null);
         _messageService = new Mock<IMessageService>();
         _messageService
-            .Setup(m => m.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>()))
+            .Setup(m => m.SendMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new MessageDto { Id = Guid.NewGuid(), Content = "test", CreatedAt = DateTime.UtcNow });
         _hubContext = new Mock<IHubContext<ChatHub>>();
         var mockClients = new Mock<IHubClients>();

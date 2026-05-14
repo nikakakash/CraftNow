@@ -31,7 +31,7 @@ public class ReviewsControllerExtendedTests
             new() { Id = Guid.NewGuid(), ReviewerName = "Alice", Rating = 5, Comment = "Great", CreatedAt = DateTime.UtcNow },
             new() { Id = Guid.NewGuid(), ReviewerName = "Bob", Rating = 4, Comment = "Good", CreatedAt = DateTime.UtcNow }
         };
-        _reviewServiceMock.Setup(s => s.GetReviewsForCraftsmanAsync(craftsmanId)).ReturnsAsync(reviews);
+        _reviewServiceMock.Setup(s => s.GetReviewsForCraftsmanAsync(craftsmanId, It.IsAny<CancellationToken>())).ReturnsAsync(reviews);
 
         // Act
         var result = await _controller.GetReviews(craftsmanId);
@@ -47,13 +47,13 @@ public class ReviewsControllerExtendedTests
     {
         // Arrange
         var craftsmanId = Guid.NewGuid();
-        _reviewServiceMock.Setup(s => s.GetReviewsForCraftsmanAsync(It.IsAny<Guid>()))
+        _reviewServiceMock.Setup(s => s.GetReviewsForCraftsmanAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<ReviewDto>());
 
         // Act
         await _controller.GetReviews(craftsmanId);
 
         // Assert
-        _reviewServiceMock.Verify(s => s.GetReviewsForCraftsmanAsync(craftsmanId), Times.Once);
+        _reviewServiceMock.Verify(s => s.GetReviewsForCraftsmanAsync(craftsmanId, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -124,15 +124,31 @@ public class NotificationService : INotificationService
 
     public async Task MarkAllReadAsync(Guid userId, CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
-        var rows = await _db.Notifications
-            .Where(n => n.UserId == userId && !n.IsRead)
-            .ToListAsync(ct);
-        foreach (var r in rows)
+        // Prefer ExecuteUpdateAsync — single UPDATE statement, no entity
+        // materialisation. Falls back to the original load-and-save path for
+        // providers that don't support it (e.g. EF InMemory in tests).
+        try
         {
-            r.IsRead = true;
-            r.ReadAt = now;
+            await _db.Notifications
+                .Where(n => n.UserId == userId && !n.IsRead)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(n => n.IsRead, true)
+                    .SetProperty(n => n.ReadAt, DateTime.UtcNow), ct);
         }
-        if (rows.Count > 0) await _db.SaveChangesAsync(ct);
+        catch (InvalidOperationException)
+        {
+            // InMemory provider throws InvalidOperationException for
+            // ExecuteUpdateAsync. Fall back to tracked-entity update.
+            var now = DateTime.UtcNow;
+            var rows = await _db.Notifications
+                .Where(n => n.UserId == userId && !n.IsRead)
+                .ToListAsync(ct);
+            foreach (var r in rows)
+            {
+                r.IsRead = true;
+                r.ReadAt = now;
+            }
+            if (rows.Count > 0) await _db.SaveChangesAsync(ct);
+        }
     }
 }

@@ -100,3 +100,40 @@ export interface AuditEntryDto {
   ip?: string | null;
   createdAt: string;
 }
+
+/** Shape returned by GET /api/v1/admin/bookings items. */
+export interface AdminBookingDto {
+  id: string;
+  customerName: string;
+  craftsmanName: string;
+  tradeType: string;
+  status: string;
+  description: string;
+  preferredDate: string;
+  createdAt: string;
+  address: string;
+}
+
+/** Shape returned by GET /api/v1/admin/jobs items. */
+export interface AdminJobDto {
+  id: string;
+  customerName: string;
+  tradeType: string;
+  subCategory: string | null;
+  status: string;
+  description: string;
+  budget: number | null;
+  address: string;
+  bidCount: number;
+  createdAt: string;
+}
+
+/** Shape returned by GET /api/v1/admin/reviews items. */
+export interface AdminReviewDto {
+  id: string;
+  reviewerName: string;
+  craftsmanName: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}

@@ -116,7 +116,14 @@ try
 
     app.UseCraftNowSecurityHeaders();
     app.UseCors(CraftNowCorsExtensions.FrontendPolicy);
-    app.UseStaticFiles();
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = ctx =>
+        {
+            if (ctx.File.PhysicalPath?.Contains("uploads") == true)
+                ctx.Context.Response.Headers.ContentDisposition = "attachment";
+        }
+    });
     app.UseRouting();
     app.UseRateLimiter();
     app.UseAuthentication();
