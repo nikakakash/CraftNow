@@ -25,10 +25,9 @@ public class MessageService : IMessageService
                 OtherUserId = c.User1Id == userId ? c.User2Id : c.User1Id,
                 OtherUserName = c.User1Id == userId ? c.User2.FullName : c.User1.FullName,
                 OtherUserPhoto = c.User1Id == userId ? c.User2.ProfilePhotoUrl : c.User1.ProfilePhotoUrl,
-                LastMessage = _db.Messages.Where(m => m.ConversationId == c.Id)
-                    .OrderByDescending(m => m.CreatedAt).Select(m => m.Content).FirstOrDefault(),
+                LastMessage = c.Messages.OrderByDescending(m => m.CreatedAt).Select(m => m.Content).FirstOrDefault(),
                 LastMessageAt = c.LastMessageAt,
-                UnreadCount = _db.Messages.Count(m => m.ConversationId == c.Id && m.SenderId != userId && !m.IsRead),
+                UnreadCount = c.Messages.Count(m => m.SenderId != userId && !m.IsRead),
             })
             .ToListAsync(ct);
 

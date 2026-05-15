@@ -102,17 +102,22 @@ public class RefreshTokenService : IRefreshTokenService
 
     public async Task RevokeAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        var now = DateTime.UtcNow;
-        var active = await _db.RefreshTokens
-            .Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ToListAsync(ct);
-
-        if (active.Count == 0) return;
-
-        foreach (var t in active)
-            t.RevokedAt = now;
-
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow), ct);
+        }
+        catch (InvalidOperationException)
+        {
+            var now = DateTime.UtcNow;
+            var active = await _db.RefreshTokens
+                .Where(t => t.UserId == userId && t.RevokedAt == null)
+                .ToListAsync(ct);
+            foreach (var t in active)
+                t.RevokedAt = now;
+            if (active.Count > 0) await _db.SaveChangesAsync(ct);
+        }
     }
 
     private static string GenerateRawToken()

@@ -372,8 +372,8 @@ export default function Home() {
                       overflow: 'hidden',
                       borderRadius: 20,
                       background: 'var(--ink)',
-                      aspectRatio: i === 0 ? '16/11' : '4/5',
-                      gridColumn: i === 0 ? 'span 2' : 'span 1',
+                      aspectRatio: '4/5',
+                      gridColumn: 'span 1',
                     }}
                   >
                     <Photo
@@ -445,7 +445,7 @@ export default function Home() {
                       <h3
                         className="serif"
                         style={{
-                          fontSize: i === 0 ? 64 : 36,
+                          fontSize: 36,
                           lineHeight: 0.95,
                           margin: 0,
                           letterSpacing: '-0.02em',
@@ -498,7 +498,6 @@ export default function Home() {
           .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
           @media (max-width: 900px) {
             .cat-grid { grid-template-columns: repeat(2, 1fr); }
-            .cat-card { grid-column: span 1 !important; aspect-ratio: 4/5 !important; }
           }
           @media (max-width: 560px) {
             .cat-grid { grid-template-columns: 1fr; }

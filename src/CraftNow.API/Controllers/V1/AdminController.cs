@@ -55,40 +55,34 @@ public class AdminController : ControllerBase
         _creditService = creditService;
     }
 
-    // ===== READ-ONLY AGGREGATES (delegated to AdminService) =====
+    // ===== READ-ONLY AGGREGATES =====
 
     [HttpGet("analytics")]
-    public async Task<ActionResult<AnalyticsDto>> GetAnalytics([FromQuery] int days = 30)
-        => Ok(await _adminService.GetAnalyticsAsync(days, HttpContext?.RequestAborted ?? CancellationToken.None));
+    public async Task<ActionResult<AnalyticsDto>> GetAnalytics([FromQuery] int days = 30, CancellationToken ct = default)
+        => Ok(await _adminService.GetAnalyticsAsync(days, ct));
 
     [HttpGet("customers/{id:guid}/crm")]
-    public async Task<ActionResult<CustomerCrmDto>> GetCustomerCrm(Guid id)
+    public async Task<ActionResult<CustomerCrmDto>> GetCustomerCrm(Guid id, CancellationToken ct = default)
     {
-        var crm = await _adminService.GetCustomerCrmAsync(id, HttpContext?.RequestAborted ?? CancellationToken.None);
+        var crm = await _adminService.GetCustomerCrmAsync(id, ct);
         return crm is null ? NotFound() : Ok(crm);
     }
 
     [HttpGet("stats")]
-    public async Task<ActionResult<AdminStatsDto>> GetStats()
-        => Ok(await _adminService.GetStatsAsync(HttpContext?.RequestAborted ?? CancellationToken.None));
+    public async Task<ActionResult<AdminStatsDto>> GetStats(CancellationToken ct = default)
+        => Ok(await _adminService.GetStatsAsync(ct));
 
     [HttpGet("users")]
     public async Task<ActionResult<PaginatedResponse<AdminUserDto>>> GetUsers(
         [FromQuery] string? role, [FromQuery] string? search,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-        => Ok(await _adminService.GetUsersAsync(role, search, page, pageSize, HttpContext?.RequestAborted ?? CancellationToken.None));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => Ok(await _adminService.GetUsersAsync(role, search, page, pageSize, ct));
 
     [HttpGet("users/{id:guid}")]
-    public async Task<ActionResult<AdminUserDto>> GetUser(Guid id)
+    public async Task<ActionResult<AdminUserDto>> GetUser(Guid id, CancellationToken ct = default)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
-        if (user is null) return NotFound();
-
-        var bookingsCount = await _db.Bookings.CountAsync(b => b.CustomerId == id || b.CraftsmanId == id);
-        var jobsCount = await _db.JobRequests.CountAsync(j => j.CustomerId == id);
-        var reviewsCount = await _db.Reviews.CountAsync(r => r.ReviewerId == id);
-
-        return Ok(AdminUserMapper.ToDto(user, bookingsCount, jobsCount, reviewsCount));
+        var user = await _adminService.GetUserByIdAsync(id, ct);
+        return user is null ? NotFound() : Ok(user);
     }
 
     // ===== USER MUTATIONS =====
@@ -120,8 +114,6 @@ public class AdminController : ControllerBase
 
         await _db.SaveChangesAsync();
 
-        // Ban takes effect immediately: drop refresh tokens + bust block-cache so outstanding
-        // JWTs stop authorising the account on their next request.
         if (nowBanning)
         {
             await _refreshTokens.RevokeAllForUserAsync(user.Id);
@@ -150,11 +142,6 @@ public class AdminController : ControllerBase
         return Ok(new { message = "User updated." });
     }
 
-    /// <summary>
-    /// Soft-deletes a user and cascades the soft-delete to their reviews, bookings, and job requests.
-    /// Hard-deletes favorites and bids (those don't carry IsDeleted flags).
-    /// Use <c>POST users/{id}/purge</c> to hard-delete for compliance / "right to be forgotten".
-    /// </summary>
     [HttpDelete("users/{id:guid}")]
     public async Task<ActionResult> DeleteUser(Guid id)
     {
@@ -185,7 +172,6 @@ public class AdminController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Hard-deletes a user and all their data. Use only for GDPR-style purge requests.</summary>
     [HttpPost("users/{id:guid}/purge")]
     public async Task<ActionResult> PurgeUser(Guid id)
     {
@@ -219,34 +205,9 @@ public class AdminController : ControllerBase
     // ===== BOOKINGS =====
 
     [HttpGet("bookings")]
-    public async Task<ActionResult<PaginatedResponse<object>>> GetBookings(
-        [FromQuery] int? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-    {
-        pageSize = Math.Clamp(pageSize, 1, 100);
-        page = Math.Max(page, 1);
-
-        var query = _db.Bookings.Include(b => b.Customer).Include(b => b.Craftsman).AsQueryable();
-        if (status.HasValue) query = query.Where(b => (int)b.Status == status.Value);
-
-        var total = await query.CountAsync();
-        var bookings = await query.OrderByDescending(b => b.CreatedAt)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-
-        var items = bookings.Select(b => new
-        {
-            b.Id,
-            CustomerName = b.Customer.FullName,
-            CraftsmanName = b.Craftsman.FullName,
-            TradeType = b.TradeType.ToString(),
-            Status = b.Status.ToString(),
-            b.Description, b.PreferredDate, b.CreatedAt, b.Address
-        });
-
-        return Ok(new PaginatedResponse<object>
-        {
-            Items = items.Cast<object>().ToList(), TotalCount = total, Page = page, PageSize = pageSize
-        });
-    }
+    public async Task<ActionResult<PaginatedResponse<AdminBookingDto>>> GetBookings(
+        [FromQuery] int? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => Ok(await _adminService.GetBookingsAsync(status, page, pageSize, ct));
 
     [HttpPatch("bookings/{id:guid}/status")]
     public async Task<ActionResult> UpdateBookingStatus(Guid id, [FromBody] UpdateBookingStatusRequest request)
@@ -270,37 +231,9 @@ public class AdminController : ControllerBase
     // ===== JOBS =====
 
     [HttpGet("jobs")]
-    public async Task<ActionResult<PaginatedResponse<object>>> GetJobs(
-        [FromQuery] int? status, [FromQuery] int? trade, [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-    {
-        pageSize = Math.Clamp(pageSize, 1, 100);
-        page = Math.Max(page, 1);
-
-        var query = _db.JobRequests.Include(j => j.Customer).Include(j => j.Bids).AsQueryable();
-        if (status.HasValue) query = query.Where(j => (int)j.Status == status.Value);
-        if (trade.HasValue) query = query.Where(j => (int)j.TradeType == trade.Value);
-
-        var total = await query.CountAsync();
-        var jobs = await query.OrderByDescending(j => j.CreatedAt)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-
-        var items = jobs.Select(j => new
-        {
-            j.Id,
-            CustomerName = j.Customer.FullName,
-            TradeType = j.TradeType.ToString(),
-            j.SubCategory,
-            Status = j.Status.ToString(),
-            j.Description, j.Budget, j.Address,
-            BidCount = j.Bids.Count,
-            j.CreatedAt
-        });
-
-        return Ok(new PaginatedResponse<object>
-        {
-            Items = items.Cast<object>().ToList(), TotalCount = total, Page = page, PageSize = pageSize
-        });
-    }
+    public async Task<ActionResult<PaginatedResponse<AdminJobDto>>> GetJobs(
+        [FromQuery] int? status, [FromQuery] int? trade, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => Ok(await _adminService.GetJobsAsync(status, trade, page, pageSize, ct));
 
     [HttpDelete("jobs/{id:guid}")]
     public async Task<ActionResult> DeleteJob(Guid id)
@@ -321,30 +254,9 @@ public class AdminController : ControllerBase
     // ===== REVIEWS =====
 
     [HttpGet("reviews")]
-    public async Task<ActionResult<PaginatedResponse<object>>> GetReviews(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
-    {
-        pageSize = Math.Clamp(pageSize, 1, 100);
-        page = Math.Max(page, 1);
-
-        var total = await _db.Reviews.CountAsync();
-        var reviews = await _db.Reviews.Include(r => r.Reviewer).Include(r => r.Craftsman)
-            .OrderByDescending(r => r.CreatedAt)
-            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
-
-        var items = reviews.Select(r => new
-        {
-            r.Id,
-            ReviewerName = r.Reviewer.FullName,
-            CraftsmanName = r.Craftsman.FullName,
-            r.Rating, r.Comment, r.CreatedAt
-        });
-
-        return Ok(new PaginatedResponse<object>
-        {
-            Items = items.Cast<object>().ToList(), TotalCount = total, Page = page, PageSize = pageSize
-        });
-    }
+    public async Task<ActionResult<PaginatedResponse<AdminReviewDto>>> GetReviews(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => Ok(await _adminService.GetReviewsAsync(page, pageSize, ct));
 
     [HttpDelete("reviews/{id:guid}")]
     public async Task<ActionResult> DeleteReview(Guid id)
@@ -395,9 +307,6 @@ public class AdminController : ControllerBase
             user.VerificationDeniedReason = null;
             await _db.SaveChangesAsync();
 
-            // M11: flag as platform/system message so the frontend renders it
-            // with distinct styling and hides the reply input — users shouldn't
-            // think they're DMing an admin about verification outcomes.
             var approvalMsg = await _messageService.SendMessageAsync(adminId, id,
                 "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile.",
                 isSystem: true);
@@ -428,37 +337,17 @@ public class AdminController : ControllerBase
     // ===== AUDIT LOG =====
 
     [HttpGet("audit")]
-    public async Task<ActionResult<PaginatedResponse<object>>> GetAudit(
+    public async Task<ActionResult<PaginatedResponse<AdminAuditEntryDto>>> GetAudit(
         [FromQuery] string? action,
         [FromQuery] string? targetType,
         [FromQuery] Guid? adminId,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 50)
-    {
-        page = Math.Max(page, 1);
-        pageSize = Math.Clamp(pageSize, 1, 200);
-
-        var query = _db.AdminActions.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(action)) query = query.Where(a => a.Action == action);
-        if (!string.IsNullOrWhiteSpace(targetType)) query = query.Where(a => a.TargetType == targetType);
-        if (adminId.HasValue) query = query.Where(a => a.AdminId == adminId.Value);
-
-        var total = await query.CountAsync();
-        var rows = await query
-            .OrderByDescending(a => a.CreatedAt)
-            .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(a => new { a.Id, a.AdminId, a.AdminEmail, a.Action, a.TargetType, a.TargetId, a.Details, a.Ip, a.CreatedAt })
-            .ToListAsync();
-
-        return Ok(new PaginatedResponse<object>
-        {
-            Items = rows.Cast<object>().ToList(), TotalCount = total, Page = page, PageSize = pageSize
-        });
-    }
+        [FromQuery] int pageSize = 50,
+        CancellationToken ct = default)
+        => Ok(await _adminService.GetAuditAsync(action, targetType, adminId, page, pageSize, ct));
 
     // ===== CREDITS =====
 
-    /// <summary>Grant credits to a craftsman (for promotions, refunds, onboarding).</summary>
     [HttpPost("credits/grant")]
     public async Task<IActionResult> GrantCredits([FromBody] Models.DTOs.Credits.AdminGrantCreditsRequest request, CancellationToken ct)
     {
@@ -476,37 +365,12 @@ public class AdminController : ControllerBase
         }
     }
 
-    /// <summary>List all craftsmen credit balances (paged).</summary>
     [HttpGet("credits")]
-    public async Task<IActionResult> GetAllCreditBalances(
+    public async Task<ActionResult<PaginatedResponse<AdminCreditBalanceDto>>> GetAllCreditBalances(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50,
         CancellationToken ct = default)
-    {
-        page = Math.Max(1, page);
-        pageSize = Math.Clamp(pageSize, 1, 100);
-
-        var query = _db.CreditBalances
-            .Include(cb => cb.Craftsman)
-            .OrderByDescending(cb => cb.UpdatedAt);
-
-        var total = await query.CountAsync(ct);
-        var items = await query
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(cb => new
-            {
-                cb.CraftsmanId,
-                CraftsmanName = cb.Craftsman != null
-                    ? cb.Craftsman.FirstName + " " + cb.Craftsman.LastName
-                    : "Unknown",
-                cb.Balance,
-                cb.UpdatedAt
-            })
-            .ToListAsync(ct);
-
-        return Ok(new { items, totalCount = total, page, pageSize });
-    }
+        => Ok(await _adminService.GetCreditBalancesAsync(page, pageSize, ct));
 
     // ===== HELPERS =====
 

@@ -246,6 +246,177 @@ public class AdminService : IAdminService
         };
     }
 
+    public async Task<AdminUserDto?> GetUserByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
+        if (user is null) return null;
+
+        var bookingsCount = await _db.Bookings.CountAsync(b => b.CustomerId == id || b.CraftsmanId == id, ct);
+        var jobsCount = await _db.JobRequests.CountAsync(j => j.CustomerId == id, ct);
+        var reviewsCount = await _db.Reviews.CountAsync(r => r.ReviewerId == id, ct);
+
+        return AdminUserMapper.ToDto(user, bookingsCount, jobsCount, reviewsCount);
+    }
+
+    public async Task<PaginatedResponse<AdminBookingDto>> GetBookingsAsync(
+        int? status, int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.Bookings.Include(b => b.Customer).Include(b => b.Craftsman).AsQueryable();
+        if (status.HasValue) query = query.Where(b => (int)b.Status == status.Value);
+
+        var total = await query.CountAsync(ct);
+        var bookings = await query.OrderByDescending(b => b.CreatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(b => new AdminBookingDto
+            {
+                Id = b.Id,
+                CustomerName = b.Customer.FullName,
+                CraftsmanName = b.Craftsman.FullName,
+                TradeType = b.TradeType.ToString(),
+                Status = b.Status.ToString(),
+                Description = b.Description,
+                PreferredDate = b.PreferredDate,
+                CreatedAt = b.CreatedAt,
+                Address = b.Address,
+            })
+            .ToListAsync(ct);
+
+        return new PaginatedResponse<AdminBookingDto>
+        {
+            Items = bookings, TotalCount = total, Page = page, PageSize = pageSize
+        };
+    }
+
+    public async Task<PaginatedResponse<AdminJobDto>> GetJobsAsync(
+        int? status, int? trade, int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.JobRequests.Include(j => j.Customer).Include(j => j.Bids).AsQueryable();
+        if (status.HasValue) query = query.Where(j => (int)j.Status == status.Value);
+        if (trade.HasValue) query = query.Where(j => (int)j.TradeType == trade.Value);
+
+        var total = await query.CountAsync(ct);
+        var jobs = await query.OrderByDescending(j => j.CreatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(j => new AdminJobDto
+            {
+                Id = j.Id,
+                CustomerName = j.Customer.FullName,
+                TradeType = j.TradeType.ToString(),
+                SubCategory = j.SubCategory,
+                Status = j.Status.ToString(),
+                Description = j.Description,
+                Budget = j.Budget,
+                Address = j.Address,
+                BidCount = j.Bids.Count,
+                CreatedAt = j.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        return new PaginatedResponse<AdminJobDto>
+        {
+            Items = jobs, TotalCount = total, Page = page, PageSize = pageSize
+        };
+    }
+
+    public async Task<PaginatedResponse<AdminReviewDto>> GetReviewsAsync(
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var total = await _db.Reviews.CountAsync(ct);
+        var reviews = await _db.Reviews.Include(r => r.Reviewer).Include(r => r.Craftsman)
+            .OrderByDescending(r => r.CreatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(r => new AdminReviewDto
+            {
+                Id = r.Id,
+                ReviewerName = r.Reviewer.FullName,
+                CraftsmanName = r.Craftsman.FullName,
+                Rating = r.Rating,
+                Comment = r.Comment,
+                CreatedAt = r.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        return new PaginatedResponse<AdminReviewDto>
+        {
+            Items = reviews, TotalCount = total, Page = page, PageSize = pageSize
+        };
+    }
+
+    public async Task<PaginatedResponse<AdminAuditEntryDto>> GetAuditAsync(
+        string? action, string? targetType, Guid? adminId, int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 200);
+
+        var query = _db.AdminActions.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(action)) query = query.Where(a => a.Action == action);
+        if (!string.IsNullOrWhiteSpace(targetType)) query = query.Where(a => a.TargetType == targetType);
+        if (adminId.HasValue) query = query.Where(a => a.AdminId == adminId.Value);
+
+        var total = await query.CountAsync(ct);
+        var rows = await query
+            .OrderByDescending(a => a.CreatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(a => new AdminAuditEntryDto
+            {
+                Id = a.Id,
+                AdminId = a.AdminId,
+                AdminEmail = a.AdminEmail,
+                Action = a.Action,
+                TargetType = a.TargetType,
+                TargetId = a.TargetId,
+                Details = a.Details,
+                Ip = a.Ip,
+                CreatedAt = a.CreatedAt,
+            })
+            .ToListAsync(ct);
+
+        return new PaginatedResponse<AdminAuditEntryDto>
+        {
+            Items = rows, TotalCount = total, Page = page, PageSize = pageSize
+        };
+    }
+
+    public async Task<PaginatedResponse<AdminCreditBalanceDto>> GetCreditBalancesAsync(
+        int page, int pageSize, CancellationToken ct = default)
+    {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.CreditBalances
+            .Include(cb => cb.Craftsman)
+            .OrderByDescending(cb => cb.UpdatedAt);
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(cb => new AdminCreditBalanceDto
+            {
+                CraftsmanId = cb.CraftsmanId,
+                CraftsmanName = cb.Craftsman != null
+                    ? cb.Craftsman.FirstName + " " + cb.Craftsman.LastName
+                    : "Unknown",
+                Balance = cb.Balance,
+                UpdatedAt = cb.UpdatedAt,
+            })
+            .ToListAsync(ct);
+
+        return new PaginatedResponse<AdminCreditBalanceDto>
+        {
+            Items = items, TotalCount = total, Page = page, PageSize = pageSize
+        };
+    }
+
     /// <summary>
     /// Expands a sparse per-day aggregation into a dense timeline: every date between
     /// <paramref name="since"/> and <paramref name="since"/>+<paramref name="days"/> gets

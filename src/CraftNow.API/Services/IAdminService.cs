@@ -16,4 +16,15 @@ public interface IAdminService
     Task<AdminStatsDto> GetStatsAsync(CancellationToken ct = default);
     Task<PaginatedResponse<AdminUserDto>> GetUsersAsync(
         string? role, string? search, int page, int pageSize, CancellationToken ct = default);
+    Task<AdminUserDto?> GetUserByIdAsync(Guid id, CancellationToken ct = default);
+    Task<PaginatedResponse<AdminBookingDto>> GetBookingsAsync(
+        int? status, int page, int pageSize, CancellationToken ct = default);
+    Task<PaginatedResponse<AdminJobDto>> GetJobsAsync(
+        int? status, int? trade, int page, int pageSize, CancellationToken ct = default);
+    Task<PaginatedResponse<AdminReviewDto>> GetReviewsAsync(
+        int page, int pageSize, CancellationToken ct = default);
+    Task<PaginatedResponse<AdminAuditEntryDto>> GetAuditAsync(
+        string? action, string? targetType, Guid? adminId, int page, int pageSize, CancellationToken ct = default);
+    Task<PaginatedResponse<AdminCreditBalanceDto>> GetCreditBalancesAsync(
+        int page, int pageSize, CancellationToken ct = default);
 }

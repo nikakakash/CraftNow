@@ -9,16 +9,18 @@ export default function AdminReviewsPage() {
   const { t } = useLanguage();
   const [data, setData] = useState<PaginatedResponse<AdminReviewDto> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 15;
 
   const fetchReviews = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await api.admin.reviews({ page, pageSize });
       setData(res);
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Operation failed');
     } finally {
       setLoading(false);
     }
@@ -33,8 +35,8 @@ export default function AdminReviewsPage() {
     try {
       await api.admin.deleteReview(reviewId);
       fetchReviews();
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Delete failed');
     }
   };
 
@@ -49,6 +51,12 @@ export default function AdminReviewsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.reviews')}</h1>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 text-sm">
+          {error}
+        </div>
+      )}
 
       {/* Table */}
       <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none overflow-hidden">

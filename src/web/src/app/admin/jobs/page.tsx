@@ -27,6 +27,7 @@ export default function AdminJobsPage() {
   const { t } = useLanguage();
   const [data, setData] = useState<PaginatedResponse<AdminJobDto> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState<number | undefined>(undefined);
   const [tradeFilter, setTradeFilter] = useState<number | undefined>(undefined);
   const [page, setPage] = useState(1);
@@ -34,6 +35,7 @@ export default function AdminJobsPage() {
 
   const fetchJobs = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await api.admin.jobs({
         status: statusFilter,
@@ -42,8 +44,8 @@ export default function AdminJobsPage() {
         pageSize,
       });
       setData(res);
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Operation failed');
     } finally {
       setLoading(false);
     }
@@ -58,8 +60,8 @@ export default function AdminJobsPage() {
     try {
       await api.admin.deleteJob(jobId);
       fetchJobs();
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Delete failed');
     }
   };
 
@@ -86,6 +88,12 @@ export default function AdminJobsPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.jobs')}</h1>
+
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/20 text-red-600 dark:text-red-400 text-sm">
+          {error}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">

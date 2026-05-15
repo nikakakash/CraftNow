@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
@@ -18,6 +18,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,7 +55,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
       setMessage('');
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('bids.sendFailed'));
+      setError(errMsg(err));
     } finally {
       setLoading(false);
     }
