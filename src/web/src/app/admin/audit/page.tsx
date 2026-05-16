@@ -40,7 +40,7 @@ export default function AdminAuditPage() {
       </header>
 
       <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto table-scroll-hint">
           <table className="w-full text-sm">
             <thead className="bg-stone-50 dark:bg-stone-900/50 text-xs uppercase text-stone-500 dark:text-stone-400">
               <tr>

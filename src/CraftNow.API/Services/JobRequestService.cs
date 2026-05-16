@@ -24,7 +24,7 @@ public class JobRequestService : IJobRequestService
         _creditService = creditService;
     }
 
-    public async Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request)
+    public async Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request, CancellationToken ct = default)
     {
         var jobRequest = new JobRequest
         {
@@ -55,10 +55,10 @@ public class JobRequestService : IJobRequestService
         }
 
         _db.JobRequests.Add(jobRequest);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         // Job owner always sees full details.
-        return await GetJobRequestByIdAsync(jobRequest.Id, viewerId: customerId)
+        return await GetJobRequestByIdAsync(jobRequest.Id, viewerId: customerId, ct: ct)
                ?? throw new InvalidOperationException("Failed to create job request.");
     }
 
@@ -70,7 +70,8 @@ public class JobRequestService : IJobRequestService
         double? viewerLat = null,
         double? viewerLng = null,
         Guid? viewerId = null,
-        bool viewerIsAdmin = false)
+        bool viewerIsAdmin = false,
+        CancellationToken ct = default)
     {
         // D2: clamp before the query. Endpoint is anonymous, so without this
         // `?pageSize=99999999` would force EF to materialize tens of millions
@@ -91,15 +92,15 @@ public class JobRequestService : IJobRequestService
         if (!string.IsNullOrWhiteSpace(search))
             query = query.Where(j => j.Description.Contains(search));
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(ct);
 
         var jobs = await query
             .OrderByDescending(j => j.CreatedAt)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .ToListAsync();
+            .ToListAsync(ct);
 
-        var ratings = await FetchBidCraftsmanRatingsAsync(jobs);
+        var ratings = await FetchBidCraftsmanRatingsAsync(jobs, ct);
 
         // Determine which jobs the viewer has unlocked (creditS gate).
         // Job owners always see full details. Admins see full details.
@@ -108,7 +109,7 @@ public class JobRequestService : IJobRequestService
         if (viewerId.HasValue && !viewerIsAdmin)
         {
             var jobIds = jobs.Select(j => j.Id).ToList();
-            var unlocked = await _creditService.GetUnlockedJobIdsAsync(viewerId.Value, jobIds);
+            var unlocked = await _creditService.GetUnlockedJobIdsAsync(viewerId.Value, jobIds, ct);
             unlockedJobIds = new HashSet<Guid>(unlocked);
         }
 
@@ -132,7 +133,7 @@ public class JobRequestService : IJobRequestService
         };
     }
 
-    public async Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId)
+    public async Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId, CancellationToken ct = default)
     {
         // Jobs posted by this user (customer) OR jobs where this user placed a bid (craftsman)
         var jobs = await _db.JobRequests
@@ -140,18 +141,18 @@ public class JobRequestService : IJobRequestService
             .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
             .Where(j => j.CustomerId == userId || j.Bids.Any(b => b.CraftsmanId == userId))
             .OrderByDescending(j => j.CreatedAt)
-            .ToListAsync();
+            .ToListAsync(ct);
 
-        var ratings = await FetchBidCraftsmanRatingsAsync(jobs);
+        var ratings = await FetchBidCraftsmanRatingsAsync(jobs, ct);
         return jobs.Select(j => MapToDto(j, ratings)).ToList();
     }
 
-    public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false)
+    public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false, CancellationToken ct = default)
     {
         var j = await _db.JobRequests
             .Include(x => x.Customer)
             .Include(x => x.Bids).ThenInclude(b => b.Craftsman)
-            .FirstOrDefaultAsync(x => x.Id == id);
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (j is null) return null;
 
@@ -162,7 +163,7 @@ public class JobRequestService : IJobRequestService
             || j.CustomerId == viewerId.Value // job owner
             || await _creditService.IsJobUnlockedAsync(viewerId.Value, id);
 
-        var ratings = await FetchBidCraftsmanRatingsAsync(new[] { j });
+        var ratings = await FetchBidCraftsmanRatingsAsync(new[] { j }, ct);
         return MapToDto(j, ratings, null, null, isUnlocked);
     }
 
@@ -191,21 +192,21 @@ public class JobRequestService : IJobRequestService
             .ToDictionaryAsync(x => x.Key, x => x.Avg, ct);
     }
 
-    public async Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request)
+    public async Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request, CancellationToken ct = default)
     {
         // Credit gate: craftsman must unlock the job before placing a bid.
         var isUnlocked = await _creditService.IsJobUnlockedAsync(craftsmanId, jobRequestId);
         if (!isUnlocked)
             throw new InvalidOperationException("You must unlock this job before placing a bid.");
 
-        var jobRequest = await _db.JobRequests.FindAsync(jobRequestId)
+        var jobRequest = await _db.JobRequests.FindAsync(new object[] { jobRequestId }, ct)
             ?? throw new KeyNotFoundException("Job request not found.");
 
         if (jobRequest.Status != JobRequestStatus.Open)
             throw new InvalidOperationException("Job request is no longer open.");
 
         var existingBid = await _db.Bids
-            .AnyAsync(b => b.JobRequestId == jobRequestId && b.CraftsmanId == craftsmanId);
+            .AnyAsync(b => b.JobRequestId == jobRequestId && b.CraftsmanId == craftsmanId, ct);
         if (existingBid)
             throw new InvalidOperationException("You have already placed a bid on this job request.");
 
@@ -216,14 +217,14 @@ public class JobRequestService : IJobRequestService
             CraftsmanId = craftsmanId,
             Price = request.Price,
             Message = request.Message,
-            ProposedDate = request.ProposedDate
+            ProposedDate = request.ProposedDate?.UtcDateTime
         };
 
         _db.Bids.Add(bid);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         var jobForNotify = await _db.JobRequests.AsNoTracking()
-            .FirstOrDefaultAsync(j => j.Id == jobRequestId);
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct);
         if (jobForNotify is not null)
         {
             // Customer sees their posted jobs under /dashboard?tab=jobs.
@@ -240,15 +241,15 @@ public class JobRequestService : IJobRequestService
         }
 
         // The craftsman has proven access (they unlocked + bid), so return full DTO.
-        return await GetJobRequestByIdAsync(jobRequestId, viewerId: craftsmanId)
+        return await GetJobRequestByIdAsync(jobRequestId, viewerId: craftsmanId, ct: ct)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
-    public async Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId)
+    public async Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId, CancellationToken ct = default)
     {
         var jobRequest = await _db.JobRequests
             .Include(j => j.Bids)
-            .FirstOrDefaultAsync(j => j.Id == jobRequestId)
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct)
             ?? throw new KeyNotFoundException("Job request not found.");
 
         if (jobRequest.CustomerId != customerId)
@@ -282,7 +283,7 @@ public class JobRequestService : IJobRequestService
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -315,14 +316,14 @@ public class JobRequestService : IJobRequestService
         }
 
         // Job owner (customer) always sees full details.
-        return await GetJobRequestByIdAsync(jobRequestId, viewerId: customerId)
+        return await GetJobRequestByIdAsync(jobRequestId, viewerId: customerId, ct: ct)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
-    public async Task<JobRequestDto> CompleteJobRequestAsync(Guid jobRequestId, Guid customerId)
+    public async Task<JobRequestDto> CompleteJobRequestAsync(Guid jobRequestId, Guid customerId, CancellationToken ct = default)
     {
         var jobRequest = await _db.JobRequests
-            .FirstOrDefaultAsync(j => j.Id == jobRequestId)
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct)
             ?? throw new KeyNotFoundException("Job request not found.");
 
         if (jobRequest.CustomerId != customerId)
@@ -337,17 +338,17 @@ public class JobRequestService : IJobRequestService
 
         jobRequest.Status = JobRequestStatus.Completed;
         jobRequest.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
-        return await GetJobRequestByIdAsync(jobRequestId, viewerId: customerId)
+        return await GetJobRequestByIdAsync(jobRequestId, viewerId: customerId, ct: ct)
                ?? throw new InvalidOperationException("Failed to retrieve job request.");
     }
 
-    public async Task DeleteJobRequestAsync(Guid jobRequestId, Guid customerId)
+    public async Task DeleteJobRequestAsync(Guid jobRequestId, Guid customerId, CancellationToken ct = default)
     {
         var jobRequest = await _db.JobRequests
             .Include(j => j.Bids)
-            .FirstOrDefaultAsync(j => j.Id == jobRequestId)
+            .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct)
             ?? throw new KeyNotFoundException("Job request not found.");
 
         if (jobRequest.CustomerId != customerId)
@@ -358,7 +359,7 @@ public class JobRequestService : IJobRequestService
 
         _db.Bids.RemoveRange(jobRequest.Bids);
         _db.JobRequests.Remove(jobRequest);
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
     }
 
     private JobRequestDto MapToDto(JobRequest j, IReadOnlyDictionary<Guid, double> craftsmanRatings)

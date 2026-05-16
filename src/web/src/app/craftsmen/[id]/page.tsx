@@ -393,7 +393,7 @@ export default function CraftsmanProfilePage() {
           borderBottom: '1px solid var(--line-soft)',
         }}
       >
-        <div className="container" style={{ display: 'flex', gap: 30, overflowX: 'auto' }}>
+        <div className="container" style={{ display: 'flex', gap: 'clamp(12px, 3vw, 30px)', overflowX: 'auto' }}>
           {tabs
             .filter((tb) => tb.visible)
             .map((tb) => (
@@ -427,18 +427,18 @@ export default function CraftsmanProfilePage() {
           {tab === 'about' && (
             <div
               className="about-grid"
-              style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 60 }}
+              style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 'clamp(24px, 4vw, 60px)' }}
             >
               <div>
                 <Kicker className="mb-5">
                   {t('craftsmanProfile.aboutKicker') || 'The craftsman'}
                 </Kicker>
                 {craftsman.bio ? (
-                  <h2
+                  <p
                     className="serif"
                     style={{
-                      fontSize: 'clamp(28px, 3.4vw, 40px)',
-                      lineHeight: 1.15,
+                      fontSize: 'clamp(18px, 2vw, 24px)',
+                      lineHeight: 1.45,
                       letterSpacing: '-0.02em',
                       fontWeight: 400,
                       margin: '0 0 28px',
@@ -446,13 +446,13 @@ export default function CraftsmanProfilePage() {
                     }}
                   >
                     {craftsman.bio}
-                  </h2>
+                  </p>
                 ) : (
-                  <h2
+                  <p
                     className="serif"
                     style={{
-                      fontSize: 'clamp(28px, 3.4vw, 40px)',
-                      lineHeight: 1.15,
+                      fontSize: 'clamp(18px, 2vw, 24px)',
+                      lineHeight: 1.45,
                       letterSpacing: '-0.02em',
                       fontWeight: 400,
                       margin: '0 0 28px',
@@ -460,7 +460,7 @@ export default function CraftsmanProfilePage() {
                     }}
                   >
                     {t('craftsmanProfile.noBio') || 'No bio provided yet.'}
-                  </h2>
+                  </p>
                 )}
 
                 <div style={{ color: 'var(--accent)', margin: '28px 0' }}>
@@ -526,8 +526,8 @@ export default function CraftsmanProfilePage() {
                 </div>
               </div>
               <style>{`
-                @media (max-width: 900px) {
-                  .about-grid { grid-template-columns: 1fr !important; gap: 36px !important; }
+                @media (max-width: 768px) {
+                  .about-grid { grid-template-columns: 1fr !important; gap: 24px !important; }
                 }
               `}</style>
             </div>
@@ -874,8 +874,11 @@ export default function CraftsmanProfilePage() {
                 ))}
               </div>
               <style>{`
-                @media (max-width: 700px) {
+                @media (max-width: 560px) {
                   .avail-grid { grid-template-columns: repeat(4, 1fr) !important; }
+                }
+                @media (max-width: 400px) {
+                  .avail-grid { grid-template-columns: repeat(3, 1fr) !important; }
                 }
               `}</style>
 

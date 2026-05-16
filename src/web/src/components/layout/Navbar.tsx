@@ -117,7 +117,7 @@ export function Navbar() {
           borderBottom: `1px solid ${scrolled ? 'var(--line-soft)' : 'transparent'}`,
         }}
       >
-        <div className="container flex items-center justify-between" style={{ padding: '16px 28px' }}>
+        <div className="container flex items-center justify-between" style={{ padding: '16px clamp(18px, 3vw, 28px)' }}>
           {/* Logo — serif italic "Craft" + sans "Now" + accent dot */}
           <Link
             href="/"
@@ -268,7 +268,7 @@ export function Navbar() {
                 {userMenuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 mt-2 min-w-[220px] rounded-[14px] overflow-hidden"
+                    className="absolute right-0 mt-2 min-w-[200px] max-w-[calc(100vw-32px)] rounded-[14px] overflow-hidden"
                     style={{
                       background: 'var(--paper)',
                       border: '1px solid var(--line-soft)',

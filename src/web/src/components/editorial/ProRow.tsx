@@ -74,7 +74,7 @@ export function ProRow({ craftsman }: ProRowProps) {
           <div className="flex items-center gap-2 mb-1.5">
             <h3
               className="serif font-normal m-0"
-              style={{ fontSize: 26, lineHeight: 1.1, letterSpacing: '-0.01em' }}
+              style={{ fontSize: 'clamp(20px, 5vw, 26px)', lineHeight: 1.1, letterSpacing: '-0.01em' }}
             >
               {craftsman.fullName}
             </h3>

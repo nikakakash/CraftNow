@@ -106,7 +106,7 @@ function QuickActionBanner() {
       onMouseLeave={() => setHover(false)}
       className="cursor-pointer"
       style={{
-        padding: '28px 36px',
+        padding: 'clamp(20px, 4vw, 28px) clamp(16px, 4vw, 36px)',
         borderRadius: 16,
         background: hover ? 'var(--ink)' : 'var(--ink)',
         color: 'var(--paper)',

@@ -22,7 +22,7 @@ interface SectionHeadProps {
  */
 export function SectionHead({ kicker, title, em, right }: SectionHeadProps) {
   return (
-    <div className="flex items-end justify-between gap-10 mb-12 flex-wrap">
+    <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-10 mb-8 md:mb-12">
       <div>
         <Kicker className="mb-5">{kicker}</Kicker>
         <h2

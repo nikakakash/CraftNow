@@ -100,7 +100,7 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 top-full w-80 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl shadow-lg overflow-hidden z-50">
+        <div className="absolute right-0 mt-2 top-full w-[min(320px,calc(100vw-32px))] bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 rounded-xl shadow-lg overflow-hidden z-50">
           <div className="flex items-center justify-between px-4 py-3 border-b border-stone-200 dark:border-stone-800">
             <span className="font-semibold text-stone-900 dark:text-stone-100">
               {t('notifications.title')}

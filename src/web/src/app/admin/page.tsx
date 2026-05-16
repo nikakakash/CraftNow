@@ -55,7 +55,7 @@ export default function AdminDashboard() {
       <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.dashboard')}</h1>
 
       {/* Stats cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
         {statCards.map((card) => (
           <div
             key={card.label}
@@ -111,7 +111,7 @@ export default function AdminDashboard() {
       {/* Recent users */}
       <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6">
         <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.recentUsers')}</h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto table-scroll-hint">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400">

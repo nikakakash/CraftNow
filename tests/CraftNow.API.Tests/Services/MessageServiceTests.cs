@@ -278,10 +278,7 @@ public class MessageServiceTests
         updatedConv.LastMessageAt.Should().BeOnOrAfter(beforeSend);
     }
 
-    // 11 - MarkAsReadAsync uses ExecuteUpdateAsync which is not supported by InMemory provider.
-    // For the participant path we verify the method reaches the write (throws
-    // InvalidOperationException from InMemory) rather than short-circuiting on
-    // the D1 membership guard.
+    // 11 - MarkAsReadAsync now uses IsRelational() fallback so it works on InMemory.
     [Fact]
     public async Task MarkAsReadAsync_MarksMessagesAsRead()
     {
@@ -292,23 +289,23 @@ public class MessageServiceTests
 
         var conv = CreateConversation(user1.Id, user2.Id);
         db.Conversations.Add(conv);
+        db.Messages.Add(CreateMessage(conv.Id, user2.Id, "unread", isRead: false));
         await db.SaveChangesAsync();
         var sut = new MessageService(db);
 
-        // Act & Assert - user1 IS a participant; the D1 guard returns Ok and
-        // execution proceeds to ExecuteUpdateAsync, which InMemory can't
-        // translate. The exception proves the happy path reaches the write.
-        Func<Task> act = () => sut.MarkAsReadAsync(conv.Id, user1.Id);
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        // Act
+        var result = await sut.MarkAsReadAsync(conv.Id, user1.Id);
+
+        // Assert
+        result.Should().Be(IMessageService.MarkAsReadResult.Ok);
+        db.Messages.Single().IsRead.Should().BeTrue();
     }
 
     // 12
     [Fact]
     public async Task MarkAsReadAsync_OnlyMarksOtherUsersMessages()
     {
-        // This test validates the query filter logic:
         // The method filters by SenderId != userId, meaning only the OTHER user's messages get marked.
-        // Since ExecuteUpdateAsync doesn't work on InMemory, we verify the expected exception.
         using var db = TestDbContextFactory.Create();
         var (user1, user2) = CreateOrderedUsers();
         db.Users.AddRange(user1, user2);
@@ -316,14 +313,21 @@ public class MessageServiceTests
         var conv = CreateConversation(user1.Id, user2.Id);
         db.Conversations.Add(conv);
 
-        // user1's own messages should NOT be marked as read
+        // user1's own message should NOT be marked as read
         db.Messages.Add(CreateMessage(conv.Id, user1.Id, "my msg", isRead: false));
+        // user2's message SHOULD be marked as read
+        db.Messages.Add(CreateMessage(conv.Id, user2.Id, "their msg", isRead: false));
         await db.SaveChangesAsync();
         var sut = new MessageService(db);
 
-        // Act & Assert - ExecuteUpdateAsync not supported on InMemory
-        Func<Task> act = () => sut.MarkAsReadAsync(conv.Id, user1.Id);
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        // Act
+        var result = await sut.MarkAsReadAsync(conv.Id, user1.Id);
+
+        // Assert
+        result.Should().Be(IMessageService.MarkAsReadResult.Ok);
+        var msgs = db.Messages.ToList();
+        msgs.Single(m => m.SenderId == user1.Id).IsRead.Should().BeFalse("own messages stay unread");
+        msgs.Single(m => m.SenderId == user2.Id).IsRead.Should().BeTrue("other's messages get marked read");
     }
 
     // D1: the interesting paths — non-participant and nonexistent conversation —
@@ -441,5 +445,64 @@ public class MessageServiceTests
 
         // Assert
         result.Should().Be(1);
+    }
+
+    // ===== Content validation (Phase 2A) =====
+
+    [Fact]
+    public async Task SendMessageAsync_EmptyContent_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (user1, user2) = CreateOrderedUsers();
+        db.Users.AddRange(user1, user2);
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        var act = () => sut.SendMessageAsync(user1.Id, user2.Id, "   ");
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*empty*");
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_Over4000Chars_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (user1, user2) = CreateOrderedUsers();
+        db.Users.AddRange(user1, user2);
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        var longContent = new string('A', 4001);
+        var act = () => sut.SendMessageAsync(user1.Id, user2.Id, longContent);
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*4000*");
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_Exactly4000Chars_Succeeds()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (user1, user2) = CreateOrderedUsers();
+        db.Users.AddRange(user1, user2);
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        var content = new string('A', 4000);
+        var result = await sut.SendMessageAsync(user1.Id, user2.Id, content);
+        result.Content.Should().HaveLength(4000);
+    }
+
+    [Fact]
+    public async Task SendMessageAsync_SelfMessage_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var user = TestDataSeeder.CreateCustomer();
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        var act = () => sut.SendMessageAsync(user.Id, user.Id, "hello");
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*yourself*");
     }
 }

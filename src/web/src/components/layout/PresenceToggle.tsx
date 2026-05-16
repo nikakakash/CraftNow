@@ -19,7 +19,7 @@ import {
  * <see cref="ServiceLocationSection"/> write-updates this cache on mode save,
  * so the navbar reflects settings changes without waiting for TTL.
  */
-export function PresenceToggle() {
+export function PresenceToggle({ className }: { className?: string } = {}) {
   const { user } = useAuth();
   const { isOnline, onlineUntil, error, goOnline, goOffline } = usePresence();
   const { t } = useLanguage();
@@ -77,7 +77,7 @@ export function PresenceToggle() {
       onClick={handleClick}
       disabled={busy}
       title={error ?? undefined}
-      className={`hidden md:inline-flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
+      className={`${className ?? 'hidden md:inline-flex'} items-center gap-2 px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
         isOnline
           ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
           : 'bg-stone-50 dark:bg-stone-800 text-stone-500 dark:text-stone-400 border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'

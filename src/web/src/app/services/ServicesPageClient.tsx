@@ -98,7 +98,7 @@ export default function ServicesPageClient() {
   };
 
   return (
-    <div className="page" style={{ paddingTop: 88, color: 'var(--ink)' }}>
+    <div className="page" style={{ paddingTop: 'clamp(48px, 8vw, 88px)', color: 'var(--ink)' }}>
       {/* ============ HERO ============ */}
       <section
         style={{
@@ -324,7 +324,7 @@ export default function ServicesPageClient() {
       </section>
 
       {/* ============ FEATURED BENTO ============ */}
-      <section className="py-16 md:pt-[140px] md:pb-[120px]">
+      <section className="py-10 md:pt-[140px] md:pb-[120px]">
         <div className="container">
           <SectionHead
             kicker={`02 — ${t('hero.popularServices')}`}
@@ -424,7 +424,7 @@ export default function ServicesPageClient() {
       {/* ============ PRICING TRANSPARENCY ============ */}
       <section
         style={{
-          padding: '120px 0',
+          padding: 'clamp(48px, 10vw, 120px) 0',
           background: 'var(--paper-warm)',
           borderTop: '1px solid var(--line-soft)',
           borderBottom: '1px solid var(--line-soft)',
@@ -495,7 +495,7 @@ export default function ServicesPageClient() {
       </section>
 
       {/* ============ CTA ============ */}
-      <section style={{ padding: '140px 0' }}>
+      <section style={{ padding: 'clamp(48px, 10vw, 140px) 0' }}>
         <div className="container text-center">
           <Reveal>
             <Kicker className="mb-6 inline-block">

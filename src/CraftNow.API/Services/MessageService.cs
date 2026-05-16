@@ -72,6 +72,13 @@ public class MessageService : IMessageService
 
     public async Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content, bool isSystem = false, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(content))
+            throw new InvalidOperationException("Message content cannot be empty.");
+        if (content.Length > 4000)
+            throw new InvalidOperationException("Message content exceeds the 4000-character limit.");
+        if (senderId == recipientId)
+            throw new InvalidOperationException("Cannot send a message to yourself.");
+
         var conv = await FindConversationAsync(senderId, recipientId, ct);
 
         if (conv == null)
@@ -129,9 +136,21 @@ public class MessageService : IMessageService
         if (conversation.User1Id != userId && conversation.User2Id != userId)
             return IMessageService.MarkAsReadResult.Forbidden;
 
-        await _db.Messages
-            .Where(m => m.ConversationId == conversationId && m.SenderId != userId && !m.IsRead)
-            .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true), ct);
+        if (_db.Database.IsRelational())
+        {
+            await _db.Messages
+                .Where(m => m.ConversationId == conversationId && m.SenderId != userId && !m.IsRead)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.IsRead, true), ct);
+        }
+        else
+        {
+            // InMemory fallback — load-and-mutate.
+            var unread = await _db.Messages
+                .Where(m => m.ConversationId == conversationId && m.SenderId != userId && !m.IsRead)
+                .ToListAsync(ct);
+            foreach (var m in unread) m.IsRead = true;
+            await _db.SaveChangesAsync(ct);
+        }
         return IMessageService.MarkAsReadResult.Ok;
     }
 

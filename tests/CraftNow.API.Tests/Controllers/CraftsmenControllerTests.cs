@@ -37,7 +37,7 @@ public class CraftsmenControllerTests
             PageSize = 20
         };
         _craftsmanServiceMock
-            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20))
+            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20, It.IsAny<CancellationToken>()))
             .ReturnsAsync(craftsmen);
 
         // Act
@@ -55,14 +55,14 @@ public class CraftsmenControllerTests
         // Arrange
         var trade = TradeType.Plumber;
         _craftsmanServiceMock
-            .Setup(s => s.GetCraftsmenAsync(trade, null, 1, 20))
+            .Setup(s => s.GetCraftsmenAsync(trade, null, 1, 20, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PaginatedResponse<CraftsmanProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
         await _controller.GetCraftsmen(trade, null, 1, 20);
 
         // Assert
-        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(trade, null, 1, 20), Times.Once);
+        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(trade, null, 1, 20, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -70,14 +70,14 @@ public class CraftsmenControllerTests
     {
         // Arrange
         _craftsmanServiceMock
-            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20))
+            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PaginatedResponse<CraftsmanProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
         await _controller.GetCraftsmen(null, null, 1, 20);
 
         // Assert
-        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(null, null, 1, 20), Times.Once);
+        _craftsmanServiceMock.Verify(s => s.GetCraftsmenAsync(null, null, 1, 20, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public class CraftsmenControllerTests
     {
         // Arrange
         _craftsmanServiceMock
-            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20))
+            .Setup(s => s.GetCraftsmenAsync(null, null, 1, 20, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PaginatedResponse<CraftsmanProfileDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
@@ -103,7 +103,7 @@ public class CraftsmenControllerTests
         // Arrange
         var id = Guid.NewGuid();
         var craftsman = new CraftsmanProfileDto { Id = id, FullName = "Test Craftsman" };
-        _craftsmanServiceMock.Setup(s => s.GetCraftsmanByIdAsync(id)).ReturnsAsync(craftsman);
+        _craftsmanServiceMock.Setup(s => s.GetCraftsmanByIdAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(craftsman);
 
         // Act
         var result = await _controller.GetCraftsman(id);
@@ -118,7 +118,7 @@ public class CraftsmenControllerTests
     {
         // Arrange
         var id = Guid.NewGuid();
-        _craftsmanServiceMock.Setup(s => s.GetCraftsmanByIdAsync(id))
+        _craftsmanServiceMock.Setup(s => s.GetCraftsmanByIdAsync(id, It.IsAny<CancellationToken>()))
             .ReturnsAsync((CraftsmanProfileDto?)null);
 
         // Act

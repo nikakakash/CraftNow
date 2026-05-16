@@ -32,7 +32,11 @@ public class ReviewsController : ControllerBase
             await _reviewService.CreateReviewAsync(userId, craftsmanId, request);
             return Ok(new { message = "Review submitted successfully." });
         }
-        catch (Exception ex)
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (InvalidOperationException ex)
         {
             return BadRequest(new { error = ex.Message });
         }

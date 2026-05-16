@@ -236,6 +236,24 @@ body.lang-ka .serif {
 .scroll-row { scrollbar-width: none; }
 
 /* ==========================================================================
+   Table scroll hint — right-edge fade on mobile to hint horizontal scroll
+   ========================================================================== */
+.table-scroll-hint { position: relative; }
+.table-scroll-hint::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 24px;
+  background: linear-gradient(to right, transparent, var(--paper, #fff));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+@media (max-width: 768px) {
+  .table-scroll-hint::after { opacity: 1; }
+}
+
+/* ==========================================================================
    Keyframes
    ========================================================================== */
 @keyframes fadeSlide {

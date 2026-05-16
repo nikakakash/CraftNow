@@ -134,7 +134,7 @@ export default function AdminJobsPage() {
         ) : !data || data.items.length === 0 ? (
           <div className="text-center py-16 text-stone-500 dark:text-stone-400">{t('admin.noData')}</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto table-scroll-hint">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400">

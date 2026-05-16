@@ -137,7 +137,7 @@ public class QuoteService : IQuoteService
 
         switch (newStatus)
         {
-            case QuoteStatus.Accepted when isCustomer:
+            case QuoteStatus.Accepted when isCustomer && q.Status == QuoteStatus.Sent:
                 q.Status = QuoteStatus.Accepted;
                 q.AcceptedAt = DateTime.UtcNow;
                 await _notifications.NotifyAsync(
@@ -152,10 +152,10 @@ public class QuoteService : IQuoteService
                         : "/dashboard",
                     metadata: new { quoteId = q.Id, bookingId = q.BookingId });
                 break;
-            case QuoteStatus.Rejected when isCustomer:
+            case QuoteStatus.Rejected when isCustomer && q.Status == QuoteStatus.Sent:
                 q.Status = QuoteStatus.Rejected;
                 break;
-            case QuoteStatus.Expired when isCraftsman:
+            case QuoteStatus.Expired when isCraftsman && (q.Status == QuoteStatus.Sent || q.Status == QuoteStatus.Draft):
                 q.Status = QuoteStatus.Expired;
                 break;
             default:

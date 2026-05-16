@@ -21,7 +21,8 @@ public class AuditLogger : IAuditLogger
         string targetType,
         Guid? targetId = null,
         string? details = null,
-        string? ip = null)
+        string? ip = null,
+        CancellationToken ct = default)
     {
         try
         {
@@ -35,7 +36,7 @@ public class AuditLogger : IAuditLogger
                 Details = Truncate(details, 2000),
                 Ip = ip
             });
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
         }
         catch (Exception ex)
         {

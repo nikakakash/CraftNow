@@ -16,7 +16,7 @@ public class ReferralServiceTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
-        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var first = await sut.GetOrCreateForUserAsync(user.Id);
         var second = await sut.GetOrCreateForUserAsync(user.Id);
 
@@ -33,7 +33,7 @@ public class ReferralServiceTests
         db.Users.AddRange(owner, redeemer);
         await db.SaveChangesAsync();
 
-        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var code = await sut.GetOrCreateForUserAsync(owner.Id);
 
         var redeemed = await sut.RedeemAsync(redeemer.Id, code.Code);
@@ -51,7 +51,7 @@ public class ReferralServiceTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
-        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var code = await sut.GetOrCreateForUserAsync(user.Id);
 
         var redeemed = await sut.RedeemAsync(user.Id, code.Code);
@@ -68,7 +68,7 @@ public class ReferralServiceTests
         db.Users.AddRange(ownerA, ownerB, redeemer);
         await db.SaveChangesAsync();
 
-        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var codeA = await sut.GetOrCreateForUserAsync(ownerA.Id);
         var codeB = await sut.GetOrCreateForUserAsync(ownerB.Id);
 
@@ -87,7 +87,7 @@ public class ReferralServiceTests
         db.Users.Add(user);
         await db.SaveChangesAsync();
 
-        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications());
+        var sut = new ReferralService(db, NullLogger<ReferralService>.Instance, TestDoubles.NoOpNotifications(), TestDoubles.NoOpCreditService());
         var result = await sut.RedeemAsync(user.Id, "NOPE");
         result.Should().BeNull();
     }

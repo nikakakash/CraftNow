@@ -42,7 +42,7 @@ public class JobRequestsControllerTests
             PageSize = 20
         };
         _jobRequestServiceMock
-            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>()))
+            .Setup(s => s.GetOpenJobRequestsAsync(null, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(jobs);
 
         // Act
@@ -60,7 +60,7 @@ public class JobRequestsControllerTests
         // Arrange
         var trade = TradeType.Electrician;
         _jobRequestServiceMock
-            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>()))
+            .Setup(s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new PaginatedResponse<JobRequestDto> { Items = [], TotalCount = 0, Page = 1, PageSize = 20 });
 
         // Act
@@ -68,7 +68,7 @@ public class JobRequestsControllerTests
 
         // Assert
         _jobRequestServiceMock.Verify(
-            s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>()),
+            s => s.GetOpenJobRequestsAsync(trade, null, 1, 20, It.IsAny<double?>(), It.IsAny<double?>(), It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -78,7 +78,7 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var job = new JobRequestDto { Id = jobId, Description = "Test job" };
-        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId, It.IsAny<Guid?>(), It.IsAny<bool>())).ReturnsAsync(job);
+        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId, It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>())).ReturnsAsync(job);
 
         // Act
         var result = await _controller.GetJobRequest(jobId);
@@ -93,7 +93,7 @@ public class JobRequestsControllerTests
     {
         // Arrange
         var jobId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId, It.IsAny<Guid?>(), It.IsAny<bool>()))
+        _jobRequestServiceMock.Setup(s => s.GetJobRequestByIdAsync(jobId, It.IsAny<Guid?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((JobRequestDto?)null);
 
         // Act
@@ -121,7 +121,7 @@ public class JobRequestsControllerTests
             Description = request.Description,
             Budget = request.Budget
         };
-        _jobRequestServiceMock.Setup(s => s.CreateJobRequestAsync(_userId, request)).ReturnsAsync(jobDto);
+        _jobRequestServiceMock.Setup(s => s.CreateJobRequestAsync(_userId, request, It.IsAny<CancellationToken>())).ReturnsAsync(jobDto);
 
         // Act
         var result = await _controller.CreateJobRequest(request);
@@ -141,14 +141,14 @@ public class JobRequestsControllerTests
             TradeType = TradeType.Electrician,
             Description = "Install wiring"
         };
-        _jobRequestServiceMock.Setup(s => s.CreateJobRequestAsync(It.IsAny<Guid>(), It.IsAny<CreateJobRequestDto>()))
+        _jobRequestServiceMock.Setup(s => s.CreateJobRequestAsync(It.IsAny<Guid>(), It.IsAny<CreateJobRequestDto>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new JobRequestDto { Id = Guid.NewGuid() });
 
         // Act
         await _controller.CreateJobRequest(request);
 
         // Assert
-        _jobRequestServiceMock.Verify(s => s.CreateJobRequestAsync(_userId, request), Times.Once);
+        _jobRequestServiceMock.Verify(s => s.CreateJobRequestAsync(_userId, request, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class JobRequestsControllerTests
         var jobId = Guid.NewGuid();
         var request = new CreateBidRequest { Price = 150m, Message = "I can do this" };
         var jobDto = new JobRequestDto { Id = jobId, BidCount = 1 };
-        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(jobId, _userId, request)).ReturnsAsync(jobDto);
+        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(jobId, _userId, request, It.IsAny<CancellationToken>())).ReturnsAsync(jobDto);
 
         // Act
         var result = await _controller.CreateBid(jobId, request);
@@ -174,7 +174,7 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var request = new CreateBidRequest { Price = 100m, Message = "My bid" };
-        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(jobId, _userId, request))
+        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(jobId, _userId, request, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new KeyNotFoundException("Job request not found"));
 
         // Act
@@ -190,7 +190,7 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var request = new CreateBidRequest { Price = 100m, Message = "My bid" };
-        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(jobId, _userId, request))
+        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(jobId, _userId, request, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("Already bid on this job"));
 
         // Act
@@ -206,14 +206,14 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var request = new CreateBidRequest { Price = 200m, Message = "Available now" };
-        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateBidRequest>()))
+        _jobRequestServiceMock.Setup(s => s.CreateBidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CreateBidRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new JobRequestDto { Id = jobId });
 
         // Act
         await _controller.CreateBid(jobId, request);
 
         // Assert
-        _jobRequestServiceMock.Verify(s => s.CreateBidAsync(jobId, _userId, request), Times.Once);
+        _jobRequestServiceMock.Verify(s => s.CreateBidAsync(jobId, _userId, request, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class JobRequestsControllerTests
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
         var jobDto = new JobRequestDto { Id = jobId, Status = JobRequestStatus.InProgress };
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId)).ReturnsAsync(jobDto);
+        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(jobDto);
 
         // Act
         var result = await _controller.AcceptBid(jobId, bidId);
@@ -239,7 +239,7 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId))
+        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException());
 
         // Act
@@ -255,7 +255,7 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId))
+        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new KeyNotFoundException("Bid not found"));
 
         // Act
@@ -271,13 +271,13 @@ public class JobRequestsControllerTests
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>()))
+        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new JobRequestDto { Id = jobId });
 
         // Act
         await _controller.AcceptBid(jobId, bidId);
 
         // Assert
-        _jobRequestServiceMock.Verify(s => s.AcceptBidAsync(jobId, bidId, _userId), Times.Once);
+        _jobRequestServiceMock.Verify(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

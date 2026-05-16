@@ -102,14 +102,15 @@ public class RefreshTokenService : IRefreshTokenService
 
     public async Task RevokeAllForUserAsync(Guid userId, CancellationToken ct = default)
     {
-        try
+        if (_db.Database.IsRelational())
         {
             await _db.RefreshTokens
                 .Where(t => t.UserId == userId && t.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, DateTime.UtcNow), ct);
         }
-        catch (InvalidOperationException)
+        else
         {
+            // InMemory fallback — load-and-mutate.
             var now = DateTime.UtcNow;
             var active = await _db.RefreshTokens
                 .Where(t => t.UserId == userId && t.RevokedAt == null)

@@ -390,10 +390,7 @@ export default function SettingsPage() {
         </Kicker>
 
         <div
-          className="grid items-end gap-10 lg:gap-16 mt-5"
-          style={{
-            gridTemplateColumns: 'minmax(0, 1fr) min(360px, 35%)',
-          }}
+          className="grid items-end gap-10 lg:gap-16 mt-5 grid-cols-1 lg:grid-cols-[1fr_min(360px,35%)]"
         >
           <div>
             <h1

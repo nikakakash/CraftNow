@@ -26,6 +26,14 @@ public class ReviewService : IReviewService
                 "You can only review a craftsman after an accepted booking or an accepted bid on one of your jobs.");
         }
 
+        // Prevent duplicate reviews: one review per reviewer per booking/job.
+        var exists = await _db.Reviews.AnyAsync(r =>
+            r.ReviewerId == reviewerId && r.CraftsmanId == craftsmanId &&
+            ((request.BookingId != null && r.BookingId == request.BookingId) ||
+             (request.JobRequestId != null && r.JobRequestId == request.JobRequestId)), ct);
+        if (exists)
+            throw new InvalidOperationException("You have already reviewed this craftsman for this job.");
+
         var review = new Review
         {
             Id = Guid.NewGuid(),

@@ -173,7 +173,7 @@ export default function NewJobPage() {
               <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-3">
                 {t('jobNew.selectTrade')}
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                 {ALL_TRADES.map((trade) => {
                   const isSelected = selectedTrade === trade;
                   return (
@@ -264,7 +264,7 @@ export default function NewJobPage() {
               <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-3">
                 {t('jobNew.urgencyLabel')}
               </label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-3">
                 {URGENCY_OPTIONS.map((opt) => {
                   const isSelected = urgency === opt.value;
                   return (

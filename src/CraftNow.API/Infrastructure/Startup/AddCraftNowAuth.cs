@@ -38,6 +38,9 @@ public static class CraftNowAuthExtensions
         var jwtKey = config["Jwt:Key"]
             ?? throw new InvalidOperationException(
                 "Jwt:Key is not configured. Set via user-secrets (dev) or Jwt__Key env var (prod).");
+        if (jwtKey.Length < 64)
+            throw new InvalidOperationException(
+                "Jwt:Key must be at least 64 characters for adequate HMAC-SHA256 security.");
 
         services.AddAuthentication(options =>
         {

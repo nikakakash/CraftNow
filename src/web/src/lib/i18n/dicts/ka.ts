@@ -225,7 +225,7 @@ const ka: TranslationDict = {
       factAvailable: '\u10EE\u10D4\u10DA\u10DB\u10D8\u10E1\u10D0\u10EC\u10D5\u10D3\u10DD\u10DB\u10D8\u10D0',
       factReviews: '\u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D4\u10D1\u10D8',
       factPortfolio: '\u10DE\u10DD\u10E0\u10E2\u10E4\u10DD\u10DA\u10D8\u10DD',
-      factMap: '\u10E0\u10E3\u10E3\u10E8\u10D6\u10D4',
+      factMap: '\u10E0\u10E3\u10D9\u10D0\u10D6\u10D4',
     },
 
     // ===== BOOKING =====

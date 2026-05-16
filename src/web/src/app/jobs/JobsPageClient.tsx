@@ -285,7 +285,7 @@ function JobsContent() {
           </div>
         ) : (
           <div className="flex flex-col gap-8">
-            <div className="grid md:grid-cols-2 gap-3.5">
+            <div className="grid sm:grid-cols-2 gap-3.5">
               {sortedJobs.map((job) => (
                 <div key={job.id} className="flex flex-col gap-3">
                   {/* ── Editorial Job Card ── */}

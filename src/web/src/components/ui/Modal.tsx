@@ -38,7 +38,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
       />
       {/* Panel */}
       <div
-        className="relative z-10 w-full max-w-lg rounded-[14px] p-8 my-auto animate-scale-in"
+        className="relative z-10 w-full max-w-[min(90vw,512px)] rounded-[14px] p-5 md:p-8 my-auto animate-scale-in"
         style={{
           background: "var(--paper)",
           border: "1px solid var(--line-soft)",
@@ -47,7 +47,7 @@ export function Modal({ isOpen, onClose, title, children }: ModalProps) {
         <div className="flex items-center justify-between mb-6">
           <h2
             className="serif font-normal m-0"
-            style={{ fontSize: 28, lineHeight: 1.05, letterSpacing: "-0.02em", color: "var(--ink)" }}
+            style={{ fontSize: 'clamp(20px, 4vw, 28px)', lineHeight: 1.05, letterSpacing: "-0.02em", color: "var(--ink)" }}
           >
             {title}
           </h2>

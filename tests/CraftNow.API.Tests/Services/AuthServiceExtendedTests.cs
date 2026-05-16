@@ -31,7 +31,8 @@ public class AuthServiceExtendedTests
             configMock.Object,
             TestDoubles.NoOpRefreshTokens(),
             TestDoubles.NoOpEmail(),
-            TestDoubles.NoOpGeocoder());
+            TestDoubles.NoOpGeocoder(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
     }
 
     private ApplicationUser CreateTestUser() => new()

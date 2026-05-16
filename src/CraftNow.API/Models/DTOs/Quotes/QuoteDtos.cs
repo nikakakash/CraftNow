@@ -41,10 +41,11 @@ public class CreateQuoteRequest
     [MaxLength(2000)]
     public string? Notes { get; set; }
 
+    [MaxLength(3)]
     public string Currency { get; set; } = "GEL";
     public DateTime? ExpiresAt { get; set; }
 
-    [Required, MinLength(1)]
+    [Required, MinLength(1), MaxLength(100)]
     public List<CreateQuoteLineItem> LineItems { get; set; } = [];
 }
 

@@ -102,7 +102,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
           <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1.5">
             {t('bids.proposedDate')}
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="date"
               value={proposedDate.split('T')[0] || ''}

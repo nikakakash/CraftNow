@@ -417,4 +417,40 @@ public class CreditServiceTests
 
         result.FreeStage.Should().BeTrue();
     }
+
+    // ── Admin grant — negative credits ──────────────────────────────────
+
+    [Fact]
+    public async Task AdminGrantCredits_NegativeCredits_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 10 });
+        await db.SaveChangesAsync();
+
+        var sut = CreateSut(db);
+        var act = () => sut.AdminGrantCreditsAsync(Guid.NewGuid(),
+            new AdminGrantCreditsRequest { CraftsmanId = craftsman.Id, Credits = -5, Reason = "Oops" });
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*positive*");
+    }
+
+    [Fact]
+    public async Task AdminGrantCredits_ZeroCredits_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 10 });
+        await db.SaveChangesAsync();
+
+        var sut = CreateSut(db);
+        var act = () => sut.AdminGrantCreditsAsync(Guid.NewGuid(),
+            new AdminGrantCreditsRequest { CraftsmanId = craftsman.Id, Credits = 0, Reason = "Zero" });
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*positive*");
+    }
 }

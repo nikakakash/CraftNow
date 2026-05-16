@@ -6,7 +6,7 @@ namespace CraftNow.API.Services;
 
 public interface IJobRequestService
 {
-    Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request);
+    Task<JobRequestDto> CreateJobRequestAsync(Guid customerId, CreateJobRequestDto request, CancellationToken ct = default);
     /// <summary>
     /// Open jobs, optionally trade/search-filtered. If <paramref name="viewerLat"/> and
     /// <paramref name="viewerLng"/> are both provided, every job with coords gets a
@@ -22,11 +22,12 @@ public interface IJobRequestService
         double? viewerLat = null,
         double? viewerLng = null,
         Guid? viewerId = null,
-        bool viewerIsAdmin = false);
-    Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false);
-    Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request);
-    Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId);
-    Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId);
-    Task<JobRequestDto> CompleteJobRequestAsync(Guid jobRequestId, Guid customerId);
-    Task DeleteJobRequestAsync(Guid jobRequestId, Guid customerId);
+        bool viewerIsAdmin = false,
+        CancellationToken ct = default);
+    Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false, CancellationToken ct = default);
+    Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request, CancellationToken ct = default);
+    Task<JobRequestDto> AcceptBidAsync(Guid jobRequestId, Guid bidId, Guid customerId, CancellationToken ct = default);
+    Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId, CancellationToken ct = default);
+    Task<JobRequestDto> CompleteJobRequestAsync(Guid jobRequestId, Guid customerId, CancellationToken ct = default);
+    Task DeleteJobRequestAsync(Guid jobRequestId, Guid customerId, CancellationToken ct = default);
 }

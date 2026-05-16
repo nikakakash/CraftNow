@@ -13,5 +13,6 @@ public interface IAuditLogger
         string targetType,
         Guid? targetId = null,
         string? details = null,
-        string? ip = null);
+        string? ip = null,
+        CancellationToken ct = default);
 }

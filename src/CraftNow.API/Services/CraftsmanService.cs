@@ -17,7 +17,8 @@ public class CraftsmanService : ICraftsmanService
         TradeType? trade = null,
         string? search = null,
         int page = 1,
-        int pageSize = 20)
+        int pageSize = 20,
+        CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -40,7 +41,7 @@ public class CraftsmanService : ICraftsmanService
                 EF.Functions.ILike(u.LastName, pattern));
         }
 
-        var totalCount = await query.CountAsync();
+        var totalCount = await query.CountAsync(ct);
 
         // M7: split the old single-query-with-correlated-subselects into two
         // round-trips. Before: 1 page query + 2 subqueries per user (→ ~41
@@ -73,9 +74,9 @@ public class CraftsmanService : ICraftsmanService
                 MapPresenceMode = u.MapPresenceMode,
                 HourlyRate = u.HourlyRate,
             })
-            .ToListAsync();
+            .ToListAsync(ct);
 
-        await AttachReviewAggregatesAsync(raw);
+        await AttachReviewAggregatesAsync(raw, ct);
 
         var items = raw.Select(MapToDto).ToList();
 
@@ -118,7 +119,7 @@ public class CraftsmanService : ICraftsmanService
         }
     }
 
-    public async Task<CraftsmanProfileDto?> GetCraftsmanByIdAsync(Guid id)
+    public async Task<CraftsmanProfileDto?> GetCraftsmanByIdAsync(Guid id, CancellationToken ct = default)
     {
         var raw = await _db.Users
             .AsNoTracking()
@@ -143,10 +144,10 @@ public class CraftsmanService : ICraftsmanService
                 MapPresenceMode = u.MapPresenceMode,
                 HourlyRate = u.HourlyRate,
             })
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(ct);
 
         if (raw is null) return null;
-        await AttachReviewAggregatesAsync(new[] { raw });
+        await AttachReviewAggregatesAsync(new[] { raw }, ct);
         return MapToDto(raw);
     }
 

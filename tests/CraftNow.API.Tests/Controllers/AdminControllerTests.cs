@@ -4,6 +4,7 @@ using Moq;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Controllers.V1;
 using CraftNow.API.Hubs;
 using CraftNow.API.Models.Entities;
@@ -311,4 +312,41 @@ public class AdminControllerTests
         updated.VerificationStatus.Should().Be(VerificationStatus.None);
         updated.VerificationDeniedReason.Should().BeNull();
     }
+
+    // ===== Self-delete/purge protection (Phase 1C) =====
+
+    [Fact]
+    public async Task DeleteUser_SelfDelete_ReturnsBadRequest()
+    {
+        var db = TestDbContextFactory.Create();
+        var admin = TestDataSeeder.CreateCustomer();
+        db.Users.Add(admin);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        ControllerTestHelper.SetUserClaims(controller, admin.Id, "Admin");
+
+        var result = await controller.DeleteUser(admin.Id);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    [Fact]
+    public async Task PurgeUser_SelfPurge_ReturnsBadRequest()
+    {
+        var db = TestDbContextFactory.Create();
+        var admin = TestDataSeeder.CreateCustomer();
+        db.Users.Add(admin);
+        await db.SaveChangesAsync();
+
+        var controller = CreateController(db);
+        ControllerTestHelper.SetUserClaims(controller, admin.Id, "Admin");
+
+        var result = await controller.PurgeUser(admin.Id);
+
+        result.Should().BeOfType<BadRequestObjectResult>();
+    }
+
+    // Note: DeleteUser_OtherUser happy path not testable on InMemory
+    // because DeleteUser uses ExecuteUpdateAsync internally.
 }

@@ -6,8 +6,8 @@ namespace CraftNow.API.Services;
 
 public interface ICraftsmanService
 {
-    Task<PaginatedResponse<CraftsmanProfileDto>> GetCraftsmenAsync(TradeType? trade = null, string? search = null, int page = 1, int pageSize = 20);
-    Task<CraftsmanProfileDto?> GetCraftsmanByIdAsync(Guid id);
+    Task<PaginatedResponse<CraftsmanProfileDto>> GetCraftsmenAsync(TradeType? trade = null, string? search = null, int page = 1, int pageSize = 20, CancellationToken ct = default);
+    Task<CraftsmanProfileDto?> GetCraftsmanByIdAsync(Guid id, CancellationToken ct = default);
 
     /// <summary>
     /// Every craftsman currently visible on the public discovery map — either

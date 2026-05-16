@@ -51,8 +51,9 @@ public class AdminService : IAdminService
             .GroupBy(b => b.CraftsmanId)
             .Select(g => new { CraftsmanId = g.Key, Open = g.Count() })
             .ToListAsync(ct);
+        // No .Include() needed — EF translates r.Booking!.CraftsmanId to
+        // a SQL JOIN without materializing the Booking entity.
         var reviewsByCraftsman = await _db.Reviews
-            .Include(r => r.Booking)
             .Where(r => r.Booking != null && craftsmanIds.Contains(r.Booking.CraftsmanId))
             .GroupBy(r => r.Booking!.CraftsmanId)
             .Select(g => new { CraftsmanId = g.Key, Avg = g.Average(r => r.Rating), Count = g.Count() })
@@ -215,11 +216,23 @@ public class AdminService : IAdminService
             .ToListAsync(ct);
 
         var userIds = users.Select(u => u.Id).ToList();
-        var bookingsCounts = await _db.Bookings
-            .Where(b => userIds.Contains(b.CustomerId) || userIds.Contains(b.CraftsmanId))
+        // Two GROUP BY queries — customer-side and craftsman-side — then
+        // merge in memory. The old code only grouped by CustomerId, so a
+        // craftsman's booking count was always 0.
+        var customerBookings = await _db.Bookings
+            .Where(b => userIds.Contains(b.CustomerId))
             .GroupBy(b => b.CustomerId)
             .Select(g => new { UserId = g.Key, Count = g.Count() })
             .ToListAsync(ct);
+        var craftsmanBookings = await _db.Bookings
+            .Where(b => userIds.Contains(b.CraftsmanId))
+            .GroupBy(b => b.CraftsmanId)
+            .Select(g => new { UserId = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+        var bookingsCounts = customerBookings.Concat(craftsmanBookings)
+            .GroupBy(x => x.UserId)
+            .Select(g => new { UserId = g.Key, Count = g.Sum(x => x.Count) })
+            .ToList();
         var jobsCounts = await _db.JobRequests
             .Where(j => userIds.Contains(j.CustomerId))
             .GroupBy(j => j.CustomerId)

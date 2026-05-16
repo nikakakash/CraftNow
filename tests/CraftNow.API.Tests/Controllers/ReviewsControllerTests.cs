@@ -45,7 +45,7 @@ public class ReviewsControllerTests
         var craftsmanId = Guid.NewGuid();
         var request = new CreateReviewRequest { Rating = 3, Comment = "Average" };
         _reviewServiceMock.Setup(s => s.CreateReviewAsync(_userId, craftsmanId, request, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new Exception("Cannot review this craftsman"));
+            .ThrowsAsync(new InvalidOperationException("Cannot review this craftsman"));
 
         // Act
         var result = await _controller.CreateReview(craftsmanId, request);

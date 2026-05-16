@@ -93,7 +93,7 @@ export default function AnalyticsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
         <StatBlock label={t('admin.grossBookingValue')} value={formatGEL(data.grossBookingValue)} accent="text-amber-600 dark:text-amber-400" />
         <StatBlock label={t('admin.grossPaidValue')} value={formatGEL(data.grossPaidValue)} accent="text-emerald-600 dark:text-emerald-400" />
         <StatBlock label={t('admin.pendingPayments')} value={data.pendingPayments} />
@@ -139,7 +139,7 @@ export default function AnalyticsPage() {
 
       <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] p-6">
         <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">{t('admin.topCraftsmen')}</h2>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto table-scroll-hint">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400">

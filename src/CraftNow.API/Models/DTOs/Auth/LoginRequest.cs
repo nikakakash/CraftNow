@@ -4,9 +4,9 @@ namespace CraftNow.API.Models.DTOs.Auth;
 
 public class LoginRequest
 {
-    [Required]
+    [Required, MaxLength(256)]
     public string PhoneOrEmail { get; set; } = string.Empty;
 
-    [Required]
+    [Required, MaxLength(128)]
     public string Password { get; set; } = string.Empty;
 }

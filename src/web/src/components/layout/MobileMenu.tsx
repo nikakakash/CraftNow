@@ -7,6 +7,7 @@ import { useLanguage } from '@/lib/i18n';
 import { useChat } from '@/lib/chat-context';
 import { getInitials } from '@/lib/utils';
 import { LanguageToggle } from '@/components/ui/LanguageToggle';
+import { PresenceToggle } from './PresenceToggle';
 import { X } from 'lucide-react';
 
 interface MobileMenuProps {
@@ -41,7 +42,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
 
       {/* Menu panel */}
       <div
-        className={`absolute right-0 top-0 h-full w-72 bg-stone-900 border-l border-stone-800 p-6 transform transition-transform duration-300 ${
+        className={`absolute right-0 top-0 h-full w-[min(80vw,288px)] bg-stone-900 border-l border-stone-800 p-6 transform transition-transform duration-300 ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -96,6 +97,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                   </p>
                 </div>
               </div>
+              <PresenceToggle className="inline-flex" />
               <Link
                 href="/messages"
                 onClick={onClose}

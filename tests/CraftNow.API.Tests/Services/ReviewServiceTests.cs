@@ -197,4 +197,73 @@ public class ReviewServiceTests
         review.CreatedAt.Should().BeOnOrAfter(beforeCreate);
         review.CreatedAt.Should().BeCloseTo(DateTime.UtcNow, TimeSpan.FromSeconds(5));
     }
+
+    // ── Duplicate review prevention ─────────────────────────────────────
+
+    [Fact]
+    public async Task CreateReviewAsync_DuplicateBookingReview_Throws()
+    {
+        var (db, customerId, craftsmanId, bookingId, sut) = await CreateSutWithBookingAsync();
+        using var _ = db;
+
+        var request = new CreateReviewRequest { Rating = 5, Comment = "First", BookingId = bookingId };
+        await sut.CreateReviewAsync(customerId, craftsmanId, request);
+
+        // Second review on same booking should fail
+        var request2 = new CreateReviewRequest { Rating = 4, Comment = "Duplicate", BookingId = bookingId };
+        var act = () => sut.CreateReviewAsync(customerId, craftsmanId, request2);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*already reviewed*");
+    }
+
+    [Fact]
+    public async Task CreateReviewAsync_DuplicateJobReview_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.InProgress);
+        db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id, status: BidStatus.Accepted);
+        db.Bids.Add(bid);
+        await db.SaveChangesAsync();
+
+        var sut = new ReviewService(db);
+        var request = new CreateReviewRequest { Rating = 5, Comment = "First", JobRequestId = job.Id };
+        await sut.CreateReviewAsync(customer.Id, craftsman.Id, request);
+
+        // Second review on same job should fail
+        var request2 = new CreateReviewRequest { Rating = 3, Comment = "Duplicate", JobRequestId = job.Id };
+        var act = () => sut.CreateReviewAsync(customer.Id, craftsman.Id, request2);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*already reviewed*");
+    }
+
+    [Fact]
+    public async Task CreateReviewAsync_DifferentBookings_Allowed()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking1 = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Accepted);
+        var booking2 = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Completed);
+        db.Bookings.AddRange(booking1, booking2);
+        await db.SaveChangesAsync();
+
+        var sut = new ReviewService(db);
+        await sut.CreateReviewAsync(customer.Id, craftsman.Id,
+            new CreateReviewRequest { Rating = 5, Comment = "First booking", BookingId = booking1.Id });
+        await sut.CreateReviewAsync(customer.Id, craftsman.Id,
+            new CreateReviewRequest { Rating = 4, Comment = "Second booking", BookingId = booking2.Id });
+
+        db.Reviews.Should().HaveCount(2);
+    }
 }

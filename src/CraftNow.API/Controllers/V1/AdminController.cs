@@ -145,6 +145,9 @@ public class AdminController : ControllerBase
     [HttpDelete("users/{id:guid}")]
     public async Task<ActionResult> DeleteUser(Guid id)
     {
+        if (id == Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!))
+            return BadRequest(new { error = "Cannot delete your own account." });
+
         var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
 
@@ -175,6 +178,9 @@ public class AdminController : ControllerBase
     [HttpPost("users/{id:guid}/purge")]
     public async Task<ActionResult> PurgeUser(Guid id)
     {
+        if (id == Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!))
+            return BadRequest(new { error = "Cannot purge your own account." });
+
         var user = await _db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == id);
         if (user is null) return NotFound();
 
@@ -278,6 +284,9 @@ public class AdminController : ControllerBase
     public async Task<ActionResult<PaginatedResponse<AdminUserDto>>> GetPendingVerifications(
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
     {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var query = _db.Users
             .Where(u => u.VerificationStatus == VerificationStatus.Pending)
             .OrderBy(u => u.CreatedAt);

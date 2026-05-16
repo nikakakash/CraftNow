@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using CraftNow.API.Data;
+using CraftNow.API.Models.DTOs.Credits;
 using CraftNow.API.Models.DTOs.Referrals;
 using CraftNow.API.Models.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -10,16 +11,18 @@ public class ReferralService : IReferralService
 {
     private readonly ApplicationDbContext _db;
     private readonly INotificationService _notifications;
+    private readonly ICreditService _creditService;
     private readonly ILogger<ReferralService> _logger;
 
     private const decimal DefaultReward = 10m;
     private const int CodeLength = 8;
 
-    public ReferralService(ApplicationDbContext db, ILogger<ReferralService> logger, INotificationService notifications)
+    public ReferralService(ApplicationDbContext db, ILogger<ReferralService> logger, INotificationService notifications, ICreditService creditService)
     {
         _db = db;
         _logger = logger;
         _notifications = notifications;
+        _creditService = creditService;
     }
 
     public async Task<ReferralCodeDto> GetOrCreateForUserAsync(Guid userId, CancellationToken ct = default)
@@ -69,6 +72,18 @@ public class ReferralService : IReferralService
         row.RedeemedAt = DateTime.UtcNow;
         row.Status = ReferralStatus.Redeemed;
         await _db.SaveChangesAsync(ct);
+
+        // Actually grant the reward credits to the referral owner.
+        if (row.RewardAmount > 0)
+        {
+            await _creditService.AdminGrantCreditsAsync(Guid.Empty,
+                new AdminGrantCreditsRequest
+                {
+                    CraftsmanId = row.OwnerId,
+                    Credits = (int)row.RewardAmount,
+                    Reason = $"Referral reward: {row.Code}",
+                }, ct);
+        }
 
         _logger.LogInformation("Referral {Code} redeemed by {RedeemerId}. Owner {OwnerId} rewarded {Amount} {Currency}.",
             normalized, redeemerId, row.OwnerId, row.RewardAmount, row.Currency);

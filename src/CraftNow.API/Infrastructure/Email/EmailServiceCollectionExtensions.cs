@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace CraftNow.API.Infrastructure.Email;
 
 public static class EmailServiceCollectionExtensions
@@ -8,7 +10,10 @@ public static class EmailServiceCollectionExtensions
     {
         var provider = configuration["Email:Provider"] ?? "Console";
 
-        Console.WriteLine($"[EMAIL-SETUP] Email provider resolved to: {provider}");
+        // Log via a static logger factory rather than Console.WriteLine.
+        using var loggerFactory = LoggerFactory.Create(b => b.AddConsole());
+        var logger = loggerFactory.CreateLogger("EmailSetup");
+        logger.LogInformation("Email provider resolved to: {Provider}", provider);
 
         switch (provider)
         {

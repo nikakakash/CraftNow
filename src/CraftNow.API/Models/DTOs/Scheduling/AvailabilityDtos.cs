@@ -12,7 +12,7 @@ public class AvailabilitySlotDto
 
 public class SetAvailabilityRequest
 {
-    [Required]
+    [Required, MaxLength(50)]
     public List<AvailabilitySlotInput> Slots { get; set; } = [];
 }
 

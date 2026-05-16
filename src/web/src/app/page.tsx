@@ -153,6 +153,7 @@ export default function Home() {
           HERO
           =================================================================== */}
       <section
+        className="home-hero"
         style={{
           position: 'relative',
           paddingTop: 120,
@@ -163,6 +164,7 @@ export default function Home() {
         <div className="container" style={{ position: 'relative', zIndex: 2 }}>
           {/* Top meta row: kicker on the left, live ticker on the right. */}
           <div
+            className="hero-meta"
             style={{
               display: 'flex',
               justifyContent: 'space-between',
@@ -176,8 +178,10 @@ export default function Home() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Kicker>{liveNowLabel}</Kicker>
               <div
+                className="ticker-pill"
                 style={{
                   width: 260,
+                  maxWidth: '100%',
                   background: 'rgba(14,14,14,0.05)',
                   padding: '8px 14px',
                   borderRadius: 999,
@@ -329,7 +333,7 @@ export default function Home() {
       {/* ===================================================================
           CATEGORIES — 7 photo tiles; first spans 2 cols.
           =================================================================== */}
-      <section style={{ padding: '140px 0 120px', position: 'relative' }}>
+      <section className="home-categories" style={{ padding: '140px 0 120px', position: 'relative' }}>
         <div className="container">
           <SectionHead
             kicker={t('cn.home.categoriesKicker') || (locale === 'ka' ? '02 — შვიდი ხელობა' : '02 — Seven trades')}
@@ -511,6 +515,7 @@ export default function Home() {
           HOW IT WORKS — dark inverted section
           =================================================================== */}
       <section
+        className="home-how"
         style={{
           background: 'var(--ink)',
           color: 'var(--paper)',
@@ -618,7 +623,7 @@ export default function Home() {
           FEATURED CRAFTSMEN — horizontal scroll row, real data
           =================================================================== */}
       {(loading || featured.length > 0) && (
-        <section style={{ padding: '140px 0 80px' }}>
+        <section className="home-featured" style={{ padding: '140px 0 80px' }}>
           <div className="container">
             <SectionHead
               kicker={t('cn.home.featuredKicker') || '04 — ' + (t('howItWorks.featuredCraftsmen') || 'Featured craftsmen')}
@@ -656,7 +661,7 @@ export default function Home() {
                   <div
                     key={i}
                     style={{
-                      flex: '0 0 320px',
+                      flex: '0 0 min(320px, calc(100vw - 56px))',
                       aspectRatio: '4/5',
                       borderRadius: 14,
                       background: 'var(--paper-deep)',
@@ -691,7 +696,7 @@ export default function Home() {
       {/* ===================================================================
           EDITORIAL SPLIT — portrait + philosophy copy
           =================================================================== */}
-      <section style={{ padding: '100px 0 140px', position: 'relative' }}>
+      <section className="home-editorial" style={{ padding: '100px 0 140px', position: 'relative' }}>
         <div className="container">
           <div className="edit-grid">
             <Reveal>
@@ -788,7 +793,7 @@ export default function Home() {
       {/* ===================================================================
           CTA — full-width terracotta panel, portrait + join-as-pro
           =================================================================== */}
-      <section style={{ padding: '0 0 140px' }}>
+      <section className="home-cta" style={{ padding: '0 0 140px' }}>
         <div className="container">
           <Reveal>
             <div
@@ -885,8 +890,25 @@ export default function Home() {
           @media (max-width: 900px) {
             .cta-grid { grid-template-columns: 1fr !important; gap: 40px !important; }
           }
+          @media (max-width: 640px) {
+            .cta-grid { gap: 24px !important; }
+          }
         `}</style>
       </section>
+
+      {/* Mobile padding overrides for all homepage sections */}
+      <style>{`
+        @media (max-width: 640px) {
+          .home-hero { padding-top: 72px !important; padding-bottom: 48px !important; }
+          .hero-meta { margin-bottom: 40px !important; }
+          .ticker-pill { display: none; }
+          .home-categories { padding: 60px 0 48px !important; }
+          .home-how { padding: 60px 0 64px !important; }
+          .home-featured { padding: 60px 0 48px !important; }
+          .home-editorial { padding: 48px 0 60px !important; }
+          .home-cta { padding: 0 0 60px !important; }
+        }
+      `}</style>
     </div>
   );
 }

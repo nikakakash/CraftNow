@@ -36,7 +36,7 @@ export function CraftsmanCard({ craftsman, scrollSnap = false }: CraftsmanCardPr
     <Link
       href={`/craftsmen/${craftsman.id}`}
       className="block cursor-pointer"
-      style={scrollSnap ? { flex: '0 0 320px', scrollSnapAlign: 'start' } : undefined}
+      style={scrollSnap ? { flex: '0 0 min(320px, calc(100vw - 56px))', scrollSnapAlign: 'start' } : undefined}
     >
       <div className="relative mb-4">
         {craftsman.profilePhotoUrl ? (

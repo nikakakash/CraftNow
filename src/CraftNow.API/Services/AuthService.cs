@@ -3,6 +3,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using CraftNow.API.Infrastructure.Email;
 using CraftNow.API.Infrastructure.Geocoding;
@@ -19,6 +20,7 @@ public class AuthService : IAuthService
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IEmailSender _email;
     private readonly IGeocoder _geocoder;
+    private readonly ILogger<AuthService> _logger;
 
     /// <summary>
     /// M3: per-email sliding-window rate limiter for password-reset requests.
@@ -37,12 +39,14 @@ public class AuthService : IAuthService
         IConfiguration config,
         IRefreshTokenService refreshTokens,
         IEmailSender email,
-        IGeocoder geocoder)
+        IGeocoder geocoder,
+        ILogger<AuthService> logger)
     {
         _userManager = userManager;
         _config = config;
         _refreshTokens = refreshTokens;
         _email = email;
+        _logger = logger;
         _geocoder = geocoder;
     }
 
@@ -152,9 +156,12 @@ public class AuthService : IAuthService
                 Template = "password-reset"
             }, ct);
         }
-        catch
+        catch (Exception ex)
         {
-            // Never surface email transport errors to the caller in the reset flow.
+            // Never surface email transport errors to the caller in the reset
+            // flow, but DO log — a misconfigured SMTP host or revoked API key
+            // would otherwise stay invisible indefinitely.
+            _logger.LogError(ex, "Failed to send password-reset email to {Email}", email);
         }
     }
 

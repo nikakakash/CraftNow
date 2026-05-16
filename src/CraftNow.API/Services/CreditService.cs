@@ -1,3 +1,4 @@
+using System.Data;
 using CraftNow.API.Data;
 using CraftNow.API.Infrastructure.Payments;
 using CraftNow.API.Models.DTOs.Credits;
@@ -227,48 +228,68 @@ public class CreditService : ICreditService
             };
         }
 
-        // Check balance
-        var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
-        if (balance.Balance < cost)
-            throw new InvalidOperationException($"Insufficient credits. You need {cost} credits but have {balance.Balance}.");
-
-        // Deduct
-        balance.Balance -= cost;
-        balance.UpdatedAt = DateTime.UtcNow;
-
-        // Create unlock record
-        var unlock = new JobUnlock
+        // Serializable transaction prevents double-spend: two concurrent
+        // requests that both pass the balance check before either commits.
+        // The [ConcurrencyCheck] on CreditBalance.Balance is a second safety
+        // net — EF will throw DbUpdateConcurrencyException if the row changed
+        // between read and write even without the explicit transaction.
+        // InMemory provider (used in tests) doesn't support transactions —
+        // guard with IsRelational().
+        // InMemory provider (used in tests) doesn't support transactions.
+        var useTransaction = _db.Database.IsRelational();
+        var tx = useTransaction
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        try
         {
-            CraftsmanId = craftsmanId,
-            JobRequestId = jobRequestId,
-            CreditsSpent = cost,
-        };
-        _db.JobUnlocks.Add(unlock);
+            // Check balance
+            var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+            if (balance.Balance < cost)
+                throw new InvalidOperationException($"Insufficient credits. You need {cost} credits but have {balance.Balance}.");
 
-        // Audit log
-        _db.CreditTransactions.Add(new CreditTransaction
+            // Deduct
+            balance.Balance -= cost;
+            balance.UpdatedAt = DateTime.UtcNow;
+
+            // Create unlock record
+            var unlock = new JobUnlock
+            {
+                CraftsmanId = craftsmanId,
+                JobRequestId = jobRequestId,
+                CreditsSpent = cost,
+            };
+            _db.JobUnlocks.Add(unlock);
+
+            // Audit log
+            _db.CreditTransactions.Add(new CreditTransaction
+            {
+                CraftsmanId = craftsmanId,
+                Amount = -cost,
+                BalanceAfter = balance.Balance,
+                Type = CreditTransactionType.Unlock,
+                ReferenceId = jobRequestId.ToString(),
+                Description = $"Unlocked job: {jobRequest.SubCategory ?? jobRequest.TradeType.ToString()}",
+            });
+
+            await _db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+
+            _logger.LogInformation(
+                "Craftsman {CraftsmanId} unlocked job {JobRequestId} for {Cost} credits. Remaining: {Balance}",
+                craftsmanId, jobRequestId, cost, balance.Balance);
+
+            return new UnlockJobResponse
+            {
+                AlreadyUnlocked = false,
+                CreditsSpent = cost,
+                RemainingBalance = balance.Balance,
+                Job = MapToFullDto(jobRequest),
+            };
+        }
+        finally
         {
-            CraftsmanId = craftsmanId,
-            Amount = -cost,
-            BalanceAfter = balance.Balance,
-            Type = CreditTransactionType.Unlock,
-            ReferenceId = jobRequestId.ToString(),
-            Description = $"Unlocked job: {jobRequest.SubCategory ?? jobRequest.TradeType.ToString()}",
-        });
-
-        await _db.SaveChangesAsync(ct);
-
-        _logger.LogInformation(
-            "Craftsman {CraftsmanId} unlocked job {JobRequestId} for {Cost} credits. Remaining: {Balance}",
-            craftsmanId, jobRequestId, cost, balance.Balance);
-
-        return new UnlockJobResponse
-        {
-            AlreadyUnlocked = false,
-            CreditsSpent = cost,
-            RemainingBalance = balance.Balance,
-            Job = MapToFullDto(jobRequest),
-        };
+            if (tx is not null) await tx.DisposeAsync();
+        }
     }
 
     public async Task<bool> IsJobUnlockedAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
@@ -307,6 +328,11 @@ public class CreditService : ICreditService
 
     public async Task<CreditBalanceDto> AdminGrantCreditsAsync(Guid adminId, AdminGrantCreditsRequest request, CancellationToken ct = default)
     {
+        // Defense-in-depth: DTO has [Range(1,1000)] but guard here too in
+        // case the method is called from code that bypasses model validation.
+        if (request.Credits <= 0)
+            throw new InvalidOperationException("Credits must be positive.");
+
         var balance = await GetOrCreateBalanceAsync(request.CraftsmanId, ct);
         balance.Balance += request.Credits;
         balance.UpdatedAt = DateTime.UtcNow;

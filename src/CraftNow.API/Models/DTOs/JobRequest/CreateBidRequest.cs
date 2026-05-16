@@ -12,5 +12,5 @@ public class CreateBidRequest
     [Required, MaxLength(1000)]
     public string Message { get; set; } = string.Empty;
 
-    public DateTime? ProposedDate { get; set; }
+    public DateTimeOffset? ProposedDate { get; set; }
 }

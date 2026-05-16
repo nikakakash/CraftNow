@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using CraftNow.API.Models.DTOs.Notification;
 using CraftNow.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -21,26 +22,26 @@ public class NotificationsController : ControllerBase
         Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException());
 
     [HttpGet]
-    public async Task<ActionResult<object>> List([FromQuery] int take = 50)
+    public async Task<ActionResult<List<NotificationDto>>> List([FromQuery] int take = 50)
     {
         var rows = await _notifications.GetForUserAsync(CurrentUserId, take);
-        return Ok(rows.Select(n => new
+        return Ok(rows.Select(n => new NotificationDto
         {
-            id = n.Id,
-            type = n.Type,
-            title = n.Title,
-            body = n.Body,
-            link = n.Link,
-            isRead = n.IsRead,
-            createdAt = n.CreatedAt
-        }));
+            Id = n.Id,
+            Type = n.Type,
+            Title = n.Title,
+            Body = n.Body,
+            Link = n.Link,
+            IsRead = n.IsRead,
+            CreatedAt = n.CreatedAt
+        }).ToList());
     }
 
     [HttpGet("unread-count")]
-    public async Task<ActionResult<object>> UnreadCount()
+    public async Task<ActionResult<UnreadCountDto>> UnreadCount()
     {
         var count = await _notifications.GetUnreadCountAsync(CurrentUserId);
-        return Ok(new { count });
+        return Ok(new UnreadCountDto { Count = count });
     }
 
     [HttpPost("{id:guid}/read")]
