@@ -209,7 +209,7 @@ export default function Home() {
           >
             <Reveal as="div">
               <span>{heroTitleA} </span>
-              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>{heroTitleB}</em>
+              <em style={{ color: 'var(--accent)' }}>{heroTitleB}</em>
             </Reveal>
             <Reveal as="div" delay={150}>
               <span>{heroTitleC}</span>
@@ -725,14 +725,14 @@ export default function Home() {
                 {locale === 'ka' ? (
                   <>
                     ოსტატობა{' '}
-                    <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                    <em style={{ color: 'var(--accent)' }}>
                       ქართულად.
                     </em>
                   </>
                 ) : (
                   <>
                     Mastery,{' '}
-                    <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                    <em style={{ color: 'var(--accent)' }}>
                       the Georgian way.
                     </em>
                   </>
@@ -835,7 +835,7 @@ export default function Home() {
                     }}
                   >
                     {t('cn.home.ctaTitle') || (locale === 'ka' ? 'იპოვე' : 'Find')}{' '}
-                    <em style={{ fontStyle: 'italic' }}>
+                    <em>
                       {t('cn.home.ctaTitleEm') || (locale === 'ka' ? 'კლიენტები.' : 'your clients.')}
                     </em>
                   </h2>

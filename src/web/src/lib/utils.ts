@@ -12,6 +12,27 @@ export function formatDate(iso: string): string {
   });
 }
 
+/** Like formatDate but appends the time (HH:MM) when it's not midnight. */
+export function formatDateTime(iso: string): string {
+  const normalized = iso.endsWith('Z') || iso.includes('+') ? iso : iso + 'Z';
+  const date = new Date(normalized);
+  const datePart = date.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  // If time is exactly midnight treat it as "date-only" — the user likely
+  // didn't pick a time.
+  if (hours === 0 && minutes === 0) return datePart;
+  const timePart = date.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${datePart}, ${timePart}`;
+}
+
 export function getInitials(name: string): string {
   return name
     .split(" ")

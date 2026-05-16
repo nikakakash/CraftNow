@@ -1,7 +1,7 @@
 'use client';
 
 import { BidDto, BidStatus } from '@/lib/types';
-import { formatGEL, formatDate } from '@/lib/utils';
+import { formatGEL, formatDateTime } from '@/lib/utils';
 import { useLanguage } from '@/lib/i18n';
 import { StarRating } from '@/components/ui/StarRating';
 import { StatusBadge } from '@/components/ui/StatusBadge';
@@ -42,7 +42,7 @@ export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
       {/* Proposed date */}
       {bid.proposedDate && (
         <p className="text-stone-500 text-xs mb-2 flex items-center gap-1">
-          <Calendar className="w-3 h-3" /> {formatDate(bid.proposedDate)}
+          <Calendar className="w-3 h-3" /> {formatDateTime(bid.proposedDate)}
         </p>
       )}
 

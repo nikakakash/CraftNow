@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { BookingDto, BookingStatus } from '@/lib/types';
 import { TRADE_KEYS } from '@/lib/constants';
-import { formatDate, imageUrl } from '@/lib/utils';
+import { formatDate, formatDateTime, imageUrl } from '@/lib/utils';
 import { useLanguage } from '@/lib/i18n';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Button } from '@/components/ui/Button';
@@ -82,7 +82,7 @@ export function BookingRow({ booking, isCustomer, highlighted = false, onStatusU
           <div className="flex-1 min-w-0">
             <p className="text-stone-500 text-sm truncate">{booking.description}</p>
             <div className="flex items-center gap-3 text-xs text-stone-400">
-              <span>{formatDate(booking.preferredDate)}</span>
+              <span>{formatDateTime(booking.preferredDate)}</span>
               {!isCustomer && booking.address && (
                 <span className="flex items-center gap-0.5 truncate"><MapPin className="w-3 h-3" /> {booking.address}</span>
               )}

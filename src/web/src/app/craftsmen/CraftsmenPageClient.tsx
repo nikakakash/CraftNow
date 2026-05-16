@@ -159,7 +159,7 @@ function CraftsmenContent() {
                 }}
               >
                 {t('craftsmen.title')}{' '}
-                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                <em style={{ color: 'var(--accent)' }}>
                   {t('footer.location').split(',')[0]}
                 </em>
               </h1>
@@ -299,7 +299,7 @@ function CraftsmenContent() {
                 className="serif m-0 font-normal"
                 style={{ fontSize: 48, lineHeight: 1, letterSpacing: '-0.02em' }}
               >
-                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                <em style={{ color: 'var(--accent)' }}>
                   {t('craftsmen.notFound')}
                 </em>
               </h2>

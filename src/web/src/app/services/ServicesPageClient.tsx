@@ -126,7 +126,7 @@ export default function ServicesPageClient() {
                 }}
               >
                 {t('services.title')}{' '}
-                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+                <em style={{ color: 'var(--accent)' }}>
                   {t('services.subtitle')}
                 </em>
               </h1>
@@ -511,7 +511,7 @@ export default function ServicesPageClient() {
               }}
             >
               {t('jobs.subtitle')}{' '}
-              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+              <em style={{ color: 'var(--accent)' }}>
                 {t('jobs.postJob')}
               </em>
             </h2>
@@ -568,7 +568,7 @@ export default function ServicesPageClient() {
               className="serif m-0 font-normal mb-2"
               style={{ fontSize: 56, lineHeight: 0.95, letterSpacing: '-0.03em' }}
             >
-              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+              <em style={{ color: 'var(--accent)' }}>
                 {t(`trades.${TRADE_KEYS[openTrade]}`)}
               </em>
             </h2>

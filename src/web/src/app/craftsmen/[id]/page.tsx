@@ -302,7 +302,7 @@ export default function CraftsmanProfilePage() {
                 }}
               >
                 {nameParts.head && <>{nameParts.head} </>}
-                <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>{nameParts.tail}</em>
+                <em style={{ color: 'var(--accent)' }}>{nameParts.tail}</em>
               </h1>
 
               {tradeSubtitle && (

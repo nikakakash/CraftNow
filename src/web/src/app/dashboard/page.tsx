@@ -140,7 +140,7 @@ function QuickActionBanner() {
           }}
         >
           {t('dashboard.quickActionTitle')}{' '}
-          <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+          <em style={{ color: 'var(--accent)' }}>
             {t('dashboard.quickActionTitleEm')} &rarr;
           </em>
         </div>
@@ -258,7 +258,7 @@ function DashboardContent() {
           }}
         >
           {t('dashboard.welcomeTitle')}{' '}
-          <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+          <em style={{ color: 'var(--accent)' }}>
             {user.fullName}!
           </em>
         </h1>

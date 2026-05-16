@@ -37,7 +37,7 @@ export function SectionHead({ kicker, title, em, right }: SectionHeadProps) {
           {em && (
             <>
               {' '}
-              <em className="not-italic sm:italic" style={{ color: 'var(--accent)', fontStyle: 'italic' }}>
+              <em className="not-italic sm:italic" style={{ color: 'var(--accent)' }}>
                 {em}
               </em>
             </>

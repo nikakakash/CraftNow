@@ -405,7 +405,7 @@ export default function SettingsPage() {
               }}
             >
               {t('settings.heroTitle')}{' '}
-              <em style={{ fontStyle: 'italic', color: 'var(--accent)' }}>
+              <em style={{ color: 'var(--accent)' }}>
                 {t('settings.heroTitleEm')}
               </em>
             </h1>
