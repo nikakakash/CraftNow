@@ -35,6 +35,8 @@ interface AuthContextType {
   register: (data: RegisterRequest) => Promise<void>;
   logout: () => void;
   updateProfilePhoto: (url: string) => void;
+  /** Patch the in-memory user object (e.g. after a profile name change). */
+  updateUser: (patch: Partial<AuthUser>) => void;
   isLoading: boolean;
 }
 
@@ -231,8 +233,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(prev => prev ? { ...prev, profilePhotoUrl: url } : null);
   }, []);
 
+  const updateUser = useCallback((patch: Partial<AuthUser>) => {
+    setUser(prev => prev ? { ...prev, ...patch } : null);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, token, login, register, logout, updateProfilePhoto, isLoading }}>
+    <AuthContext.Provider value={{ user, token, login, register, logout, updateProfilePhoto, updateUser, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

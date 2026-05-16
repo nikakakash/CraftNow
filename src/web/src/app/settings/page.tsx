@@ -243,7 +243,7 @@ function CompletenessCard({
 // ---------------------------------------------------------------------------
 export default function SettingsPage() {
   const router = useRouter();
-  const { user, isLoading: authLoading, updateProfilePhoto } = useAuth();
+  const { user, isLoading: authLoading, updateProfilePhoto, updateUser } = useAuth();
   const { t } = useLanguage();
 
   const [hydration, setHydration] = useState<CraftsmanHydration | undefined>();
@@ -458,6 +458,7 @@ export default function SettingsPage() {
               <ProfileSection
                 user={user}
                 onPhotoUpdated={updateProfilePhoto}
+                onUserUpdated={updateUser}
                 craftsmanHydration={hydration}
                 portfolioUrls={portfolioUrls}
               />

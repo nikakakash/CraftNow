@@ -48,10 +48,9 @@ export default function RegisterPage() {
     // here means a laggy network doesn't leave users wondering if they hit
     // submit twice. Bounds mirror RegisterRequest DataAnnotations exactly.
     const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
-    // Georgian mobile: 9 digits, typically starting 5 or 7. Allow + and leading
-    // country prefix but strip non-digits for the length check.
-    const digitsOnly = phoneNumber.replace(/\D/g, '');
-    const phoneOk = digitsOnly.length >= 9 && digitsOnly.length <= 15;
+    // Georgian mobile: exactly 9 digits (input already strips non-digits and
+    // caps at 9). The +995 prefix is prepended at submit time.
+    const phoneOk = phoneNumber.length === 9;
     const passwordOk = password.length >= 6 && password.length <= 100;
     const bioOk = !bio || bio.length <= 1000;
 
@@ -81,7 +80,7 @@ export default function RegisterPage() {
       await register({
         firstName,
         lastName,
-        phoneNumber,
+        phoneNumber: `+995${phoneNumber}`,
         email,
         password,
         role,
@@ -161,7 +160,8 @@ export default function RegisterPage() {
               <input
                 type="tel"
                 value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
+                inputMode="numeric"
+                onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 9))}
                 placeholder="5XX XXX XXX"
                 required
                 className="flex-1 px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-r-lg text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all"

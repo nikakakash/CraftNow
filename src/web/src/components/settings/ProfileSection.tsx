@@ -16,6 +16,8 @@ interface ProfileSectionProps {
   user: AuthUser;
   /** Called when the profile photo changes so the auth context can re-broadcast it. */
   onPhotoUpdated: (url: string) => void;
+  /** Called after a successful name change so the auth context reflects the new name immediately. */
+  onUserUpdated?: (patch: Partial<AuthUser>) => void;
   /**
    * Optional hydration values from the craftsman profile (bio, city, phone, trades,
    * availabilityNote). Undefined for customer accounts or while loading.
@@ -36,7 +38,7 @@ interface ProfileSectionProps {
 }
 
 export function ProfileSection({
-  user, onPhotoUpdated, craftsmanHydration, portfolioUrls,
+  user, onPhotoUpdated, onUserUpdated, craftsmanHydration, portfolioUrls,
 }: ProfileSectionProps) {
   const { t } = useLanguage();
   const isCraftsman = user.role === UserRole.Craftsman;
@@ -108,6 +110,12 @@ export function ProfileSection({
         profilePhotoUrl: profilePhotoUrl || undefined,
         portfolioUrls: isCraftsman ? portfolioUrls : undefined,
       });
+      // Patch the in-memory auth user so the navbar, dashboard greeting,
+      // etc. reflect the new name immediately without a page reload.
+      if (onUserUpdated && (firstName || lastName)) {
+        const parts = [firstName || user.fullName.split(' ')[0], lastName || user.fullName.split(' ').slice(1).join(' ')];
+        onUserUpdated({ fullName: parts.join(' ').trim() });
+      }
       setSuccess(t('settings.profileUpdated'));
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
