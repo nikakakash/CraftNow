@@ -1,4 +1,5 @@
 using CraftNow.API.Models.Enums;
+using CraftNow.API.Models.Entities;
 
 namespace CraftNow.API.Infrastructure;
 
@@ -64,6 +65,24 @@ public static class StateMachines
 
             (BidStatus.Pending, BidStatus.Accepted) => true,
             (BidStatus.Pending, BidStatus.Rejected) => true,
+
+            _ => false,
+        };
+
+    /// <summary>
+    /// Quote status transitions. Draft → Sent (craftsman sends).
+    /// Sent → Accepted or Rejected (customer decides) or Expired (craftsman expires).
+    /// Draft → Expired (craftsman can expire unsent drafts).
+    /// All others are terminal.
+    /// </summary>
+    public static bool CanTransition(QuoteStatus from, QuoteStatus to) =>
+        (from, to) switch
+        {
+            (QuoteStatus.Draft, QuoteStatus.Sent)     => true,
+            (QuoteStatus.Draft, QuoteStatus.Expired)   => true,
+            (QuoteStatus.Sent,  QuoteStatus.Accepted)  => true,
+            (QuoteStatus.Sent,  QuoteStatus.Rejected)  => true,
+            (QuoteStatus.Sent,  QuoteStatus.Expired)   => true,
 
             _ => false,
         };

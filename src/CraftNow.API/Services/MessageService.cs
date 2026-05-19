@@ -172,8 +172,12 @@ public class MessageService : IMessageService
 
     public async Task<bool> IsAdminAsync(Guid userId, CancellationToken ct = default)
     {
-        return await _db.UserRoles
-            .AnyAsync(ur => ur.UserId == userId && _db.Roles.Any(r => r.Id == ur.RoleId && r.Name == "Admin"), ct);
+        return await (
+            from ur in _db.UserRoles
+            join r in _db.Roles on ur.RoleId equals r.Id
+            where ur.UserId == userId && r.Name == "Admin"
+            select ur
+        ).AnyAsync(ct);
     }
 
     private async Task<Conversation?> FindConversationAsync(Guid userId, Guid otherUserId, CancellationToken ct = default)

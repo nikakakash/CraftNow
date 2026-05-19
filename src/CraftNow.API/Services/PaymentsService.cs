@@ -99,13 +99,18 @@ public class PaymentsService : IPaymentsService
         return rows.Select(ToDto).ToList();
     }
 
-    public async Task<List<PaymentDto>> ListForUserAsync(Guid userId, CancellationToken ct = default)
+    public async Task<List<PaymentDto>> ListForUserAsync(Guid userId, int page = 1, int pageSize = 50, CancellationToken ct = default)
     {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var rows = await _db.Payments
             .Include(p => p.Booking)
             .Where(p => p.Booking != null &&
                         (p.Booking.CustomerId == userId || p.Booking.CraftsmanId == userId))
             .OrderByDescending(p => p.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
         return rows.Select(ToDto).ToList();
     }

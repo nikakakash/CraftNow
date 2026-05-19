@@ -39,7 +39,11 @@ export function CreditPurchaseModal({
     try {
       const result = await api.credits.purchase(pack);
       if (result.requiresPayment && result.checkoutUrl) {
-        window.location.href = result.checkoutUrl;
+        const url = result.checkoutUrl;
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+          throw new Error("Invalid checkout URL");
+        }
+        window.location.href = url;
       } else {
         window.dispatchEvent(new Event('credits-updated'));
         onClose();
@@ -64,7 +68,7 @@ export function CreditPurchaseModal({
     <Modal isOpen={isOpen} onClose={onClose} title={t("credits.packs")}>
       <div className="space-y-4">
         {error && (
-          <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

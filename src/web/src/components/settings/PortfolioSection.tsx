@@ -73,7 +73,7 @@ export function PortfolioSection({ urls, onChange }: PortfolioSectionProps) {
       />
 
       {error && (
-        <div className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm">
+        <div role="alert" className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm">
           {error}
         </div>
       )}

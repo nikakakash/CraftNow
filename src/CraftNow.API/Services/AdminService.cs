@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Models;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Admin;
 using CraftNow.API.Models.Entities;
@@ -146,7 +147,7 @@ public class AdminService : IAdminService
             TotalJobRequests = jobCount,
             ReviewsLeft = reviewCount,
             LifetimeSpend = lifetimeSpend,
-            Currency = "GEL",
+            Currency = AppConstants.DefaultCurrency,
         };
     }
 

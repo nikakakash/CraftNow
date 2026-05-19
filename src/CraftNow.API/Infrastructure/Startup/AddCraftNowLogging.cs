@@ -79,6 +79,8 @@ public static class CraftNowLoggingExtensions
                 diagnosticContext.Set("RequestScheme", httpContext.Request.Scheme);
                 diagnosticContext.Set("UserId", httpContext.User?.Identity?.Name ?? "anonymous");
                 diagnosticContext.Set("TraceId", System.Diagnostics.Activity.Current?.Id ?? httpContext.TraceIdentifier);
+                if (httpContext.Response.Headers.TryGetValue("X-Correlation-Id", out var cid))
+                    diagnosticContext.Set("CorrelationId", cid.ToString());
             };
         });
         return app;

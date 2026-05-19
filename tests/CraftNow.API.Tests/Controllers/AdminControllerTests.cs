@@ -251,7 +251,7 @@ public class AdminControllerTests
         ControllerTestHelper.SetUserClaims(controller, adminId, "Admin");
 
         // Act
-        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = true });
+        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = true }, CancellationToken.None);
 
         // Assert
         result.Should().BeOfType<OkObjectResult>();
@@ -277,7 +277,7 @@ public class AdminControllerTests
         ControllerTestHelper.SetUserClaims(controller, adminId, "Admin");
 
         // Act
-        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = false });
+        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = false }, CancellationToken.None);
 
         // Assert
         result.Should().BeOfType<OkObjectResult>();
@@ -303,7 +303,7 @@ public class AdminControllerTests
         ControllerTestHelper.SetUserClaims(controller, adminId, "Admin");
 
         // Act
-        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = false });
+        var result = await controller.UpdateUser(craftsman.Id, new AdminUpdateUserRequest { IsVerified = false }, CancellationToken.None);
 
         // Assert
         result.Should().BeOfType<OkObjectResult>();
@@ -326,7 +326,7 @@ public class AdminControllerTests
         var controller = CreateController(db);
         ControllerTestHelper.SetUserClaims(controller, admin.Id, "Admin");
 
-        var result = await controller.DeleteUser(admin.Id);
+        var result = await controller.DeleteUser(admin.Id, CancellationToken.None);
 
         result.Should().BeOfType<BadRequestObjectResult>();
     }
@@ -342,7 +342,7 @@ public class AdminControllerTests
         var controller = CreateController(db);
         ControllerTestHelper.SetUserClaims(controller, admin.Id, "Admin");
 
-        var result = await controller.PurgeUser(admin.Id);
+        var result = await controller.PurgeUser(admin.Id, CancellationToken.None);
 
         result.Should().BeOfType<BadRequestObjectResult>();
     }

@@ -33,7 +33,7 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
       setJobs((prev) => isFirst ? myJobs : [...prev, ...myJobs]);
       setTotalCount(data.totalCount);
       setPage(requestedPage);
-    } catch { /* silently handle */ }
+    } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
     finally {
       if (isFirst) setLoading(false); else setLoadingMore(false);
     }
@@ -52,13 +52,13 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
   }, [loading, highlightId, jobs.length]);
 
   const acceptBid = async (jobId: string, bidId: string) => {
-    try { await api.jobs.acceptBid(jobId, bidId); await fetchJobs(1); } catch {}
+    try { await api.jobs.acceptBid(jobId, bidId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
   };
   const complete = async (jobId: string) => {
-    try { await api.jobs.complete(jobId); await fetchJobs(1); } catch {}
+    try { await api.jobs.complete(jobId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
   };
   const remove = async (jobId: string) => {
-    try { await api.jobs.delete(jobId); await fetchJobs(1); } catch {}
+    try { await api.jobs.delete(jobId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
   };
 
   const hasMore = jobs.length < totalCount;

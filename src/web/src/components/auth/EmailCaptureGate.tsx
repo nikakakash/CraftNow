@@ -106,7 +106,7 @@ export function EmailCaptureGate() {
         />
 
         {error && (
-          <p className="text-[12px]" style={{ color: '#D95B5B' }}>
+          <p role="alert" className="text-[12px]" style={{ color: '#D95B5B' }}>
             {error}
           </p>
         )}

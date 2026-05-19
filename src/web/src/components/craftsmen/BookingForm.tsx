@@ -81,7 +81,7 @@ export function BookingForm({ craftsman, isOpen, onClose }: BookingFormProps) {
       ) : (
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           {error && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">
+            <div role="alert" className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">
               {error}
             </div>
           )}

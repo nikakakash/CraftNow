@@ -1,4 +1,6 @@
 using CraftNow.API.Data;
+using CraftNow.API.Infrastructure;
+using CraftNow.API.Models;
 using CraftNow.API.Models.DTOs.Quotes;
 using CraftNow.API.Models.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +37,7 @@ public class QuoteService : IQuoteService
             CraftsmanId = craftsmanId,
             Title = request.Title,
             Notes = request.Notes,
-            Currency = string.IsNullOrWhiteSpace(request.Currency) ? "GEL" : request.Currency,
+            Currency = string.IsNullOrWhiteSpace(request.Currency) ? AppConstants.DefaultCurrency : request.Currency,
             ExpiresAt = request.ExpiresAt,
             Total = items.Sum(i => i.Total),
             Status = QuoteStatus.Draft,
@@ -98,7 +100,7 @@ public class QuoteService : IQuoteService
             .FirstOrDefaultAsync(x => x.Id == quoteId, ct)
             ?? throw new KeyNotFoundException("Quote not found.");
         if (q.CraftsmanId != craftsmanId) throw new UnauthorizedAccessException();
-        if (q.Status != QuoteStatus.Draft)
+        if (!StateMachines.CanTransition(q.Status, QuoteStatus.Sent))
             throw new InvalidOperationException("Only draft quotes can be sent.");
 
         q.Status = QuoteStatus.Sent;
@@ -135,9 +137,12 @@ public class QuoteService : IQuoteService
         if (!isCraftsman && !isCustomer)
             throw new UnauthorizedAccessException();
 
+        if (!StateMachines.CanTransition(q.Status, newStatus))
+            throw new InvalidOperationException($"Transition from {q.Status} to {newStatus} is not allowed.");
+
         switch (newStatus)
         {
-            case QuoteStatus.Accepted when isCustomer && q.Status == QuoteStatus.Sent:
+            case QuoteStatus.Accepted when isCustomer:
                 q.Status = QuoteStatus.Accepted;
                 q.AcceptedAt = DateTime.UtcNow;
                 await _notifications.NotifyAsync(
@@ -145,17 +150,15 @@ public class QuoteService : IQuoteService
                     type: "quote.accepted",
                     title: "Customer accepted your quote",
                     body: q.Title,
-                    // Craftsman lands on orders tab with the booking highlighted.
-                    // Falls back to plain /dashboard if the quote isn't tied to a booking.
                     link: q.BookingId is Guid bId
                         ? $"/dashboard?tab=orders&highlight={bId}"
                         : "/dashboard",
                     metadata: new { quoteId = q.Id, bookingId = q.BookingId });
                 break;
-            case QuoteStatus.Rejected when isCustomer && q.Status == QuoteStatus.Sent:
+            case QuoteStatus.Rejected when isCustomer:
                 q.Status = QuoteStatus.Rejected;
                 break;
-            case QuoteStatus.Expired when isCraftsman && (q.Status == QuoteStatus.Sent || q.Status == QuoteStatus.Draft):
+            case QuoteStatus.Expired when isCraftsman:
                 q.Status = QuoteStatus.Expired;
                 break;
             default:

@@ -278,7 +278,7 @@ export default function SettingsPage() {
         setHydration(next);
         if (profile.portfolioUrls) setPortfolioUrls(profile.portfolioUrls);
       })
-      .catch(() => {});
+      .catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
 
     api.admin
       .getUser(user.userId)
@@ -288,7 +288,7 @@ export default function SettingsPage() {
         if (adminUser.verificationDeniedReason)
           setVerificationDeniedReason(adminUser.verificationDeniedReason);
       })
-      .catch(() => {});
+      .catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
   }, [user]);
 
   // Compute profile completeness

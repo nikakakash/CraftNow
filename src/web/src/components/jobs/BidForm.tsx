@@ -68,7 +68,7 @@ export function BidForm({ jobId, onSuccess }: BidFormProps) {
       </h3>
 
       {error && (
-        <div className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">
+        <div role="alert" className="mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-600 text-sm">
           {error}
         </div>
       )}

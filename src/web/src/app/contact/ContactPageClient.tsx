@@ -105,7 +105,7 @@ export default function ContactPageClient() {
                   />
                 </div>
                 {error && (
-                  <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
                 )}
                 <Button type="submit" size="lg" className="w-full" disabled={sending}>
                   {sending ? t('common.sending') || 'Sending...' : t('contact.send')}

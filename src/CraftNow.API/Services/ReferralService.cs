@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using CraftNow.API.Data;
+using CraftNow.API.Models;
 using CraftNow.API.Models.DTOs.Credits;
 using CraftNow.API.Models.DTOs.Referrals;
 using CraftNow.API.Models.Entities;
@@ -38,7 +39,7 @@ public class ReferralService : IReferralService
             OwnerId = userId,
             Code = code,
             RewardAmount = DefaultReward,
-            Currency = "GEL",
+            Currency = AppConstants.DefaultCurrency,
             Status = ReferralStatus.Active,
         };
         _db.Referrals.Add(row);

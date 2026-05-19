@@ -30,7 +30,7 @@ export function CustomerBookingsTab({ highlightId }: CustomerBookingsTabProps = 
       setBookings((prev) => isFirst ? data.items : [...prev, ...data.items]);
       setTotalCount(data.totalCount);
       setPage(requestedPage);
-    } catch { /* silently handle */ }
+    } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
     finally {
       if (isFirst) setLoading(false); else setLoadingMore(false);
     }

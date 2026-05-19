@@ -24,6 +24,7 @@ public class NotificationsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<NotificationDto>>> List([FromQuery] int take = 50)
     {
+        take = Math.Clamp(take, 1, 200);
         var rows = await _notifications.GetForUserAsync(CurrentUserId, take);
         return Ok(rows.Select(n => new NotificationDto
         {

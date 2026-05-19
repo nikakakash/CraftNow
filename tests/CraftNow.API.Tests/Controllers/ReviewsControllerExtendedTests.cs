@@ -34,7 +34,7 @@ public class ReviewsControllerExtendedTests
         _reviewServiceMock.Setup(s => s.GetReviewsForCraftsmanAsync(craftsmanId, It.IsAny<CancellationToken>())).ReturnsAsync(reviews);
 
         // Act
-        var result = await _controller.GetReviews(craftsmanId);
+        var result = await _controller.GetReviews(craftsmanId, CancellationToken.None);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
@@ -51,7 +51,7 @@ public class ReviewsControllerExtendedTests
             .ReturnsAsync(new List<ReviewDto>());
 
         // Act
-        await _controller.GetReviews(craftsmanId);
+        await _controller.GetReviews(craftsmanId, CancellationToken.None);
 
         // Assert
         _reviewServiceMock.Verify(s => s.GetReviewsForCraftsmanAsync(craftsmanId, It.IsAny<CancellationToken>()), Times.Once);

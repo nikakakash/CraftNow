@@ -45,7 +45,7 @@ export function Navbar() {
     api.credits.balance().then((b) => {
       setCreditBalance(b.balance);
       setFreeStage(!!b.freeStage);
-    }).catch(() => {});
+    }).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
   }, [isCraftsman]);
 
   useEffect(() => {

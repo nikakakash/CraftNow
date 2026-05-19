@@ -71,7 +71,7 @@ export function CraftsmanStatsSection() {
           averageRating: profile?.averageRating ?? 0,
           acceptanceRate,
         });
-      } catch { /* silently handle */ }
+      } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
       finally { setLoading(false); }
     }
 

@@ -62,17 +62,18 @@ export function CraftsmenMap({ trade, verifiedOnly, availableOnly }: Props) {
     return () => { cancelled = true; };
   }, []);
 
-  // Fetch pins whenever the filters change. Backend is unpaginated + quick.
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     api.craftsmen.mapPins({
       trade: trade ?? undefined,
       verifiedOnly,
       availableOnly,
     })
-      .then(setPins)
-      .catch(() => setPins([]))
-      .finally(() => setLoading(false));
+      .then((data) => { if (!cancelled) setPins(data); })
+      .catch(() => { if (!cancelled) setPins([]); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [trade, verifiedOnly, availableOnly]);
 
   const handleUseMyLocation = () => {

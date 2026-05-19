@@ -9,6 +9,7 @@ using CraftNow.API.Data;
 using CraftNow.API.Hubs;
 using CraftNow.API.Infrastructure;
 using CraftNow.API.Infrastructure.Security;
+using CraftNow.API.Models;
 using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Admin;
 using CraftNow.API.Models.DTOs.Booking;
@@ -88,9 +89,9 @@ public class AdminController : ControllerBase
     // ===== USER MUTATIONS =====
 
     [HttpPatch("users/{id:guid}")]
-    public async Task<ActionResult> UpdateUser(Guid id, [FromBody] AdminUpdateUserRequest request)
+    public async Task<ActionResult> UpdateUser(Guid id, [FromBody] AdminUpdateUserRequest request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
 
         var nowBanning = request.IsBanned == true && !user.IsBanned;
@@ -112,7 +113,7 @@ public class AdminController : ControllerBase
         if (request.Role.HasValue && Enum.IsDefined(typeof(UserRole), request.Role.Value))
             user.Role = (UserRole)request.Role.Value;
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         if (nowBanning)
         {
@@ -133,8 +134,8 @@ public class AdminController : ControllerBase
 
             var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var sysMsg = user.IsVerified
-                ? "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile."
-                : "❌ თქვენი ვერიფიკაცია გაუქმებულია. / Your verification has been revoked.";
+                ? SystemMessages.VerificationApproved
+                : SystemMessages.VerificationRevoked;
             var msg = await _messageService.SendMessageAsync(adminId, user.Id, sysMsg, isSystem: true);
             await _hubContext.Clients.User(user.Id.ToString()).SendAsync("ReceiveMessage", msg);
         }
@@ -143,22 +144,22 @@ public class AdminController : ControllerBase
     }
 
     [HttpDelete("users/{id:guid}")]
-    public async Task<ActionResult> DeleteUser(Guid id)
+    public async Task<ActionResult> DeleteUser(Guid id, CancellationToken ct)
     {
         if (id == Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!))
             return BadRequest(new { error = "Cannot delete your own account." });
 
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
 
         var now = DateTime.UtcNow;
 
         await _db.Reviews.Where(r => r.ReviewerId == id || r.CraftsmanId == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsDeleted, true).SetProperty(r => r.DeletedAt, now));
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.IsDeleted, true).SetProperty(r => r.DeletedAt, now), ct);
         await _db.Bookings.Where(b => b.CustomerId == id || b.CraftsmanId == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(b => b.IsDeleted, true).SetProperty(b => b.DeletedAt, now));
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.IsDeleted, true).SetProperty(b => b.DeletedAt, now), ct);
         await _db.JobRequests.Where(j => j.CustomerId == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsDeleted, true).SetProperty(j => j.DeletedAt, now));
+            .ExecuteUpdateAsync(s => s.SetProperty(j => j.IsDeleted, true).SetProperty(j => j.DeletedAt, now), ct);
 
         _db.Bids.RemoveRange(_db.Bids.Where(b => b.CraftsmanId == id));
         _db.Favorites.RemoveRange(_db.Favorites.Where(f => f.UserId == id || f.CraftsmanId == id));
@@ -166,7 +167,7 @@ public class AdminController : ControllerBase
         user.IsDeleted = true;
         user.DeletedAt = now;
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         await _refreshTokens.RevokeAllForUserAsync(user.Id);
         BanEnforcementMiddleware.InvalidateUser(_cache, user.Id);
@@ -176,12 +177,12 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("users/{id:guid}/purge")]
-    public async Task<ActionResult> PurgeUser(Guid id)
+    public async Task<ActionResult> PurgeUser(Guid id, CancellationToken ct)
     {
         if (id == Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!))
             return BadRequest(new { error = "Cannot purge your own account." });
 
-        var user = await _db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
 
         _db.Reviews.RemoveRange(_db.Reviews.IgnoreQueryFilters().Where(r => r.ReviewerId == id || r.CraftsmanId == id));
@@ -191,14 +192,14 @@ public class AdminController : ControllerBase
         _db.Favorites.RemoveRange(_db.Favorites.Where(f => f.UserId == id || f.CraftsmanId == id));
         _db.Users.Remove(user);
 
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
         await AuditAsync("user.purge", "User", id);
 
         return NoContent();
     }
 
     [HttpPost("users/{id:guid}/make-admin")]
-    public async Task<ActionResult> MakeAdmin(Guid id)
+    public async Task<ActionResult> MakeAdmin(Guid id, CancellationToken ct)
     {
         var user = await _userManager.FindByIdAsync(id.ToString());
         if (user is null) return NotFound();
@@ -216,9 +217,9 @@ public class AdminController : ControllerBase
         => Ok(await _adminService.GetBookingsAsync(status, page, pageSize, ct));
 
     [HttpPatch("bookings/{id:guid}/status")]
-    public async Task<ActionResult> UpdateBookingStatus(Guid id, [FromBody] UpdateBookingStatusRequest request)
+    public async Task<ActionResult> UpdateBookingStatus(Guid id, [FromBody] UpdateBookingStatusRequest request, CancellationToken ct)
     {
-        var booking = await _db.Bookings.FindAsync(id);
+        var booking = await _db.Bookings.FindAsync([id], ct);
         if (booking is null) return NotFound();
 
         var previous = booking.Status;
@@ -227,7 +228,7 @@ public class AdminController : ControllerBase
 
         booking.Status = request.Status;
         booking.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         await AuditAsync("booking.force_status", "Booking", booking.Id, $"{previous}->{booking.Status}");
 
@@ -242,15 +243,15 @@ public class AdminController : ControllerBase
         => Ok(await _adminService.GetJobsAsync(status, trade, page, pageSize, ct));
 
     [HttpDelete("jobs/{id:guid}")]
-    public async Task<ActionResult> DeleteJob(Guid id)
+    public async Task<ActionResult> DeleteJob(Guid id, CancellationToken ct)
     {
-        var job = await _db.JobRequests.Include(j => j.Bids).FirstOrDefaultAsync(j => j.Id == id);
+        var job = await _db.JobRequests.Include(j => j.Bids).FirstOrDefaultAsync(j => j.Id == id, ct);
         if (job is null) return NotFound();
 
         _db.Bids.RemoveRange(job.Bids);
         job.IsDeleted = true;
         job.DeletedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         await AuditAsync("job.delete", "JobRequest", job.Id);
 
@@ -265,13 +266,13 @@ public class AdminController : ControllerBase
         => Ok(await _adminService.GetReviewsAsync(page, pageSize, ct));
 
     [HttpDelete("reviews/{id:guid}")]
-    public async Task<ActionResult> DeleteReview(Guid id)
+    public async Task<ActionResult> DeleteReview(Guid id, CancellationToken ct)
     {
-        var review = await _db.Reviews.FindAsync(id);
+        var review = await _db.Reviews.FindAsync([id], ct);
         if (review is null) return NotFound();
         review.IsDeleted = true;
         review.DeletedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        await _db.SaveChangesAsync(ct);
 
         await AuditAsync("review.delete", "Review", review.Id);
 
@@ -282,7 +283,7 @@ public class AdminController : ControllerBase
 
     [HttpGet("verifications")]
     public async Task<ActionResult<PaginatedResponse<AdminUserDto>>> GetPendingVerifications(
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 20)
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -291,8 +292,8 @@ public class AdminController : ControllerBase
             .Where(u => u.VerificationStatus == VerificationStatus.Pending)
             .OrderBy(u => u.CreatedAt);
 
-        var total = await query.CountAsync();
-        var users = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync();
+        var total = await query.CountAsync(ct);
+        var users = await query.Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
 
         return Ok(new PaginatedResponse<AdminUserDto>
         {
@@ -302,9 +303,9 @@ public class AdminController : ControllerBase
     }
 
     [HttpPost("users/{id:guid}/verify-decision")]
-    public async Task<ActionResult> VerifyDecision(Guid id, [FromBody] VerifyDecisionRequest request)
+    public async Task<ActionResult> VerifyDecision(Guid id, [FromBody] VerifyDecisionRequest request, CancellationToken ct)
     {
-        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == id, ct);
         if (user is null) return NotFound();
 
         var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -314,10 +315,10 @@ public class AdminController : ControllerBase
             user.VerificationStatus = VerificationStatus.Approved;
             user.IsVerified = true;
             user.VerificationDeniedReason = null;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
 
             var approvalMsg = await _messageService.SendMessageAsync(adminId, id,
-                "✅ თქვენი ვერიფიკაცია დამტკიცებულია! / Your verification has been approved! You now have a verified badge on your profile.",
+                SystemMessages.VerificationApproved,
                 isSystem: true);
             await _hubContext.Clients.User(id.ToString()).SendAsync("ReceiveMessage", approvalMsg);
         }
@@ -326,11 +327,11 @@ public class AdminController : ControllerBase
             user.VerificationStatus = VerificationStatus.Denied;
             user.IsVerified = false;
             user.VerificationDeniedReason = request.Reason;
-            await _db.SaveChangesAsync();
+            await _db.SaveChangesAsync(ct);
 
             var reason = !string.IsNullOrEmpty(request.Reason) ? request.Reason : "No reason provided";
             var denialMsg = await _messageService.SendMessageAsync(adminId, id,
-                $"❌ თქვენი ვერიფიკაცია უარყოფილია. / Your verification has been denied.\n\nმიზეზი / Reason: {reason}\n\nგთხოვთ ატვირთოთ ახალი დოკუმენტი. / Please upload a new document.",
+                SystemMessages.VerificationDenied(reason),
                 isSystem: true);
             await _hubContext.Clients.User(id.ToString()).SendAsync("ReceiveMessage", denialMsg);
         }

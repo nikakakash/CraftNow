@@ -76,10 +76,10 @@ export default function ChatPage() {
 
         // Mark as read
         if (data.conversationId) {
-          api.messages.markAsRead(data.conversationId).then(() => refreshUnread()).catch(() => {});
+          api.messages.markAsRead(data.conversationId).then(() => refreshUnread()).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
         }
       })
-      .catch(() => setLoading(false));
+      .catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); setLoading(false); });
 
     // Also try to fetch craftsman info for the name/photo
     api.craftsmen.get(params.userId)
@@ -87,9 +87,7 @@ export default function ChatPage() {
         setOtherUserName(craftsman.fullName);
         if (craftsman.profilePhotoUrl) setOtherUserPhoto(craftsman.profilePhotoUrl);
       })
-      .catch(() => {
-        // Not a craftsman, name will come from messages
-      });
+      .catch(() => {});
   }, [user, authLoading, params.userId, router, refreshUnread]);
 
   // Auto-scroll on messages change
@@ -104,7 +102,7 @@ export default function ChatPage() {
         setMessages(prev => [...prev, msg]);
         // Mark as read immediately
         if (conversationId) {
-          api.messages.markAsRead(conversationId).then(() => refreshUnread()).catch(() => {});
+          api.messages.markAsRead(conversationId).then(() => refreshUnread()).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
         }
       }
     });
@@ -137,7 +135,7 @@ export default function ChatPage() {
         // Re-fetch to get the conversationId
         api.messages.conversation(params.userId).then(data => {
           setConversationId(data.conversationId);
-        }).catch(() => {});
+        }).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
       }
     } catch {
       // Remove optimistic message on failure

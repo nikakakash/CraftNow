@@ -42,7 +42,10 @@ function CraftsmenContent() {
 
   const tradeParam = searchParams.get('trade');
   const searchParam = searchParams.get('search') || '';
-  const initialTrade = tradeParam ? (Number(tradeParam) as TradeType) : null;
+  const initialTrade = (() => {
+    const raw = Number(tradeParam);
+    return ALL_TRADES.includes(raw as TradeType) ? (raw as TradeType) : null;
+  })();
 
   const [selectedTrade, setSelectedTrade] = useState<TradeType | null>(initialTrade);
   const [searchQuery, setSearchQuery] = useState(searchParam);

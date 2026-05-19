@@ -25,7 +25,7 @@ public class CreatePaymentRequest
     [Required]
     public Guid BookingId { get; set; }
 
-    [Range(0.01, 100000)]
+    [Required, Range(0.01, 100000)]
     public decimal Amount { get; set; }
 
     public string Currency { get; set; } = "GEL";
@@ -36,7 +36,7 @@ public class RefundRequestDto
     [Required]
     public Guid PaymentId { get; set; }
 
-    [Range(0.01, 100000)]
+    [Required, Range(0.01, 100000)]
     public decimal Amount { get; set; }
 
     [Required, MaxLength(500)]

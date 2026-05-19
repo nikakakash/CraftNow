@@ -9,7 +9,7 @@ import { useErrorMessage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { TradeType, UserRole, JobRequestDto, BidStatus } from '@/lib/types';
 import type { UnlockJobResponse } from '@/lib/types';
-import { TRADE_KEYS } from '@/lib/constants';
+import { TRADE_KEYS, ALL_TRADES } from '@/lib/constants';
 import { formatGEL, formatDate, formatDateTime, timeAgo, imageUrl } from '@/lib/utils';
 import { AddressMap } from '@/components/ui/AddressMap';
 import { TradeFilter } from '@/components/craftsmen/TradeFilter';
@@ -32,9 +32,10 @@ function JobsContent() {
 
   const errMsg = useErrorMessage();
 
-  const initialTrade = searchParams.get('trade')
-    ? (Number(searchParams.get('trade')) as TradeType)
-    : null;
+  const initialTrade = (() => {
+    const raw = Number(searchParams.get('trade'));
+    return ALL_TRADES.includes(raw as TradeType) ? (raw as TradeType) : null;
+  })();
 
   const [selectedTrade, setSelectedTrade] = useState<TradeType | null>(initialTrade);
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
@@ -93,7 +94,7 @@ function JobsContent() {
     api.credits.balance().then((b) => {
       setCreditBalance(b.balance);
       setFreeStage(!!b.freeStage);
-    }).catch(() => {});
+    }).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
   }, [isCraftsman]);
 
   const handleLoadMore = () => {

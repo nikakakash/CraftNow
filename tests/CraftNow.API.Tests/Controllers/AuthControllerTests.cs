@@ -42,7 +42,7 @@ public class AuthControllerTests
             .ReturnsAsync(expectedResponse);
 
         // Act
-        var result = await _controller.Register(request);
+        var result = await _controller.Register(request, CancellationToken.None);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
@@ -65,7 +65,7 @@ public class AuthControllerTests
             .ThrowsAsync(new InvalidOperationException("User already exists"));
 
         // Act
-        var result = await _controller.Register(request);
+        var result = await _controller.Register(request, CancellationToken.None);
 
         // Assert
         result.Result.Should().BeOfType<BadRequestObjectResult>();
@@ -87,7 +87,7 @@ public class AuthControllerTests
             .ReturnsAsync(new AuthResponse());
 
         // Act
-        await _controller.Register(request);
+        await _controller.Register(request, CancellationToken.None);
 
         // Assert
         _authServiceMock.Verify(s => s.RegisterAsync(request, It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -113,7 +113,7 @@ public class AuthControllerTests
             .ReturnsAsync(expectedResponse);
 
         // Act
-        var result = await _controller.Login(request);
+        var result = await _controller.Login(request, CancellationToken.None);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
@@ -133,7 +133,7 @@ public class AuthControllerTests
             .ThrowsAsync(new UnauthorizedAccessException());
 
         // Act
-        var result = await _controller.Login(request);
+        var result = await _controller.Login(request, CancellationToken.None);
 
         // Assert
         result.Result.Should().BeOfType<UnauthorizedObjectResult>();
@@ -152,7 +152,7 @@ public class AuthControllerTests
             .ReturnsAsync(new AuthResponse());
 
         // Act
-        await _controller.Login(request);
+        await _controller.Login(request, CancellationToken.None);
 
         // Assert
         _authServiceMock.Verify(s => s.LoginAsync(request, It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);

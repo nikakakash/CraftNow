@@ -55,8 +55,8 @@ export function NotificationBell() {
       try {
         const res = await api.notifications.list(30);
         setItems(res);
-      } catch {
-        // ignore
+      } catch (e) {
+        if (process.env.NODE_ENV === 'development') console.error(e);
       } finally {
         setLoading(false);
       }
@@ -68,8 +68,8 @@ export function NotificationBell() {
       await api.notifications.markAllRead();
       setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
       refreshNotifications();
-    } catch {
-      // ignore
+    } catch (e) {
+      if (process.env.NODE_ENV === 'development') console.error(e);
     }
   };
 
@@ -79,8 +79,8 @@ export function NotificationBell() {
       await api.notifications.markRead(n.id);
       setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
       refreshNotifications();
-    } catch {
-      // ignore
+    } catch (e) {
+      if (process.env.NODE_ENV === 'development') console.error(e);
     }
   };
 

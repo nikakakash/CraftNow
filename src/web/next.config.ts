@@ -5,6 +5,25 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
 
   async headers() {
+    const isDev = process.env.NODE_ENV === "development";
+    const apiOrigin = process.env.NEXT_PUBLIC_API_URL
+      ? new URL(process.env.NEXT_PUBLIC_API_URL).origin
+      : "http://localhost:5000";
+    const wsOrigin = apiOrigin.replace(/^http/, "ws");
+
+    const csp = [
+      `default-src 'self'`,
+      `script-src 'self'${isDev ? " 'unsafe-eval' 'unsafe-inline'" : ""}`,
+      `style-src 'self' 'unsafe-inline'`,
+      `img-src 'self' ${apiOrigin} https://images.unsplash.com https://*.tile.openstreetmap.org https://unpkg.com data: blob:`,
+      `font-src 'self'`,
+      `connect-src 'self' ${apiOrigin} ${wsOrigin}`,
+      `frame-src 'none'`,
+      `object-src 'none'`,
+      `base-uri 'self'`,
+      `form-action 'self'`,
+    ].join("; ");
+
     return [
       {
         source: "/(.*)",
@@ -20,6 +39,10 @@ const nextConfig: NextConfig = {
           {
             key: "Strict-Transport-Security",
             value: "max-age=31536000; includeSubDomains; preload",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: csp,
           },
         ],
       },

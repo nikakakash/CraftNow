@@ -86,7 +86,7 @@ export function CraftsmanCreditsTab() {
   return (
     <div className="space-y-8">
       {error && (
-        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>
       )}
 
       {/* Balance card — or free stage banner */}

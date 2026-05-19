@@ -51,7 +51,7 @@ export default function RegisterPage() {
     // Georgian mobile: exactly 9 digits (input already strips non-digits and
     // caps at 9). The +995 prefix is prepended at submit time.
     const phoneOk = phoneNumber.length === 9;
-    const passwordOk = password.length >= 6 && password.length <= 100;
+    const passwordOk = password.length >= 8 && password.length <= 100;
     const bioOk = !bio || bio.length <= 1000;
 
     if (!firstName.trim() || !lastName.trim()) {
@@ -67,7 +67,7 @@ export default function RegisterPage() {
       return;
     }
     if (!passwordOk) {
-      setError(t('register.invalidPassword') || 'Password must be at least 6 characters.');
+      setError(t('register.invalidPassword') || 'Password must be at least 8 characters.');
       return;
     }
     if (!bioOk) {
@@ -129,7 +129,7 @@ export default function RegisterPage() {
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm">
+          <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm">
             {error}
           </div>
         )}

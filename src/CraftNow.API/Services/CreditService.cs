@@ -1,6 +1,7 @@
 using System.Data;
 using CraftNow.API.Data;
 using CraftNow.API.Infrastructure.Payments;
+using CraftNow.API.Models;
 using CraftNow.API.Models.DTOs.Credits;
 using CraftNow.API.Models.DTOs.JobRequest;
 using CraftNow.API.Models.Entities;
@@ -15,6 +16,7 @@ public class CreditService : ICreditService
     private readonly IPaymentGateway _gateway;
     private readonly ILogger<CreditService> _logger;
     private readonly bool _freeStage;
+    private readonly List<CreditPackInfoDto> _packs;
 
     public CreditService(
         ApplicationDbContext db,
@@ -26,6 +28,33 @@ public class CreditService : ICreditService
         _gateway = gateway;
         _logger = logger;
         _freeStage = configuration.GetValue<bool>("Credits:FreeStage");
+
+        var packConfigs = configuration.GetSection("Credits:Packs").Get<List<CreditPackConfig>>();
+        _packs = packConfigs?.Count > 0
+            ? packConfigs.Select(p => new CreditPackInfoDto
+            {
+                Pack = Enum.Parse<CreditPackType>(p.Type, ignoreCase: true),
+                Name = p.Name ?? p.Type,
+                PriceGel = p.PriceGel,
+                Credits = p.Credits,
+                PerCredit = Math.Round(p.PriceGel / p.Credits, 2),
+            }).ToList()
+            : DefaultPacks();
+    }
+
+    private static List<CreditPackInfoDto> DefaultPacks() =>
+    [
+        new() { Pack = CreditPackType.Starter,  Name = "Starter",  PriceGel = 15, Credits = 5,  PerCredit = 3.00m },
+        new() { Pack = CreditPackType.Standard, Name = "Standard", PriceGel = 35, Credits = 15, PerCredit = 2.33m },
+        new() { Pack = CreditPackType.Pro,      Name = "Pro",      PriceGel = 60, Credits = 30, PerCredit = 2.00m },
+    ];
+
+    private sealed class CreditPackConfig
+    {
+        public string Type { get; set; } = string.Empty;
+        public string? Name { get; set; }
+        public decimal PriceGel { get; set; }
+        public int Credits { get; set; }
     }
 
     /// <inheritdoc />
@@ -68,12 +97,7 @@ public class CreditService : ICreditService
 
     // ── Purchase credits ─────────────────────────────────────────────────
 
-    public List<CreditPackInfoDto> GetAvailablePacks() =>
-    [
-        new() { Pack = CreditPackType.Starter,  Name = "Starter",  PriceGel = 15, Credits = 5,  PerCredit = 3.00m },
-        new() { Pack = CreditPackType.Standard, Name = "Standard", PriceGel = 35, Credits = 15, PerCredit = 2.33m },
-        new() { Pack = CreditPackType.Pro,      Name = "Pro",      PriceGel = 60, Credits = 30, PerCredit = 2.00m },
-    ];
+    public List<CreditPackInfoDto> GetAvailablePacks() => _packs;
 
     public async Task<PurchaseCreditsResponse> PurchaseCreditsAsync(Guid craftsmanId, PurchaseCreditsRequest request, CancellationToken ct = default)
     {
@@ -96,7 +120,7 @@ public class CreditService : ICreditService
         var checkout = await _gateway.CreateCheckoutAsync(
             bookingId: purchase.Id,
             amount: packInfo.PriceGel,
-            currency: "GEL",
+            currency: AppConstants.DefaultCurrency,
             description: $"CraftNow credit pack: {packInfo.Name} ({packInfo.Credits} credits)",
             cancellationToken: ct);
 
@@ -134,30 +158,40 @@ public class CreditService : ICreditService
         var normalizedStatus = status.ToLowerInvariant();
         if (normalizedStatus is "success" or "paid" or "captured")
         {
-            purchase.Status = CreditPurchaseStatus.Paid;
-            purchase.PaidAt = DateTime.UtcNow;
-
-            // Add credits atomically
-            var balance = await GetOrCreateBalanceAsync(purchase.CraftsmanId, ct);
-            balance.Balance += purchase.CreditsGranted;
-            balance.UpdatedAt = DateTime.UtcNow;
-
-            // Audit log
-            _db.CreditTransactions.Add(new CreditTransaction
+            var useTransaction = _db.Database.IsRelational();
+            var tx = useTransaction
+                ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+                : null;
+            try
             {
-                CraftsmanId = purchase.CraftsmanId,
-                Amount = purchase.CreditsGranted,
-                BalanceAfter = balance.Balance,
-                Type = CreditTransactionType.Purchase,
-                ReferenceId = purchase.Id.ToString(),
-                Description = $"Purchased {purchase.Pack} pack ({purchase.CreditsGranted} credits)",
-            });
+                purchase.Status = CreditPurchaseStatus.Paid;
+                purchase.PaidAt = DateTime.UtcNow;
 
-            await _db.SaveChangesAsync(ct);
+                var balance = await GetOrCreateBalanceAsync(purchase.CraftsmanId, ct);
+                balance.Balance += purchase.CreditsGranted;
+                balance.UpdatedAt = DateTime.UtcNow;
 
-            _logger.LogInformation(
-                "Credit purchase {PurchaseId} paid: +{Credits} credits for craftsman {CraftsmanId}. New balance: {Balance}",
-                purchase.Id, purchase.CreditsGranted, purchase.CraftsmanId, balance.Balance);
+                _db.CreditTransactions.Add(new CreditTransaction
+                {
+                    CraftsmanId = purchase.CraftsmanId,
+                    Amount = purchase.CreditsGranted,
+                    BalanceAfter = balance.Balance,
+                    Type = CreditTransactionType.Purchase,
+                    ReferenceId = purchase.Id.ToString(),
+                    Description = $"Purchased {purchase.Pack} pack ({purchase.CreditsGranted} credits)",
+                });
+
+                await _db.SaveChangesAsync(ct);
+                if (tx is not null) await tx.CommitAsync(ct);
+
+                _logger.LogInformation(
+                    "Credit purchase {PurchaseId} paid: +{Credits} credits for craftsman {CraftsmanId}. New balance: {Balance}",
+                    purchase.Id, purchase.CreditsGranted, purchase.CraftsmanId, balance.Balance);
+            }
+            finally
+            {
+                if (tx is not null) await tx.DisposeAsync();
+            }
         }
         else if (normalizedStatus is "error" or "failed")
         {

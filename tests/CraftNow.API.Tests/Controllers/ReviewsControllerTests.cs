@@ -31,7 +31,7 @@ public class ReviewsControllerTests
             .Returns(Task.CompletedTask);
 
         // Act
-        var result = await _controller.CreateReview(craftsmanId, request);
+        var result = await _controller.CreateReview(craftsmanId, request, CancellationToken.None);
 
         // Assert
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
@@ -48,7 +48,7 @@ public class ReviewsControllerTests
             .ThrowsAsync(new InvalidOperationException("Cannot review this craftsman"));
 
         // Act
-        var result = await _controller.CreateReview(craftsmanId, request);
+        var result = await _controller.CreateReview(craftsmanId, request, CancellationToken.None);
 
         // Assert
         result.Should().BeOfType<BadRequestObjectResult>();
@@ -64,7 +64,7 @@ public class ReviewsControllerTests
             .Returns(Task.CompletedTask);
 
         // Act
-        await _controller.CreateReview(craftsmanId, request);
+        await _controller.CreateReview(craftsmanId, request, CancellationToken.None);
 
         // Assert
         _reviewServiceMock.Verify(s => s.CreateReviewAsync(_userId, craftsmanId, request, It.IsAny<CancellationToken>()), Times.Once);
@@ -80,7 +80,7 @@ public class ReviewsControllerTests
             .Returns(Task.CompletedTask);
 
         // Act
-        await _controller.CreateReview(craftsmanId, request);
+        await _controller.CreateReview(craftsmanId, request, CancellationToken.None);
 
         // Assert
         _reviewServiceMock.Verify(

@@ -84,7 +84,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
         {error && (
-          <p className="text-[12px] mt-1.5" style={{ color: "#D95B5B" }}>
+          <p role="alert" className="text-[12px] mt-1.5" style={{ color: "#D95B5B" }}>
             {error}
           </p>
         )}

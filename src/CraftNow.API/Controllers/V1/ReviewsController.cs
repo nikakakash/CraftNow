@@ -16,20 +16,20 @@ public class ReviewsController : ControllerBase
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<List<ReviewDto>>> GetReviews(Guid craftsmanId)
+    public async Task<ActionResult<List<ReviewDto>>> GetReviews(Guid craftsmanId, CancellationToken ct)
     {
-        var reviews = await _reviewService.GetReviewsForCraftsmanAsync(craftsmanId);
+        var reviews = await _reviewService.GetReviewsForCraftsmanAsync(craftsmanId, ct);
         return Ok(reviews);
     }
 
     [Authorize]
     [HttpPost]
-    public async Task<ActionResult> CreateReview(Guid craftsmanId, [FromBody] CreateReviewRequest request)
+    public async Task<ActionResult> CreateReview(Guid craftsmanId, [FromBody] CreateReviewRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         try
         {
-            await _reviewService.CreateReviewAsync(userId, craftsmanId, request);
+            await _reviewService.CreateReviewAsync(userId, craftsmanId, request, ct);
             return Ok(new { message = "Review submitted successfully." });
         }
         catch (UnauthorizedAccessException)

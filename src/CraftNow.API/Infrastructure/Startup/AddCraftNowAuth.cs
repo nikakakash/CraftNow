@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 using CraftNow.API.Data;
 using CraftNow.API.Models.Entities;
@@ -22,7 +22,7 @@ public static class CraftNowAuthExtensions
         services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
         {
             options.Password.RequireDigit = true;
-            options.Password.RequiredLength = 6;
+            options.Password.RequiredLength = 8;
             options.Password.RequireNonAlphanumeric = false;
             options.Password.RequireUppercase = false;
             // H1: emails are the primary channel for password reset and
@@ -72,13 +72,8 @@ public static class CraftNowAuthExtensions
                     return Task.CompletedTask;
                 },
 
-                // M15: after the JWT signature + lifetime pass, compare its
-                // `ssv` claim (captured at issue time) against the user's
-                // current SecurityStamp. A password change/reset bumps the
-                // stamp via Identity, so any outstanding access token minted
-                // before the change loses parity here and gets rejected.
-                // Shrinks the post-reset exposure window from ~AccessTokenMinutes
-                // to ~0.
+                // M15: compare the JWT's `ssv` claim against the user's current
+                // SecurityStamp. Cached for 30s to avoid a DB hit on every request.
                 OnTokenValidated = async context =>
                 {
                     var principal = context.Principal;
@@ -88,8 +83,6 @@ public static class CraftNowAuthExtensions
                     var tokenStamp = principal.FindFirstValue("ssv");
                     if (string.IsNullOrEmpty(userIdStr) || string.IsNullOrEmpty(tokenStamp))
                     {
-                        // Pre-M15 tokens don't carry ssv — refuse so the client
-                        // is nudged into a refresh (which will mint a fresh one).
                         context.Fail("Token missing security-stamp claim; please re-authenticate.");
                         return;
                     }
@@ -99,15 +92,25 @@ public static class CraftNowAuthExtensions
                         return;
                     }
 
-                    var userManager = context.HttpContext.RequestServices
-                        .GetRequiredService<UserManager<ApplicationUser>>();
-                    var user = await userManager.FindByIdAsync(userId.ToString());
-                    if (user is null || user.IsBanned || user.IsDeleted)
+                    var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
+                    var cacheKey = $"user:stamp:{userId}";
+
+                    if (!cache.TryGetValue<(string Stamp, bool Valid)>(cacheKey, out var cached))
+                    {
+                        var userManager = context.HttpContext.RequestServices
+                            .GetRequiredService<UserManager<ApplicationUser>>();
+                        var user = await userManager.FindByIdAsync(userId.ToString());
+
+                        cached = (user?.SecurityStamp ?? "", user is not null && !user.IsBanned && !user.IsDeleted);
+                        cache.Set(cacheKey, cached, TimeSpan.FromSeconds(30));
+                    }
+
+                    if (!cached.Valid)
                     {
                         context.Fail("User no longer valid.");
                         return;
                     }
-                    if (!string.Equals(user.SecurityStamp, tokenStamp, StringComparison.Ordinal))
+                    if (!string.Equals(cached.Stamp, tokenStamp, StringComparison.Ordinal))
                     {
                         context.Fail("Security stamp changed; please re-authenticate.");
                         return;

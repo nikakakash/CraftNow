@@ -88,7 +88,7 @@ public class AuthDtoValidationTests
         {
             Email = "test@example.com",
             Token = "valid-token",
-            NewPassword = "12345" // 5 chars, min is 6
+            NewPassword = "12345" // 5 chars, min is 8
         };
         Validate(dto).Should().NotBeEmpty();
     }

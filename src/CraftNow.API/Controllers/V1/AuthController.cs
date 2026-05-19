@@ -21,11 +21,11 @@ public class AuthController : ControllerBase
     // Stacks with `auth`'s ceiling since ASP.NET applies the last attribute;
     // replaced with `register` here — the tighter bound governs.
     [EnableRateLimiting("register")]
-    public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request)
+    public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterRequest request, CancellationToken ct)
     {
         try
         {
-            var response = await _authService.RegisterAsync(request, GetClientIp(), GetUserAgent());
+            var response = await _authService.RegisterAsync(request, GetClientIp(), GetUserAgent(), ct);
             return Ok(response);
         }
         catch (InvalidOperationException ex)
@@ -36,11 +36,11 @@ public class AuthController : ControllerBase
 
     [HttpPost("login")]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request)
+    public async Task<ActionResult<AuthResponse>> Login([FromBody] LoginRequest request, CancellationToken ct)
     {
         try
         {
-            var response = await _authService.LoginAsync(request, GetClientIp(), GetUserAgent());
+            var response = await _authService.LoginAsync(request, GetClientIp(), GetUserAgent(), ct);
             return Ok(response);
         }
         catch (UnauthorizedAccessException ex)
@@ -51,12 +51,12 @@ public class AuthController : ControllerBase
 
     [HttpPost("refresh")]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshTokenRequest request)
+    public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshTokenRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
             return BadRequest(new { error = "Refresh token is required." });
 
-        var response = await _authService.RefreshAsync(request.RefreshToken, GetClientIp(), GetUserAgent());
+        var response = await _authService.RefreshAsync(request.RefreshToken, GetClientIp(), GetUserAgent(), ct);
         if (response is null)
             return Unauthorized(new { error = "Refresh token is invalid or expired." });
 
@@ -64,40 +64,40 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
-    public async Task<ActionResult> Logout([FromBody] RefreshTokenRequest request)
+    public async Task<ActionResult> Logout([FromBody] RefreshTokenRequest request, CancellationToken ct)
     {
-        await _authService.LogoutAsync(request.RefreshToken ?? string.Empty);
+        await _authService.LogoutAsync(request.RefreshToken ?? string.Empty, ct);
         return Ok(new { message = "Logged out." });
     }
 
     [HttpPost("forgot-password")]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+    public async Task<ActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request, CancellationToken ct)
     {
-        await _authService.RequestPasswordResetAsync(request.Email);
+        await _authService.RequestPasswordResetAsync(request.Email, ct);
         return Ok(new { message = "If the email is registered, a reset link has been sent." });
     }
 
     [HttpPost("reset-password")]
     [EnableRateLimiting("auth")]
-    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordRequest request)
+    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordRequest request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.NewPassword))
             return BadRequest(new { error = "New password is required." });
 
-        var ok = await _authService.ResetPasswordAsync(request.Email, request.Token, request.NewPassword);
+        var ok = await _authService.ResetPasswordAsync(request.Email, request.Token, request.NewPassword, ct);
         if (!ok) return BadRequest(new { error = "Reset link is invalid or has expired." });
         return Ok(new { message = "Password reset successfully." });
     }
 
     [Authorize]
     [HttpPatch("profile")]
-    public async Task<ActionResult> UpdateProfile([FromBody] UpdateProfileRequest request)
+    public async Task<ActionResult> UpdateProfile([FromBody] UpdateProfileRequest request, CancellationToken ct)
     {
         try
         {
             var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            await _authService.UpdateProfileAsync(userId, request);
+            await _authService.UpdateProfileAsync(userId, request, ct);
             return Ok(new { message = "Profile updated successfully." });
         }
         catch (InvalidOperationException ex)
@@ -112,12 +112,12 @@ public class AuthController : ControllerBase
 
     [Authorize]
     [HttpPost("change-password")]
-    public async Task<ActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+    public async Task<ActionResult> ChangePassword([FromBody] ChangePasswordRequest request, CancellationToken ct)
     {
         try
         {
             var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            await _authService.ChangePasswordAsync(userId, request);
+            await _authService.ChangePasswordAsync(userId, request, ct);
             return Ok(new { message = "Password changed successfully." });
         }
         catch (InvalidOperationException ex)
@@ -132,12 +132,12 @@ public class AuthController : ControllerBase
 
     [Authorize]
     [HttpPost("delete-account")]
-    public async Task<ActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
+    public async Task<ActionResult> DeleteAccount([FromBody] DeleteAccountRequest request, CancellationToken ct)
     {
         try
         {
             var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            await _authService.DeleteAccountAsync(userId, request.Password);
+            await _authService.DeleteAccountAsync(userId, request.Password, ct);
             return Ok(new { message = "Account deleted successfully." });
         }
         catch (InvalidOperationException ex)

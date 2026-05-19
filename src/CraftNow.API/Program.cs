@@ -99,6 +99,7 @@ try
 
     // --- HTTP pipeline: order matters. Read top-to-bottom. ---------------
     app.UseForwardedHeaders();
+    app.UseMiddleware<CraftNow.API.Infrastructure.Security.CorrelationIdMiddleware>();
     app.UseExceptionHandler();
     app.UseStatusCodePages();
     app.UseCraftNowRequestLogging();

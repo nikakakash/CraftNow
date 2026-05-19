@@ -61,9 +61,9 @@ public class PaymentsController : ControllerBase
 
     [HttpGet("my")]
     [Authorize]
-    public async Task<ActionResult<List<PaymentDto>>> ListMine(CancellationToken ct)
+    public async Task<ActionResult<List<PaymentDto>>> ListMine([FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
     {
-        var rows = await _payments.ListForUserAsync(CurrentUserId, ct);
+        var rows = await _payments.ListForUserAsync(CurrentUserId, page, pageSize, ct);
         return Ok(rows);
     }
 
@@ -89,6 +89,7 @@ public class PaymentsController : ControllerBase
     /// </summary>
     [HttpPost("webhook")]
     [AllowAnonymous]
+    [RequestSizeLimit(1_048_576)]
     public async Task<ActionResult> Webhook(CancellationToken ct)
     {
         string payload;
