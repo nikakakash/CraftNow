@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches-ignore: [main]
 
 # Cancel in-progress runs on the same branch when a newer commit arrives.
 # Each workflow keeps one run per ref; older pushes don't waste minutes.
@@ -115,7 +115,17 @@ jobs:
           file: src/CraftNow.API/Dockerfile
           push: false
           tags: craftnow-api:ci
-          # Buildx layer cache — same effect as NuGet cache on backend:
-          # unchanged layers don't rebuild on every run.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build Web image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./src/web
+          file: src/web/Dockerfile
+          push: false
+          tags: craftnow-web:ci
+          build-args: |
+            NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
           cache-from: type=gha
           cache-to: type=gha,mode=max
