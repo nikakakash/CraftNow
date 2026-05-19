@@ -1,0 +1,9 @@
+node_modules
+.next
+.env*.local
+.git
+.github
+.vscode
+*.md
+Dockerfile
+.dockerignore

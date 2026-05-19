@@ -31,7 +31,9 @@ src/CraftNow.API/appsettings.Development.json
 src/CraftNow.API/appsettings.Local.json
 *.env
 .env
+.env.production
 !.env.example
+!.env.production.example
 
 ## Debug artifacts
 debug-*.log

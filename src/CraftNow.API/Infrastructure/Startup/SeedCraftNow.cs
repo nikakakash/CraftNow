@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using CraftNow.API.Data;
 using CraftNow.API.Infrastructure.Seeding;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -36,6 +38,8 @@ public static class SeedCraftNowExtensions
     public static async Task SeedRolesAndAdminAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.MigrateAsync();
         await EnsureRolesAsync(scope.ServiceProvider);
 
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
