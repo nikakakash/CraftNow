@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
 using CraftNow.API.Controllers.V1;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Booking;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -126,23 +127,29 @@ public class BookingsControllerTests
     }
 
     [Fact]
-    public async Task GetMyBookings_ReturnsOkWithList()
+    public async Task GetMyBookings_ReturnsOkWithPaginatedResponse()
     {
         // Arrange
-        var bookings = new List<BookingDto>
+        var paged = new PaginatedResponse<BookingDto>
         {
-            new() { Id = Guid.NewGuid(), CustomerId = _userId },
-            new() { Id = Guid.NewGuid(), CustomerId = _userId }
+            Items = new List<BookingDto>
+            {
+                new() { Id = Guid.NewGuid(), CustomerId = _userId },
+                new() { Id = Guid.NewGuid(), CustomerId = _userId }
+            },
+            TotalCount = 2,
+            Page = 1,
+            PageSize = 20
         };
-        _bookingServiceMock.Setup(s => s.GetBookingsForUserAsync(_userId, It.IsAny<CancellationToken>())).ReturnsAsync(bookings);
+        _bookingServiceMock.Setup(s => s.GetBookingsForUserAsync(_userId, 1, 20, It.IsAny<CancellationToken>())).ReturnsAsync(paged);
 
         // Act
         var result = await _controller.GetMyBookings();
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
-        var returnedList = okResult.Value.Should().BeAssignableTo<List<BookingDto>>().Subject;
-        returnedList.Should().HaveCount(2);
+        var returned = okResult.Value.Should().BeAssignableTo<PaginatedResponse<BookingDto>>().Subject;
+        returned.Items.Should().HaveCount(2);
     }
 
     [Fact]

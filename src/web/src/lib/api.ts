@@ -493,7 +493,15 @@ export const api = {
         method: "POST",
         body: JSON.stringify(data),
       }),
-    my: () => apiFetch<BookingDto[]>("/bookings/my"),
+    my: (params?: { page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set("page", String(params.page));
+      if (params?.pageSize) q.set("pageSize", String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<BookingDto>>(
+        `/bookings/my${qs ? `?${qs}` : ""}`
+      );
+    },
     get: (id: string) => apiFetch<BookingDto>(`/bookings/${id}`),
     updateStatus: (id: string, data: UpdateBookingStatusRequest) =>
       apiFetch<void>(`/bookings/${id}/status`, {
@@ -515,7 +523,15 @@ export const api = {
       );
     },
     get: (id: string) => apiFetch<JobRequestDto>(`/jobrequests/${id}`),
-    my: () => apiFetch<JobRequestDto[]>("/jobrequests/my"),
+    my: (params?: { page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set("page", String(params.page));
+      if (params?.pageSize) q.set("pageSize", String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<JobRequestDto>>(
+        `/jobrequests/my${qs ? `?${qs}` : ""}`
+      );
+    },
     create: (data: CreateJobRequestDto) =>
       apiFetch<JobRequestDto>("/jobrequests", {
         method: "POST",

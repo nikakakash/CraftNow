@@ -9,12 +9,9 @@ import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { JobRequestRow } from './JobRequestRow';
 
+const PAGE_SIZE = 20;
+
 interface CustomerJobsTabProps {
-  /**
-   * Job id to scroll to + visually highlight on mount. Sourced from the
-   * `?highlight=` query param that bid-notification links carry — see
-   * `JobRequestService.PlaceBidAsync` on the backend.
-   */
   highlightId?: string | null;
 }
 
@@ -23,19 +20,27 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
   const { t } = useLanguage();
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
 
-  const fetchJobs = useCallback(async () => {
+  const fetchJobs = useCallback(async (requestedPage: number) => {
+    const isFirst = requestedPage === 1;
+    if (isFirst) setLoading(true); else setLoadingMore(true);
     try {
-      const data = await api.jobs.my();
-      setJobs(data.filter((j) => j.customerId === user?.userId));
+      const data = await api.jobs.my({ page: requestedPage, pageSize: PAGE_SIZE });
+      const myJobs = data.items.filter((j) => j.customerId === user?.userId);
+      setJobs((prev) => isFirst ? myJobs : [...prev, ...myJobs]);
+      setTotalCount(data.totalCount);
+      setPage(requestedPage);
     } catch { /* silently handle */ }
-    finally { setLoading(false); }
+    finally {
+      if (isFirst) setLoading(false); else setLoadingMore(false);
+    }
   }, [user?.userId]);
 
-  useEffect(() => { fetchJobs(); }, [fetchJobs]);
+  useEffect(() => { fetchJobs(1); }, [fetchJobs]);
 
-  // After jobs load, if a highlight id is queued, scroll the matching row into
-  // view. Small timeout gives the DOM a paint tick before we measure offsets.
   useEffect(() => {
     if (loading || !highlightId) return;
     const target = document.getElementById(`job-${highlightId}`);
@@ -47,20 +52,22 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
   }, [loading, highlightId, jobs.length]);
 
   const acceptBid = async (jobId: string, bidId: string) => {
-    try { await api.jobs.acceptBid(jobId, bidId); await fetchJobs(); } catch {}
+    try { await api.jobs.acceptBid(jobId, bidId); await fetchJobs(1); } catch {}
   };
   const complete = async (jobId: string) => {
-    try { await api.jobs.complete(jobId); await fetchJobs(); } catch {}
+    try { await api.jobs.complete(jobId); await fetchJobs(1); } catch {}
   };
   const remove = async (jobId: string) => {
-    try { await api.jobs.delete(jobId); await fetchJobs(); } catch {}
+    try { await api.jobs.delete(jobId); await fetchJobs(1); } catch {}
   };
+
+  const hasMore = jobs.length < totalCount;
 
   if (loading) {
     return <div className="flex justify-center py-16"><Spinner size="lg" /></div>;
   }
   if (jobs.length === 0) {
-    return <EmptyState message={t('dashboard.noJobs')} icon={'\uD83D\uDCCB'} />;
+    return <EmptyState message={t('dashboard.noJobs')} icon={'📋'} />;
   }
 
   return (
@@ -76,6 +83,23 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
           onDelete={remove}
         />
       ))}
+
+      {hasMore && (
+        <div className="flex justify-center pt-2">
+          <button
+            onClick={() => fetchJobs(page + 1)}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full text-sm font-medium transition-colors"
+            style={{
+              border: '1.5px solid var(--line-soft)',
+              color: 'var(--ink)',
+              opacity: loadingMore ? 0.5 : 1,
+            }}
+          >
+            {loadingMore ? <Spinner size="sm" /> : t('jobs.loadMore')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

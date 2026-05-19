@@ -77,10 +77,12 @@ public class JobRequestsController : ControllerBase
 
     [Authorize]
     [HttpGet("my")]
-    public async Task<ActionResult<List<JobRequestDto>>> GetMyJobRequests()
+    public async Task<ActionResult<PaginatedResponse<JobRequestDto>>> GetMyJobRequests(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         var userId = GetUserId();
-        var jobs = await _jobRequestService.GetJobRequestsForUserAsync(userId);
+        var jobs = await _jobRequestService.GetJobRequestsForUserAsync(userId, page, pageSize);
         return Ok(jobs);
     }
 

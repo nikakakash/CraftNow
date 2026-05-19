@@ -1,40 +1,186 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { JobRequestDto, BidStatus, JobRequestStatus } from '@/lib/types';
+import { JobRequestDto, BidDto, BidStatus, JobRequestStatus } from '@/lib/types';
 import { TRADE_KEYS } from '@/lib/constants';
-import { formatGEL, imageUrl } from '@/lib/utils';
+import { formatGEL, formatDateTime, imageUrl } from '@/lib/utils';
 import { useLanguage } from '@/lib/i18n';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { TradeIcon } from '@/components/ui/TradeIcon';
 import { BidCard } from '@/components/jobs/BidCard';
 import { AddressMap } from '@/components/ui/AddressMap';
-import { ChevronDown, MapPin } from 'lucide-react';
+import { ChevronDown, MapPin, Phone, Calendar } from 'lucide-react';
 
 interface JobRequestRowProps {
   job: JobRequestDto;
   isOwner: boolean;
   /**
-   * When true, auto-expands on mount and renders an accent ring so the viewer
-   * can immediately see which row the link targeted. Used by bid notifications
-   * that deep-link into the dashboard.
+   * When set, renders the craftsman-bid card layout instead of the generic
+   * job row. The bid object is the craftsman's own bid on this job.
    */
+  myBid?: BidDto;
   highlighted?: boolean;
   onAcceptBid?: (jobId: string, bidId: string) => void;
   onComplete?: (jobId: string) => void;
   onDelete?: (jobId: string) => void;
 }
 
-export function JobRequestRow({ job, isOwner, highlighted = false, onAcceptBid, onComplete, onDelete }: JobRequestRowProps) {
+export function JobRequestRow({ job, isOwner, myBid, highlighted = false, onAcceptBid, onComplete, onDelete }: JobRequestRowProps) {
   const [expanded, setExpanded] = useState(highlighted);
   const { t } = useLanguage();
 
-  // If `highlighted` flips after mount (e.g. a second notification arrives),
-  // re-expand so the fresh target is immediately readable.
   useEffect(() => {
     if (highlighted) setExpanded(true);
   }, [highlighted]);
 
+  // ── Craftsman "My Bids" view ────────────────────────────────────────
+  if (myBid) {
+    const hasExpandContent = job.address || (job.imageUrls && job.imageUrls.length > 0);
+
+    return (
+      <div className="flex flex-col gap-2" id={`job-${job.id}`}>
+        <div
+          className={`bg-white dark:bg-stone-800/80 border rounded-[12px] p-4 sm:p-5 transition-all duration-200 ${
+            highlighted
+              ? 'border-amber-500 ring-2 ring-amber-500/25'
+              : 'border-[#e8e2d6] dark:border-stone-700/50'
+          }`}
+        >
+          {/* Header: Trade icon + Customer name + Bid status + Chevron */}
+          <div
+            className="flex items-center gap-3 cursor-pointer"
+            role="button"
+            tabIndex={0}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setExpanded((prev) => !prev);
+              }
+            }}
+          >
+            <TradeIcon trade={job.tradeType} size="sm" />
+            <div className="flex-1 min-w-0">
+              <p className="text-stone-900 dark:text-stone-100 text-base font-semibold truncate">
+                {job.customerName || t(`trades.${TRADE_KEYS[job.tradeType]}`)}
+              </p>
+              <p className="text-stone-500 dark:text-stone-400 text-xs">
+                {t(`trades.${TRADE_KEYS[job.tradeType]}`)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <StatusBadge status={myBid.status} type="bid" />
+              {hasExpandContent && (
+                <ChevronDown className={`w-4 h-4 text-stone-400 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`} />
+              )}
+            </div>
+          </div>
+
+          {/* Contact info — customer phone */}
+          {(job.contactPhone || job.customerName) && (
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              {job.contactPhone && (
+                <a
+                  href={`tel:${job.contactPhone}`}
+                  className="inline-flex items-center gap-1.5 text-sm font-medium text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <Phone className="w-4 h-4" />
+                  {job.contactPhone}
+                </a>
+              )}
+            </div>
+          )}
+
+          {/* Address + Date */}
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500 dark:text-stone-400">
+            {job.address && (
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate max-w-[300px]">{job.address}</span>
+              </span>
+            )}
+            {job.preferredDate && (
+              <span className="inline-flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 shrink-0" />
+                {formatDateTime(job.preferredDate)}
+              </span>
+            )}
+          </div>
+
+          {/* Job description — up to 3 lines */}
+          {job.description && (
+            <p className="mt-3 text-sm text-stone-700 dark:text-stone-300 leading-relaxed line-clamp-3">
+              {job.description}
+            </p>
+          )}
+
+          {/* My bid summary */}
+          <div
+            className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-3"
+            style={{ borderTop: '1px solid var(--line-soft)' }}
+          >
+            <span className="text-sm">
+              <span className="text-stone-500 dark:text-stone-400">{t('bids.price')}:</span>{' '}
+              <span className="text-amber-600 dark:text-amber-400 font-bold">{formatGEL(myBid.price)}</span>
+            </span>
+            {job.budget && (
+              <span className="text-sm">
+                <span className="text-stone-500 dark:text-stone-400">{t('jobs.budget')}:</span>{' '}
+                <span className="font-medium">{formatGEL(job.budget)}</span>
+              </span>
+            )}
+            {myBid.proposedDate && (
+              <span className="text-sm text-stone-500 dark:text-stone-400 inline-flex items-center gap-1">
+                <Calendar className="w-3 h-3" />
+                {formatDateTime(myBid.proposedDate)}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Expanded: map + photos */}
+        {expanded && hasExpandContent && (
+          <div className="pl-6">
+            <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-4 flex flex-col gap-3">
+              {/* Full description when expanded */}
+              {job.description && (
+                <p className="text-stone-700 dark:text-stone-300 text-sm">{job.description}</p>
+              )}
+
+              {job.address && (
+                <div className="flex flex-col gap-2">
+                  <p className="text-stone-600 dark:text-stone-400 text-sm flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5" /> {job.address}
+                  </p>
+                  <AddressMap address={job.address} />
+                </div>
+              )}
+
+              {job.imageUrls && job.imageUrls.length > 0 && (
+                <div>
+                  <p className="text-stone-400 text-xs mb-2">{t('common.photos')}:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {job.imageUrls.map((url, i) => (
+                      <img
+                        key={i}
+                        src={imageUrl(url)}
+                        alt={`job-photo-${i}`}
+                        className="w-20 h-20 object-cover rounded-lg border border-[#e8e2d6] cursor-pointer hover:border-amber-500 transition-colors"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── Original owner / generic view ───────────────────────────────────
   const hasExpandable = job.address || (job.imageUrls && job.imageUrls.length > 0) || (isOwner && job.bids.length > 0);
 
   return (

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
 using CraftNow.API.Infrastructure;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Booking;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -90,16 +91,31 @@ public class BookingService : IBookingService
         return MapToDto(b);
     }
 
-    public async Task<List<BookingDto>> GetBookingsForUserAsync(Guid userId, CancellationToken ct = default)
+    public async Task<PaginatedResponse<BookingDto>> GetBookingsForUserAsync(Guid userId, int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
-        var bookings = await _db.Bookings
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.Bookings
             .Include(x => x.Customer)
             .Include(x => x.Craftsman)
-            .Where(x => x.CustomerId == userId || x.CraftsmanId == userId)
+            .Where(x => x.CustomerId == userId || x.CraftsmanId == userId);
+
+        var totalCount = await query.CountAsync(ct);
+
+        var bookings = await query
             .OrderByDescending(x => x.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
 
-        return bookings.Select(MapToDto).ToList();
+        return new PaginatedResponse<BookingDto>
+        {
+            Items = bookings.Select(MapToDto).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 
     public async Task<BookingDto> UpdateBookingStatusAsync(Guid bookingId, Guid craftsmanId, BookingStatus status, CancellationToken ct = default)

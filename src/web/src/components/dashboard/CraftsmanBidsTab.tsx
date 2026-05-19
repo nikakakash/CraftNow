@@ -1,19 +1,22 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
+import { BidStatus } from '@/lib/types';
 import type { JobRequestDto } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Chip } from '@/components/editorial/Chip';
 import { JobRequestRow } from './JobRequestRow';
 
+type SortMode = 'newest' | 'oldest' | 'date';
+type FilterStatus = BidStatus | 'all';
+
+const PAGE_SIZE = 20;
+
 interface CraftsmanBidsTabProps {
-  /**
-   * Job id to scroll to + highlight on mount. Fed by `?highlight=` on
-   * bid-accepted / bid-rejected notifications (see `JobRequestService`).
-   */
   highlightId?: string | null;
 }
 
@@ -22,13 +25,28 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
   const { t } = useLanguage();
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [filter, setFilter] = useState<FilterStatus>('all');
+  const [sort, setSort] = useState<SortMode>('newest');
 
-  useEffect(() => {
-    api.jobs.my()
-      .then((data) => setJobs(data.filter((j) => j.bids.some((b) => b.craftsmanId === user?.userId))))
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const fetchJobs = useCallback(async (requestedPage: number) => {
+    const isFirst = requestedPage === 1;
+    if (isFirst) setLoading(true); else setLoadingMore(true);
+    try {
+      const data = await api.jobs.my({ page: requestedPage, pageSize: PAGE_SIZE });
+      const myBids = data.items.filter((j) => j.bids.some((b) => b.craftsmanId === user?.userId));
+      setJobs((prev) => isFirst ? myBids : [...prev, ...myBids]);
+      setTotalCount(data.totalCount);
+      setPage(requestedPage);
+    } catch { /* silently handle */ }
+    finally {
+      if (isFirst) setLoading(false); else setLoadingMore(false);
+    }
   }, [user?.userId]);
+
+  useEffect(() => { fetchJobs(1); }, [fetchJobs]);
 
   // Scroll + highlight the matching row once data has loaded.
   useEffect(() => {
@@ -41,23 +59,149 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
     return () => window.clearTimeout(id);
   }, [loading, highlightId, jobs.length]);
 
+  // Helper: get the craftsman's own bid on a job
+  const getMyBid = useCallback(
+    (job: JobRequestDto) => job.bids.find((b) => b.craftsmanId === user?.userId),
+    [user?.userId],
+  );
+
+  const hasMore = jobs.length < totalCount;
+
+  // Filter + sort (client-side on loaded data)
+  const displayed = useMemo(() => {
+    let list = jobs;
+
+    if (filter !== 'all') {
+      list = list.filter((j) => {
+        const myBid = getMyBid(j);
+        return myBid && myBid.status === filter;
+      });
+    }
+
+    if (sort === 'newest') {
+      list = [...list].sort((a, b) => {
+        const aBid = getMyBid(a);
+        const bBid = getMyBid(b);
+        return new Date(bBid?.createdAt ?? b.createdAt).getTime() - new Date(aBid?.createdAt ?? a.createdAt).getTime();
+      });
+    } else if (sort === 'oldest') {
+      list = [...list].sort((a, b) => {
+        const aBid = getMyBid(a);
+        const bBid = getMyBid(b);
+        return new Date(aBid?.createdAt ?? a.createdAt).getTime() - new Date(bBid?.createdAt ?? b.createdAt).getTime();
+      });
+    } else {
+      list = [...list].sort((a, b) => {
+        const aDate = a.preferredDate ?? a.createdAt;
+        const bDate = b.preferredDate ?? b.createdAt;
+        return new Date(aDate).getTime() - new Date(bDate).getTime();
+      });
+    }
+
+    return list;
+  }, [jobs, filter, sort, getMyBid]);
+
+  const filterOptions: { key: FilterStatus; label: string }[] = [
+    { key: 'all', label: t('dashboard.filterAll') },
+    { key: BidStatus.Pending, label: t('dashboard.filterPending') },
+    { key: BidStatus.Accepted, label: t('dashboard.filterAccepted') },
+    { key: BidStatus.Rejected, label: t('dashboard.filterRejected') },
+  ];
+
+  const counts = useMemo(() => {
+    const m = new Map<FilterStatus, number>();
+    m.set('all', jobs.length);
+    for (const j of jobs) {
+      const bid = getMyBid(j);
+      if (bid) {
+        m.set(bid.status, (m.get(bid.status) ?? 0) + 1);
+      }
+    }
+    return m;
+  }, [jobs, getMyBid]);
+
   if (loading) {
     return <div className="flex justify-center py-16"><Spinner size="lg" /></div>;
   }
   if (jobs.length === 0) {
-    return <EmptyState message={t('dashboard.noBids')} icon={'\uD83D\uDCDD'} />;
+    return <EmptyState message={t('dashboard.noBids')} icon={'📝'} />;
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {jobs.map((job) => (
-        <JobRequestRow
-          key={job.id}
-          job={job}
-          isOwner={false}
-          highlighted={highlightId === job.id}
-        />
-      ))}
+    <div className="flex flex-col gap-4">
+      {/* Filter + Sort bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filterOptions.map((opt) => {
+            const count = counts.get(opt.key) ?? 0;
+            return (
+              <Chip
+                key={String(opt.key)}
+                active={filter === opt.key}
+                onClick={() => setFilter(opt.key)}
+              >
+                {opt.label}
+                {count > 0 && (
+                  <span
+                    className="font-mono text-[10px]"
+                    style={{ opacity: filter === opt.key ? 0.8 : 0.45 }}
+                  >
+                    {count}
+                  </span>
+                )}
+              </Chip>
+            );
+          })}
+        </div>
+
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortMode)}
+          className="text-sm rounded-lg border px-3 py-2 bg-white dark:bg-stone-800 dark:text-stone-200 cursor-pointer"
+          style={{ borderColor: 'var(--line-soft)', color: 'var(--ink)' }}
+        >
+          <option value="newest">{t('dashboard.sortNewest')}</option>
+          <option value="oldest">{t('dashboard.sortOldest')}</option>
+          <option value="date">{t('dashboard.sortByDate')}</option>
+        </select>
+      </div>
+
+      {/* Job list */}
+      {displayed.length === 0 ? (
+        <div className="text-center py-10 text-stone-400 text-sm">
+          {t('dashboard.noBids')}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {displayed.map((job) => (
+            <JobRequestRow
+              key={job.id}
+              job={job}
+              isOwner={false}
+              myBid={getMyBid(job)}
+              highlighted={highlightId === job.id}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Load more */}
+      {hasMore && (
+        <div className="flex justify-center pt-2">
+          <button
+            onClick={() => fetchJobs(page + 1)}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full text-sm font-medium transition-colors"
+            style={{
+              border: '1.5px solid var(--line-soft)',
+              color: 'var(--ink)',
+              opacity: loadingMore ? 0.5 : 1,
+            }}
+          >
+            {loadingMore ? <Spinner size="sm" /> : t('jobs.loadMore')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

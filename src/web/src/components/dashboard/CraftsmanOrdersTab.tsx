@@ -1,20 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { BookingStatus } from '@/lib/types';
 import type { BookingDto } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Chip } from '@/components/editorial/Chip';
 import { BookingRow } from './BookingRow';
 
+type SortMode = 'newest' | 'oldest' | 'date';
+type FilterStatus = BookingStatus | 'all';
+
+const PAGE_SIZE = 20;
+
 interface CraftsmanOrdersTabProps {
-  /**
-   * Booking id to scroll + highlight on mount. Fed by `?highlight=` on
-   * "new booking request" / "customer paid" / "refund requested" notifications
-   * (see `BookingService`, `PaymentsService`).
-   */
   highlightId?: string | null;
 }
 
@@ -22,15 +23,27 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
   const { t } = useLanguage();
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [filter, setFilter] = useState<FilterStatus>('all');
+  const [sort, setSort] = useState<SortMode>('newest');
 
-  const fetchBookings = useCallback(async () => {
+  const fetchBookings = useCallback(async (requestedPage: number) => {
+    const isFirst = requestedPage === 1;
+    if (isFirst) setLoading(true); else setLoadingMore(true);
     try {
-      setBookings(await api.bookings.my());
+      const data = await api.bookings.my({ page: requestedPage, pageSize: PAGE_SIZE });
+      setBookings((prev) => isFirst ? data.items : [...prev, ...data.items]);
+      setTotalCount(data.totalCount);
+      setPage(requestedPage);
     } catch { /* silently handle */ }
-    finally { setLoading(false); }
+    finally {
+      if (isFirst) setLoading(false); else setLoadingMore(false);
+    }
   }, []);
 
-  useEffect(() => { fetchBookings(); }, [fetchBookings]);
+  useEffect(() => { fetchBookings(1); }, [fetchBookings]);
 
   // Scroll + highlight the deep-linked booking after data loads.
   useEffect(() => {
@@ -44,27 +57,127 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
   }, [loading, highlightId, bookings.length]);
 
   const handleStatusUpdate = async (id: string, status: BookingStatus) => {
-    try { await api.bookings.updateStatus(id, { status }); await fetchBookings(); } catch {}
+    try { await api.bookings.updateStatus(id, { status }); await fetchBookings(1); } catch {}
   };
+
+  const hasMore = bookings.length < totalCount;
+
+  // Filter + sort (client-side on loaded data)
+  const displayed = useMemo(() => {
+    let list = filter === 'all'
+      ? bookings
+      : bookings.filter((b) => b.status === filter);
+
+    if (sort === 'newest') {
+      list = [...list].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    } else if (sort === 'oldest') {
+      list = [...list].sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    } else {
+      list = [...list].sort((a, b) => new Date(a.preferredDate).getTime() - new Date(b.preferredDate).getTime());
+    }
+
+    return list;
+  }, [bookings, filter, sort]);
+
+  const filterOptions: { key: FilterStatus; label: string }[] = [
+    { key: 'all', label: t('dashboard.filterAll') },
+    { key: BookingStatus.Pending, label: t('dashboard.filterPending') },
+    { key: BookingStatus.Accepted, label: t('dashboard.filterAccepted') },
+    { key: BookingStatus.Completed, label: t('dashboard.filterCompleted') },
+    { key: BookingStatus.Rejected, label: t('dashboard.filterRejected') },
+  ];
+
+  const counts = useMemo(() => {
+    const m = new Map<FilterStatus, number>();
+    m.set('all', bookings.length);
+    for (const b of bookings) {
+      m.set(b.status, (m.get(b.status) ?? 0) + 1);
+    }
+    return m;
+  }, [bookings]);
 
   if (loading) {
     return <div className="flex justify-center py-16"><Spinner size="lg" /></div>;
   }
   if (bookings.length === 0) {
-    return <EmptyState message={t('dashboard.noOrders')} icon={'\uD83D\uDCE6'} />;
+    return <EmptyState message={t('dashboard.noOrders')} icon={'📦'} />;
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {bookings.map((booking) => (
-        <BookingRow
-          key={booking.id}
-          booking={booking}
-          isCustomer={false}
-          highlighted={highlightId === booking.id}
-          onStatusUpdate={handleStatusUpdate}
-        />
-      ))}
+    <div className="flex flex-col gap-4">
+      {/* Filter + Sort bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filterOptions.map((opt) => {
+            const count = counts.get(opt.key) ?? 0;
+            return (
+              <Chip
+                key={String(opt.key)}
+                active={filter === opt.key}
+                onClick={() => setFilter(opt.key)}
+              >
+                {opt.label}
+                {count > 0 && (
+                  <span
+                    className="font-mono text-[10px]"
+                    style={{ opacity: filter === opt.key ? 0.8 : 0.45 }}
+                  >
+                    {count}
+                  </span>
+                )}
+              </Chip>
+            );
+          })}
+        </div>
+
+        <select
+          value={sort}
+          onChange={(e) => setSort(e.target.value as SortMode)}
+          className="text-sm rounded-lg border px-3 py-2 bg-white dark:bg-stone-800 dark:text-stone-200 cursor-pointer"
+          style={{ borderColor: 'var(--line-soft)', color: 'var(--ink)' }}
+        >
+          <option value="newest">{t('dashboard.sortNewest')}</option>
+          <option value="oldest">{t('dashboard.sortOldest')}</option>
+          <option value="date">{t('dashboard.sortByDate')}</option>
+        </select>
+      </div>
+
+      {/* Booking list */}
+      {displayed.length === 0 ? (
+        <div className="text-center py-10 text-stone-400 text-sm">
+          {t('dashboard.noOrders')}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {displayed.map((booking) => (
+            <BookingRow
+              key={booking.id}
+              booking={booking}
+              isCustomer={false}
+              highlighted={highlightId === booking.id}
+              onStatusUpdate={handleStatusUpdate}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Load more */}
+      {hasMore && (
+        <div className="flex justify-center pt-2">
+          <button
+            onClick={() => fetchBookings(page + 1)}
+            disabled={loadingMore}
+            className="px-6 py-2.5 rounded-full text-sm font-medium transition-colors"
+            style={{
+              border: '1.5px solid var(--line-soft)',
+              color: 'var(--ink)',
+              opacity: loadingMore ? 0.5 : 1,
+            }}
+          >
+            {loadingMore ? <Spinner size="sm" /> : t('jobs.loadMore')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

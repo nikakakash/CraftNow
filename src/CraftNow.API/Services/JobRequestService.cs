@@ -133,18 +133,33 @@ public class JobRequestService : IJobRequestService
         };
     }
 
-    public async Task<List<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId, CancellationToken ct = default)
+    public async Task<PaginatedResponse<JobRequestDto>> GetJobRequestsForUserAsync(Guid userId, int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         // Jobs posted by this user (customer) OR jobs where this user placed a bid (craftsman)
-        var jobs = await _db.JobRequests
+        var query = _db.JobRequests
             .Include(j => j.Customer)
             .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
-            .Where(j => j.CustomerId == userId || j.Bids.Any(b => b.CraftsmanId == userId))
+            .Where(j => j.CustomerId == userId || j.Bids.Any(b => b.CraftsmanId == userId));
+
+        var totalCount = await query.CountAsync(ct);
+
+        var jobs = await query
             .OrderByDescending(j => j.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
 
         var ratings = await FetchBidCraftsmanRatingsAsync(jobs, ct);
-        return jobs.Select(j => MapToDto(j, ratings)).ToList();
+        return new PaginatedResponse<JobRequestDto>
+        {
+            Items = jobs.Select(j => MapToDto(j, ratings)).ToList(),
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 
     public async Task<JobRequestDto?> GetJobRequestByIdAsync(Guid id, Guid? viewerId = null, bool viewerIsAdmin = false, CancellationToken ct = default)

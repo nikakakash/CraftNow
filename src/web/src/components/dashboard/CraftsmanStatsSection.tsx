@@ -19,11 +19,13 @@ export function CraftsmanStatsSection() {
   useEffect(() => {
     async function fetchStats() {
       try {
-        const [bookings, jobs, profile] = await Promise.all([
-          api.bookings.my(),
-          api.jobs.my(),
+        const [bookingsData, jobsData, profile] = await Promise.all([
+          api.bookings.my({ pageSize: 100 }),
+          api.jobs.my({ pageSize: 100 }),
           user?.userId ? api.craftsmen.get(user.userId) : Promise.resolve(null),
         ]);
+        const bookings = bookingsData.items;
+        const jobs = jobsData.items;
 
         const totalOrders = bookings.length;
         const completedOrders = bookings.filter(b => b.status === BookingStatus.Completed).length;

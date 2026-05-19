@@ -238,8 +238,8 @@ public class JobRequestServiceExtendedTests
         var result = await sut.GetJobRequestsForUserAsync(customer.Id);
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].CustomerId.Should().Be(customer.Id);
+        result.Items.Should().ContainSingle();
+        result.Items[0].CustomerId.Should().Be(customer.Id);
     }
 
     // 12
@@ -263,8 +263,8 @@ public class JobRequestServiceExtendedTests
         var result = await sut.GetJobRequestsForUserAsync(craftsman.Id);
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].Id.Should().Be(jobWithBid.Id);
+        result.Items.Should().ContainSingle();
+        result.Items[0].Id.Should().Be(jobWithBid.Id);
     }
 
     // 13
@@ -282,6 +282,6 @@ public class JobRequestServiceExtendedTests
         var result = await sut.GetJobRequestsForUserAsync(customer.Id);
 
         // Assert
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
     }
 }

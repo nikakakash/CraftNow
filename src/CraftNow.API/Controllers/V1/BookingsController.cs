@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Booking;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -45,10 +46,12 @@ public class BookingsController : ControllerBase
     }
 
     [HttpGet("my")]
-    public async Task<ActionResult<List<BookingDto>>> GetMyBookings()
+    public async Task<ActionResult<PaginatedResponse<BookingDto>>> GetMyBookings(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20)
     {
         var userId = GetUserId();
-        var bookings = await _bookingService.GetBookingsForUserAsync(userId);
+        var bookings = await _bookingService.GetBookingsForUserAsync(userId, page, pageSize);
         return Ok(bookings);
     }
 

@@ -273,7 +273,7 @@ public class BookingServiceTests
         var result = await sut.GetBookingsForUserAsync(customer.Id);
 
         // Assert
-        result.Should().ContainSingle();
+        result.Items.Should().ContainSingle();
     }
 
     [Fact]
@@ -294,7 +294,7 @@ public class BookingServiceTests
         var result = await sut.GetBookingsForUserAsync(craftsman.Id);
 
         // Assert
-        result.Should().ContainSingle();
+        result.Items.Should().ContainSingle();
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public class BookingServiceTests
         var result = await sut.GetBookingsForUserAsync(userA.Id);
 
         // Assert
-        result.Should().HaveCount(2);
+        result.Items.Should().HaveCount(2);
     }
 
     [Fact]
@@ -338,7 +338,7 @@ public class BookingServiceTests
         var result = await sut.GetBookingsForUserAsync(customer.Id);
 
         // Assert
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
     }
 
     [Fact]
@@ -363,8 +363,8 @@ public class BookingServiceTests
         var result = await sut.GetBookingsForUserAsync(customer.Id);
 
         // Assert
-        result.Should().HaveCount(2);
-        result[0].CreatedAt.Should().BeAfter(result[1].CreatedAt);
+        result.Items.Should().HaveCount(2);
+        result.Items[0].CreatedAt.Should().BeAfter(result.Items[1].CreatedAt);
     }
 
     [Fact]
