@@ -112,12 +112,17 @@ export interface AdminBookingDto {
   preferredDate: string;
   createdAt: string;
   address: string;
+  contactPhone: string | null;
+  customerPhone: string | null;
+  craftsmanPhone: string | null;
+  imageUrls: string[];
 }
 
 /** Shape returned by GET /api/v1/admin/jobs items. */
 export interface AdminJobDto {
   id: string;
   customerName: string;
+  craftsmanName: string | null;
   tradeType: string;
   subCategory: string | null;
   status: string;
@@ -125,6 +130,21 @@ export interface AdminJobDto {
   budget: number | null;
   address: string;
   bidCount: number;
+  createdAt: string;
+  contactPhone: string | null;
+  customerPhone: string | null;
+  imageUrls: string[];
+  urgency: string;
+  bids: AdminBidDto[];
+}
+
+export interface AdminBidDto {
+  id: string;
+  craftsmanName: string;
+  price: number;
+  message: string;
+  proposedDate: string | null;
+  status: string;
   createdAt: string;
 }
 

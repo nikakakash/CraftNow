@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
       `img-src 'self' ${apiOrigin} https://images.unsplash.com https://*.tile.openstreetmap.org https://unpkg.com data: blob:`,
       `font-src 'self'`,
       `connect-src 'self' ${apiOrigin} ${wsOrigin}`,
-      `frame-src 'none'`,
+      `frame-src https://maps.google.com https://www.google.com`,
       `object-src 'none'`,
       `base-uri 'self'`,
       `form-action 'self'`,

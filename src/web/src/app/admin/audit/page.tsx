@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import type { AuditEntryDto, PaginatedResponse } from '@/lib/types';
+import { ShortId } from '@/components/admin/ShortId';
 
 export default function AdminAuditPage() {
   const { t, locale } = useLanguage();
@@ -44,6 +45,7 @@ export default function AdminAuditPage() {
           <table className="w-full text-sm">
             <thead className="bg-stone-50 dark:bg-stone-900/50 text-xs uppercase text-stone-500 dark:text-stone-400">
               <tr>
+                <th className="px-4 py-3 text-left font-medium">{t('admin.id')}</th>
                 <th className="px-4 py-3 text-left font-medium">{t('admin.auditTime')}</th>
                 <th className="px-4 py-3 text-left font-medium">{t('admin.auditAdmin')}</th>
                 <th className="px-4 py-3 text-left font-medium">{t('admin.auditAction')}</th>
@@ -54,20 +56,21 @@ export default function AdminAuditPage() {
             <tbody className="divide-y divide-[#e8e2d6] dark:divide-stone-800">
               {loading && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
                     {t('common.loading')}
                   </td>
                 </tr>
               )}
               {!loading && items.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-stone-500">
+                  <td colSpan={6} className="px-4 py-8 text-center text-stone-500">
                     {t('admin.auditEmpty')}
                   </td>
                 </tr>
               )}
               {!loading && items.map((row) => (
                 <tr key={row.id} className="text-stone-800 dark:text-stone-200">
+                  <td className="px-4 py-3"><ShortId id={row.id} /></td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {new Date(row.createdAt).toLocaleString(locale === 'ka' ? 'ka-GE' : 'en-US')}
                   </td>

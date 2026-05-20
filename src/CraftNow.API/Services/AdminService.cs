@@ -273,7 +273,8 @@ public class AdminService : IAdminService
     }
 
     public async Task<PaginatedResponse<AdminBookingDto>> GetBookingsAsync(
-        int? status, int page, int pageSize, CancellationToken ct = default)
+        int? status, string? search, string? sortBy, string? sortDir,
+        DateTime? dateFrom, DateTime? dateTo, int page, int pageSize, CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -281,8 +282,30 @@ public class AdminService : IAdminService
         var query = _db.Bookings.Include(b => b.Customer).Include(b => b.Craftsman).AsQueryable();
         if (status.HasValue) query = query.Where(b => (int)b.Status == status.Value);
 
+        if (!string.IsNullOrEmpty(search))
+        {
+            var pattern = $"%{search}%";
+            query = query.Where(b =>
+                EF.Functions.ILike(b.Customer.FirstName + " " + b.Customer.LastName, pattern) ||
+                EF.Functions.ILike(b.Craftsman.FirstName + " " + b.Craftsman.LastName, pattern));
+        }
+
+        if (dateFrom.HasValue) query = query.Where(b => b.CreatedAt >= dateFrom.Value);
+        if (dateTo.HasValue) query = query.Where(b => b.CreatedAt < dateTo.Value.AddDays(1));
+
         var total = await query.CountAsync(ct);
-        var bookings = await query.OrderByDescending(b => b.CreatedAt)
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        IOrderedQueryable<Booking> ordered = sortBy?.ToLowerInvariant() switch
+        {
+            "preferreddate" => desc ? query.OrderByDescending(b => b.PreferredDate) : query.OrderBy(b => b.PreferredDate),
+            "status" => desc ? query.OrderByDescending(b => b.Status) : query.OrderBy(b => b.Status),
+            "customername" => desc ? query.OrderByDescending(b => b.Customer.FirstName) : query.OrderBy(b => b.Customer.FirstName),
+            "craftsmanname" => desc ? query.OrderByDescending(b => b.Craftsman.FirstName) : query.OrderBy(b => b.Craftsman.FirstName),
+            "createdat" => desc ? query.OrderByDescending(b => b.CreatedAt) : query.OrderBy(b => b.CreatedAt),
+            _ => query.OrderByDescending(b => b.CreatedAt),
+        };
+
+        var bookings = await ordered
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(b => new AdminBookingDto
             {
@@ -295,6 +318,10 @@ public class AdminService : IAdminService
                 PreferredDate = b.PreferredDate,
                 CreatedAt = b.CreatedAt,
                 Address = b.Address,
+                ContactPhone = b.ContactPhone,
+                CustomerPhone = b.Customer.PhoneNumber,
+                CraftsmanPhone = b.Craftsman.PhoneNumber,
+                ImageUrls = b.ImageUrls,
             })
             .ToListAsync(ct);
 
@@ -305,22 +332,53 @@ public class AdminService : IAdminService
     }
 
     public async Task<PaginatedResponse<AdminJobDto>> GetJobsAsync(
-        int? status, int? trade, int page, int pageSize, CancellationToken ct = default)
+        int? status, int? trade, string? search, string? sortBy, string? sortDir,
+        DateTime? dateFrom, DateTime? dateTo, int page, int pageSize, CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = _db.JobRequests.Include(j => j.Customer).Include(j => j.Bids).AsQueryable();
+        var query = _db.JobRequests
+            .Include(j => j.Customer)
+            .Include(j => j.Bids).ThenInclude(b => b.Craftsman)
+            .AsQueryable();
         if (status.HasValue) query = query.Where(j => (int)j.Status == status.Value);
         if (trade.HasValue) query = query.Where(j => (int)j.TradeType == trade.Value);
 
+        if (!string.IsNullOrEmpty(search))
+        {
+            var pattern = $"%{search}%";
+            query = query.Where(j =>
+                EF.Functions.ILike(j.Customer.FirstName + " " + j.Customer.LastName, pattern) ||
+                j.Bids.Any(b => b.Status == BidStatus.Accepted &&
+                    EF.Functions.ILike(b.Craftsman.FirstName + " " + b.Craftsman.LastName, pattern)));
+        }
+
+        if (dateFrom.HasValue) query = query.Where(j => j.CreatedAt >= dateFrom.Value);
+        if (dateTo.HasValue) query = query.Where(j => j.CreatedAt < dateTo.Value.AddDays(1));
+
         var total = await query.CountAsync(ct);
-        var jobs = await query.OrderByDescending(j => j.CreatedAt)
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        IOrderedQueryable<JobRequest> ordered = sortBy?.ToLowerInvariant() switch
+        {
+            "status" => desc ? query.OrderByDescending(j => j.Status) : query.OrderBy(j => j.Status),
+            "budget" => desc ? query.OrderByDescending(j => j.Budget) : query.OrderBy(j => j.Budget),
+            "bidcount" => desc ? query.OrderByDescending(j => j.Bids.Count) : query.OrderBy(j => j.Bids.Count),
+            "customername" => desc ? query.OrderByDescending(j => j.Customer.FirstName) : query.OrderBy(j => j.Customer.FirstName),
+            "createdat" => desc ? query.OrderByDescending(j => j.CreatedAt) : query.OrderBy(j => j.CreatedAt),
+            _ => query.OrderByDescending(j => j.CreatedAt),
+        };
+
+        var jobs = await ordered
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(j => new AdminJobDto
             {
                 Id = j.Id,
                 CustomerName = j.Customer.FullName,
+                CraftsmanName = j.Bids
+                    .Where(b => b.Status == BidStatus.Accepted)
+                    .Select(b => b.Craftsman.FirstName + " " + b.Craftsman.LastName)
+                    .FirstOrDefault(),
                 TradeType = j.TradeType.ToString(),
                 SubCategory = j.SubCategory,
                 Status = j.Status.ToString(),
@@ -329,6 +387,20 @@ public class AdminService : IAdminService
                 Address = j.Address,
                 BidCount = j.Bids.Count,
                 CreatedAt = j.CreatedAt,
+                ContactPhone = j.ContactPhone,
+                CustomerPhone = j.Customer.PhoneNumber,
+                ImageUrls = j.ImageUrls,
+                Urgency = j.Urgency.ToString(),
+                Bids = j.Bids.Select(b => new AdminBidDto
+                {
+                    Id = b.Id,
+                    CraftsmanName = b.Craftsman.FirstName + " " + b.Craftsman.LastName,
+                    Price = b.Price,
+                    Message = b.Message,
+                    ProposedDate = b.ProposedDate,
+                    Status = b.Status.ToString(),
+                    CreatedAt = b.CreatedAt,
+                }).ToList(),
             })
             .ToListAsync(ct);
 
@@ -339,14 +411,38 @@ public class AdminService : IAdminService
     }
 
     public async Task<PaginatedResponse<AdminReviewDto>> GetReviewsAsync(
-        int page, int pageSize, CancellationToken ct = default)
+        string? search, int? minRating, string? sortBy, string? sortDir,
+        DateTime? dateFrom, DateTime? dateTo, int page, int pageSize, CancellationToken ct = default)
     {
         page = Math.Max(page, 1);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var total = await _db.Reviews.CountAsync(ct);
-        var reviews = await _db.Reviews.Include(r => r.Reviewer).Include(r => r.Craftsman)
-            .OrderByDescending(r => r.CreatedAt)
+        var query = _db.Reviews.Include(r => r.Reviewer).Include(r => r.Craftsman).AsQueryable();
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            var pattern = $"%{search}%";
+            query = query.Where(r =>
+                EF.Functions.ILike(r.Reviewer.FirstName + " " + r.Reviewer.LastName, pattern) ||
+                EF.Functions.ILike(r.Craftsman.FirstName + " " + r.Craftsman.LastName, pattern));
+        }
+
+        if (minRating.HasValue) query = query.Where(r => r.Rating >= minRating.Value);
+        if (dateFrom.HasValue) query = query.Where(r => r.CreatedAt >= dateFrom.Value);
+        if (dateTo.HasValue) query = query.Where(r => r.CreatedAt < dateTo.Value.AddDays(1));
+
+        var total = await query.CountAsync(ct);
+        var desc = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase);
+        IOrderedQueryable<Review> ordered = sortBy?.ToLowerInvariant() switch
+        {
+            "rating" => desc ? query.OrderByDescending(r => r.Rating) : query.OrderBy(r => r.Rating),
+            "reviewername" => desc ? query.OrderByDescending(r => r.Reviewer.FirstName) : query.OrderBy(r => r.Reviewer.FirstName),
+            "craftsmanname" => desc ? query.OrderByDescending(r => r.Craftsman.FirstName) : query.OrderBy(r => r.Craftsman.FirstName),
+            "createdat" => desc ? query.OrderByDescending(r => r.CreatedAt) : query.OrderBy(r => r.CreatedAt),
+            _ => query.OrderByDescending(r => r.CreatedAt),
+        };
+
+        var reviews = await ordered
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(r => new AdminReviewDto
             {

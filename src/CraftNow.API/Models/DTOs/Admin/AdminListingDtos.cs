@@ -11,12 +11,17 @@ public class AdminBookingDto
     public DateTime? PreferredDate { get; set; }
     public DateTime CreatedAt { get; set; }
     public string Address { get; set; } = string.Empty;
+    public string? ContactPhone { get; set; }
+    public string? CustomerPhone { get; set; }
+    public string? CraftsmanPhone { get; set; }
+    public List<string> ImageUrls { get; set; } = [];
 }
 
 public class AdminJobDto
 {
     public Guid Id { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public string? CraftsmanName { get; set; }
     public string TradeType { get; set; } = string.Empty;
     public string? SubCategory { get; set; }
     public string Status { get; set; } = string.Empty;
@@ -24,6 +29,22 @@ public class AdminJobDto
     public decimal? Budget { get; set; }
     public string Address { get; set; } = string.Empty;
     public int BidCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? ContactPhone { get; set; }
+    public string? CustomerPhone { get; set; }
+    public List<string> ImageUrls { get; set; } = [];
+    public string Urgency { get; set; } = string.Empty;
+    public List<AdminBidDto> Bids { get; set; } = [];
+}
+
+public class AdminBidDto
+{
+    public Guid Id { get; set; }
+    public string CraftsmanName { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public DateTime? ProposedDate { get; set; }
+    public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
 }
 

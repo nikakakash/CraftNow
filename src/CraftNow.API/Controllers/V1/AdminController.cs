@@ -213,8 +213,11 @@ public class AdminController : ControllerBase
 
     [HttpGet("bookings")]
     public async Task<ActionResult<PaginatedResponse<AdminBookingDto>>> GetBookings(
-        [FromQuery] int? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
-        => Ok(await _adminService.GetBookingsAsync(status, page, pageSize, ct));
+        [FromQuery] int? status, [FromQuery] string? search,
+        [FromQuery] string? sortBy, [FromQuery] string? sortDir,
+        [FromQuery] DateTime? dateFrom, [FromQuery] DateTime? dateTo,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => Ok(await _adminService.GetBookingsAsync(status, search, sortBy, sortDir, dateFrom, dateTo, page, pageSize, ct));
 
     [HttpPatch("bookings/{id:guid}/status")]
     public async Task<ActionResult> UpdateBookingStatus(Guid id, [FromBody] UpdateBookingStatusRequest request, CancellationToken ct)
@@ -239,8 +242,11 @@ public class AdminController : ControllerBase
 
     [HttpGet("jobs")]
     public async Task<ActionResult<PaginatedResponse<AdminJobDto>>> GetJobs(
-        [FromQuery] int? status, [FromQuery] int? trade, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
-        => Ok(await _adminService.GetJobsAsync(status, trade, page, pageSize, ct));
+        [FromQuery] int? status, [FromQuery] int? trade, [FromQuery] string? search,
+        [FromQuery] string? sortBy, [FromQuery] string? sortDir,
+        [FromQuery] DateTime? dateFrom, [FromQuery] DateTime? dateTo,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+        => Ok(await _adminService.GetJobsAsync(status, trade, search, sortBy, sortDir, dateFrom, dateTo, page, pageSize, ct));
 
     [HttpDelete("jobs/{id:guid}")]
     public async Task<ActionResult> DeleteJob(Guid id, CancellationToken ct)
@@ -262,8 +268,11 @@ public class AdminController : ControllerBase
 
     [HttpGet("reviews")]
     public async Task<ActionResult<PaginatedResponse<AdminReviewDto>>> GetReviews(
+        [FromQuery] string? search, [FromQuery] int? minRating,
+        [FromQuery] string? sortBy, [FromQuery] string? sortDir,
+        [FromQuery] DateTime? dateFrom, [FromQuery] DateTime? dateTo,
         [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
-        => Ok(await _adminService.GetReviewsAsync(page, pageSize, ct));
+        => Ok(await _adminService.GetReviewsAsync(search, minRating, sortBy, sortDir, dateFrom, dateTo, page, pageSize, ct));
 
     [HttpDelete("reviews/{id:guid}")]
     public async Task<ActionResult> DeleteReview(Guid id, CancellationToken ct)

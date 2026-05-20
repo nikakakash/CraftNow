@@ -660,9 +660,14 @@ export const api = {
       apiFetch<void>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
     deleteUser: (id: string) => apiFetch<void>(`/admin/users/${id}`, { method: 'DELETE' }),
     makeAdmin: (id: string) => apiFetch<void>(`/admin/users/${id}/make-admin`, { method: 'POST' }),
-    bookings: (params?: { status?: number; page?: number; pageSize?: number }) => {
+    bookings: (params?: { status?: number; search?: string; sortBy?: string; sortDir?: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) => {
       const q = new URLSearchParams();
       if (params?.status !== undefined) q.set('status', String(params.status));
+      if (params?.search) q.set('search', params.search);
+      if (params?.sortBy) q.set('sortBy', params.sortBy);
+      if (params?.sortDir) q.set('sortDir', params.sortDir);
+      if (params?.dateFrom) q.set('dateFrom', params.dateFrom);
+      if (params?.dateTo) q.set('dateTo', params.dateTo);
       if (params?.page) q.set('page', String(params.page));
       if (params?.pageSize) q.set('pageSize', String(params.pageSize));
       const qs = q.toString();
@@ -670,18 +675,29 @@ export const api = {
     },
     updateBookingStatus: (id: string, status: number) =>
       apiFetch<void>(`/admin/bookings/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-    jobs: (params?: { status?: number; trade?: number; page?: number; pageSize?: number }) => {
+    jobs: (params?: { status?: number; trade?: number; search?: string; sortBy?: string; sortDir?: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) => {
       const q = new URLSearchParams();
       if (params?.status !== undefined) q.set('status', String(params.status));
       if (params?.trade !== undefined) q.set('trade', String(params.trade));
+      if (params?.search) q.set('search', params.search);
+      if (params?.sortBy) q.set('sortBy', params.sortBy);
+      if (params?.sortDir) q.set('sortDir', params.sortDir);
+      if (params?.dateFrom) q.set('dateFrom', params.dateFrom);
+      if (params?.dateTo) q.set('dateTo', params.dateTo);
       if (params?.page) q.set('page', String(params.page));
       if (params?.pageSize) q.set('pageSize', String(params.pageSize));
       const qs = q.toString();
       return apiFetch<PaginatedResponse<AdminJobDto>>(`/admin/jobs${qs ? `?${qs}` : ''}`);
     },
     deleteJob: (id: string) => apiFetch<void>(`/admin/jobs/${id}`, { method: 'DELETE' }),
-    reviews: (params?: { page?: number; pageSize?: number }) => {
+    reviews: (params?: { search?: string; minRating?: number; sortBy?: string; sortDir?: string; dateFrom?: string; dateTo?: string; page?: number; pageSize?: number }) => {
       const q = new URLSearchParams();
+      if (params?.search) q.set('search', params.search);
+      if (params?.minRating !== undefined) q.set('minRating', String(params.minRating));
+      if (params?.sortBy) q.set('sortBy', params.sortBy);
+      if (params?.sortDir) q.set('sortDir', params.sortDir);
+      if (params?.dateFrom) q.set('dateFrom', params.dateFrom);
+      if (params?.dateTo) q.set('dateTo', params.dateTo);
       if (params?.page) q.set('page', String(params.page));
       if (params?.pageSize) q.set('pageSize', String(params.pageSize));
       const qs = q.toString();

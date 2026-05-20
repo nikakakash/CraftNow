@@ -6,19 +6,27 @@ import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { imageUrl } from '@/lib/utils';
 import type { AdminUserDto, PaginatedResponse } from '@/lib/types';
+import { ShortId } from '@/components/admin/ShortId';
+import { Pagination } from '@/components/admin/Pagination';
+import { ExportButton } from '@/components/admin/ExportButton';
+import { ErrorBanner } from '@/components/admin/ErrorBanner';
+import { exportToCsv } from '@/lib/csv-export';
 
 export default function AdminUsersPage() {
   const { t } = useLanguage();
   const router = useRouter();
   const [data, setData] = useState<PaginatedResponse<AdminUserDto> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(1);
+  const [exporting, setExporting] = useState(false);
   const pageSize = 15;
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await api.admin.users({
         role: roleFilter || undefined,
@@ -27,8 +35,8 @@ export default function AdminUsersPage() {
         pageSize,
       });
       setData(res);
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Failed to load users');
     } finally {
       setLoading(false);
     }
@@ -44,8 +52,8 @@ export default function AdminUsersPage() {
     try {
       await api.admin.updateUser(user.id, { isBanned: !user.isBanned });
       fetchUsers();
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Operation failed');
     }
   };
 
@@ -56,8 +64,8 @@ export default function AdminUsersPage() {
     try {
       await api.admin.updateUser(user.id, { isVerified: !user.isVerified });
       fetchUsers();
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Operation failed');
     }
   };
 
@@ -66,14 +74,43 @@ export default function AdminUsersPage() {
     try {
       await api.admin.deleteUser(user.id);
       fetchUsers();
-    } catch {
-      // ignore
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Operation failed');
+    }
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      await exportToCsv(
+        (p, ps) => api.admin.users({ role: roleFilter || undefined, search: search || undefined, page: p, pageSize: ps }),
+        [
+          { header: 'ID', accessor: (u) => u.id },
+          { header: t('admin.name'), accessor: (u) => u.fullName },
+          { header: t('admin.email'), accessor: (u) => u.email },
+          { header: t('admin.phone'), accessor: (u) => u.phoneNumber },
+          { header: t('admin.role'), accessor: (u) => u.role },
+          { header: t('admin.status'), accessor: (u) => u.isBanned ? 'Banned' : 'Active' },
+          { header: t('admin.verified'), accessor: (u) => u.isVerified ? 'Yes' : 'No' },
+          { header: t('admin.joined'), accessor: (u) => u.createdAt },
+        ],
+        `users-${new Date().toISOString().slice(0, 10)}.csv`,
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Export failed');
+    } finally {
+      setExporting(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.users')}</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-stone-900 dark:text-stone-100">{t('admin.users')}</h1>
+        <ExportButton exporting={exporting} onClick={handleExport} />
+      </div>
+
+      <ErrorBanner message={error} />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -114,6 +151,7 @@ export default function AdminUsersPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-stone-200 dark:border-stone-700 text-stone-500 dark:text-stone-400">
+                  <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800">{t('admin.id')}</th>
                   <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800">{t('admin.name')}</th>
                   <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800 hidden md:table-cell">{t('admin.email')}</th>
                   <th className="text-left py-3 px-4 bg-stone-50 dark:bg-stone-800 hidden lg:table-cell">{t('admin.phone')}</th>
@@ -131,6 +169,7 @@ export default function AdminUsersPage() {
                     onClick={() => router.push(`/admin/users/${user.id}`)}
                     className="border-b border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-800 cursor-pointer transition-colors"
                   >
+                    <td className="py-3 px-4"><ShortId id={user.id} /></td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
                         {user.profilePhotoUrl ? (
@@ -217,28 +256,7 @@ export default function AdminUsersPage() {
         )}
       </div>
 
-      {/* Pagination */}
-      {data && data.totalPages > 1 && (
-        <div className="flex items-center justify-center gap-4">
-          <button
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page <= 1}
-            className="px-4 py-2 rounded-lg text-sm bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            {t('admin.previous')}
-          </button>
-          <span className="text-sm text-stone-500 dark:text-stone-400">
-            {t('admin.page')} {page} {t('admin.of')} {data.totalPages}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(data.totalPages, p + 1))}
-            disabled={page >= data.totalPages}
-            className="px-4 py-2 rounded-lg text-sm bg-white dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            {t('admin.next')}
-          </button>
-        </div>
-      )}
+      {data && <Pagination page={page} totalPages={data.totalPages} onPageChange={setPage} />}
     </div>
   );
 }
