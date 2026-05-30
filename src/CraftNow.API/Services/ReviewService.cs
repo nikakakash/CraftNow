@@ -46,7 +46,16 @@ public class ReviewService : IReviewService
         };
 
         _db.Reviews.Add(review);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (
+            ex.InnerException?.Message.Contains("IX_Reviews_ReviewerId_CraftsmanId_BookingId") == true ||
+            ex.InnerException?.Message.Contains("IX_Reviews_ReviewerId_CraftsmanId_JobRequestId") == true)
+        {
+            throw new InvalidOperationException("You have already reviewed this craftsman for this job.");
+        }
     }
 
     /// <summary>

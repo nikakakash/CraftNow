@@ -18,7 +18,7 @@ namespace CraftNow.API.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.15")
+                .HasAnnotation("ProductVersion", "9.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -279,6 +279,9 @@ namespace CraftNow.API.Migrations
 
                     b.HasIndex("CraftsmanId");
 
+                    b.HasIndex("JobRequestId", "CraftsmanId")
+                        .IsUnique();
+
                     b.HasIndex("JobRequestId", "Status");
 
                     b.ToTable("Bids");
@@ -435,6 +438,7 @@ namespace CraftNow.API.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Balance")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.Property<Guid>("CraftsmanId")
@@ -795,6 +799,7 @@ namespace CraftNow.API.Migrations
                         .HasColumnType("timestamp without time zone");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
@@ -1111,7 +1116,13 @@ namespace CraftNow.API.Migrations
                     b.HasIndex("JobRequestId")
                         .IsUnique();
 
-                    b.HasIndex("ReviewerId");
+                    b.HasIndex("ReviewerId", "CraftsmanId", "BookingId")
+                        .IsUnique()
+                        .HasFilter("\"BookingId\" IS NOT NULL");
+
+                    b.HasIndex("ReviewerId", "CraftsmanId", "JobRequestId")
+                        .IsUnique()
+                        .HasFilter("\"JobRequestId\" IS NOT NULL");
 
                     b.ToTable("Reviews");
                 });

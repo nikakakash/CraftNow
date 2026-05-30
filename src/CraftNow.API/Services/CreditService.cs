@@ -367,27 +367,45 @@ public class CreditService : ICreditService
         if (request.Credits <= 0)
             throw new InvalidOperationException("Credits must be positive.");
 
-        var balance = await GetOrCreateBalanceAsync(request.CraftsmanId, ct);
-        balance.Balance += request.Credits;
-        balance.UpdatedAt = DateTime.UtcNow;
+        // InMemory provider (used in tests) doesn't support transactions.
+        var useTransaction = _db.Database.IsRelational();
+        var tx = useTransaction
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
 
-        _db.CreditTransactions.Add(new CreditTransaction
+        try
         {
-            CraftsmanId = request.CraftsmanId,
-            Amount = request.Credits,
-            BalanceAfter = balance.Balance,
-            Type = CreditTransactionType.AdminGrant,
-            ReferenceId = adminId.ToString(),
-            Description = request.Reason ?? "Admin credit grant",
-        });
+            var balance = await GetOrCreateBalanceAsync(request.CraftsmanId, ct);
+            balance.Balance += request.Credits;
+            balance.UpdatedAt = DateTime.UtcNow;
 
-        await _db.SaveChangesAsync(ct);
+            _db.CreditTransactions.Add(new CreditTransaction
+            {
+                CraftsmanId = request.CraftsmanId,
+                Amount = request.Credits,
+                BalanceAfter = balance.Balance,
+                Type = CreditTransactionType.AdminGrant,
+                ReferenceId = adminId.ToString(),
+                Description = request.Reason ?? "Admin credit grant",
+            });
 
-        _logger.LogInformation(
-            "Admin {AdminId} granted {Credits} credits to craftsman {CraftsmanId}. New balance: {Balance}",
-            adminId, request.Credits, request.CraftsmanId, balance.Balance);
+            await _db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
 
-        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
+            _logger.LogInformation(
+                "Admin {AdminId} granted {Credits} credits to craftsman {CraftsmanId}. New balance: {Balance}",
+                adminId, request.Credits, request.CraftsmanId, balance.Balance);
+
+            return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Credit balance was modified concurrently. Please retry.");
+        }
+        finally
+        {
+            if (tx is not null) await tx.DisposeAsync();
+        }
     }
 
     // ── Private helpers ──────────────────────────────────────────────────

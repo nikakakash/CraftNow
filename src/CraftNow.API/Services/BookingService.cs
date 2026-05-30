@@ -138,7 +138,16 @@ public class BookingService : IBookingService
 
         booking.Status = status;
         booking.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException(
+                "This booking was modified by someone else. Please refresh and try again.");
+        }
 
         var (title, type) = status switch
         {

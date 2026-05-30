@@ -236,7 +236,14 @@ public class JobRequestService : IJobRequestService
         };
 
         _db.Bids.Add(bid);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException?.Message.Contains("IX_Bids_JobRequestId_CraftsmanId") == true)
+        {
+            throw new InvalidOperationException("You have already placed a bid on this job request.");
+        }
 
         var jobForNotify = await _db.JobRequests.AsNoTracking()
             .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct);

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace CraftNow.API.Models.Entities;
 
 public enum PaymentStatus
@@ -29,6 +31,8 @@ public class Payment
 
     public string? CheckoutUrl { get; set; }
 
+    /// <summary>Optimistic concurrency guard — prevents duplicate webhook processing.</summary>
+    [ConcurrencyCheck]
     public PaymentStatus Status { get; set; } = PaymentStatus.Pending;
 
     public string? ErrorMessage { get; set; }

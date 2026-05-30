@@ -201,7 +201,17 @@ public class PaymentsService : IPaymentsService
         if (newStatus == PaymentStatus.Paid) payment.PaidAt = DateTime.UtcNow;
         if (newStatus == PaymentStatus.Refunded) payment.RefundedAt = DateTime.UtcNow;
         if (newStatus == PaymentStatus.Failed) payment.ErrorMessage = evt.Status;
-        await _db.SaveChangesAsync(ct);
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another webhook already processed this status change — safe to skip.
+            _logger.LogInformation("Duplicate webhook detected for payment {PaymentId}, skipping.", payment.Id);
+            return true;
+        }
 
         _logger.LogInformation("Payment {PaymentId} status updated to {Status} via webhook.", payment.Id, newStatus);
 

@@ -48,7 +48,17 @@ public class MessageService : IMessageService
                 User2Id = u2
             };
             _db.Conversations.Add(conv);
-            await _db.SaveChangesAsync(ct);
+            try
+            {
+                await _db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateException)
+            {
+                // Race: another request created the conversation first — find it.
+                _db.ChangeTracker.Clear();
+                conv = await FindConversationAsync(userId, otherUserId, ct)
+                    ?? throw new InvalidOperationException("Failed to create conversation.");
+            }
         }
 
         var messages = await _db.Messages
@@ -104,7 +114,21 @@ public class MessageService : IMessageService
 
         _db.Messages.Add(message);
         conv.LastMessageAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (conv.Id != Guid.Empty)
+        {
+            // Race: another request created the conversation first — retry with existing.
+            _db.ChangeTracker.Clear();
+            conv = await FindConversationAsync(senderId, recipientId, ct)
+                ?? throw new InvalidOperationException("Failed to create conversation.");
+            message.ConversationId = conv.Id;
+            _db.Messages.Add(message);
+            conv.LastMessageAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
 
         var sender = await _db.Users.FindAsync(new object[] { senderId }, ct);
 

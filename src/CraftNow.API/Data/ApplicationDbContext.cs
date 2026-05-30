@@ -170,6 +170,9 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
                 .OnDelete(DeleteBehavior.Restrict);
 
             e.HasIndex(b => new { b.JobRequestId, b.Status });
+
+            // Prevent duplicate bids: one bid per craftsman per job.
+            e.HasIndex(b => new { b.JobRequestId, b.CraftsmanId }).IsUnique();
         });
 
         // Review ------------------------------------------------------------
@@ -202,6 +205,14 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.HasQueryFilter(r => !r.IsDeleted);
 
             e.HasIndex(r => r.CraftsmanId);
+
+            // Prevent duplicate reviews: one review per reviewer per booking/job.
+            e.HasIndex(r => new { r.ReviewerId, r.CraftsmanId, r.BookingId })
+                .IsUnique()
+                .HasFilter("\"BookingId\" IS NOT NULL");
+            e.HasIndex(r => new { r.ReviewerId, r.CraftsmanId, r.JobRequestId })
+                .IsUnique()
+                .HasFilter("\"JobRequestId\" IS NOT NULL");
         });
 
         // Favorite ----------------------------------------------------------
