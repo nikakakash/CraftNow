@@ -7,4 +7,8 @@ public enum CreditTransactionType
     AdminGrant = 3,
     AdminDeduct = 4,
     Refund = 5,
+    /// <summary>Coins charged when a craftsman accepts a client's offer (seals the deal).</summary>
+    OfferAccepted = 6,
+    /// <summary>Free starting coins granted to a craftsman on registration.</summary>
+    SignupGrant = 7,
 }

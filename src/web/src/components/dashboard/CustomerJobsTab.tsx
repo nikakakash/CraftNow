@@ -51,8 +51,8 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
     return () => window.clearTimeout(id);
   }, [loading, highlightId, jobs.length]);
 
-  const acceptBid = async (jobId: string, bidId: string) => {
-    try { await api.jobs.acceptBid(jobId, bidId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
+  const sendOffer = async (jobId: string, bidId: string) => {
+    try { await api.jobs.sendOffer(jobId, bidId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
   };
   const complete = async (jobId: string) => {
     try { await api.jobs.complete(jobId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
@@ -78,7 +78,7 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
           job={job}
           isOwner
           highlighted={highlightId === job.id}
-          onAcceptBid={acceptBid}
+          onSendOffer={sendOffer}
           onComplete={complete}
           onDelete={remove}
         />

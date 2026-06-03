@@ -8,7 +8,6 @@ import { useLanguage } from '@/lib/i18n';
 import { useErrorMessage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { TradeType, UserRole, JobRequestDto, BidStatus } from '@/lib/types';
-import type { UnlockJobResponse } from '@/lib/types';
 import { TRADE_KEYS, ALL_TRADES } from '@/lib/constants';
 import { formatGEL, formatDate, formatDateTime, timeAgo, imageUrl } from '@/lib/utils';
 import { AddressMap } from '@/components/ui/AddressMap';
@@ -19,7 +18,6 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
-import { UnlockConfirmModal } from '@/components/credits/UnlockConfirmModal';
 import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
 import { Kicker } from '@/components/editorial/Kicker';
 import { TradeIcon } from '@/components/ui/TradeIcon';
@@ -47,10 +45,9 @@ function JobsContent() {
   const [sortMode, setSortMode] = useState<'newest' | 'nearest'>('newest');
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
 
-  // Credit system state
+  // Coin balance (display only — applying is free in the offer model).
   const [creditBalance, setCreditBalance] = useState<number>(0);
   const [freeStage, setFreeStage] = useState(false);
-  const [unlockModalJob, setUnlockModalJob] = useState<JobRequestDto | null>(null);
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
 
   const hasMore = jobs.length < totalCount;
@@ -103,9 +100,9 @@ function JobsContent() {
     fetchJobs(next);
   };
 
-  const handleAcceptBid = async (jobId: string, bidId: string) => {
+  const handleSendOffer = async (jobId: string, bidId: string) => {
     try {
-      await api.jobs.acceptBid(jobId, bidId);
+      await api.jobs.sendOffer(jobId, bidId);
       setPage(1);
       await fetchJobs(1);
     } catch {
@@ -119,24 +116,9 @@ function JobsContent() {
     setSelectedJobId(null);
   };
 
+  // Applying is free now — clicking a card just expands its preview.
   const handleCardClick = (job: JobRequestDto) => {
-    // If job is locked and viewer is a craftsman, open unlock modal
-    if (job.isUnlocked === false && isCraftsman) {
-      setUnlockModalJob(job);
-      return;
-    }
-    // Otherwise toggle expand
     setSelectedJobId((prev) => (prev === job.id ? null : job.id));
-  };
-
-  const handleUnlocked = (response: UnlockJobResponse) => {
-    // Replace the job in the list with the full unlocked version
-    if (response.job) {
-      setJobs((prev) => prev.map((j) => (j.id === response.job!.id ? response.job! : j)));
-      setSelectedJobId(response.job.id);
-    }
-    setCreditBalance(response.remainingBalance);
-    setUnlockModalJob(null);
   };
 
   const selectedJob = jobs.find((j) => j.id === selectedJobId);
@@ -294,12 +276,12 @@ function JobsContent() {
                     job={job}
                     isCraftsman={!!isCraftsman}
                     isExpanded={selectedJobId === job.id}
-                    isLocked={job.isUnlocked === false}
+                    isLocked={false}
                     onClick={() => handleCardClick(job)}
                   />
 
-                  {/* Expanded detail — only for unlocked jobs */}
-                  {selectedJobId === job.id && selectedJob && selectedJob.isUnlocked !== false && (
+                  {/* Expanded preview — budget, photos, description (contact stays hidden until a deal) */}
+                  {selectedJobId === job.id && selectedJob && (
                     <GlassCard className="p-6 animate-fade-in" hover={false}>
                       <p className="text-sm mb-4 whitespace-pre-wrap" style={{ color: 'var(--ink)', opacity: 0.75 }}>
                         {selectedJob.description}
@@ -329,10 +311,10 @@ function JobsContent() {
                         )}
                       </div>
 
-                      {/* Contact & Address */}
+                      {/* Contact & Address — phone only after the deal is sealed (isUnlocked). */}
                       {(selectedJob.contactPhone || selectedJob.address) && (
                         <div className="flex flex-col gap-2 mb-6">
-                          {selectedJob.contactPhone && (
+                          {selectedJob.isUnlocked && selectedJob.contactPhone && (
                             <p className="text-sm flex items-center gap-1.5" style={{ opacity: 0.75 }}>
                               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
                               {selectedJob.contactPhone}
@@ -384,9 +366,9 @@ function JobsContent() {
                                 key={bid.id}
                                 bid={bid}
                                 isJobOwner={!!user && selectedJob.customerId === user.userId}
-                                onAccept={
+                                onSendOffer={
                                   bid.status === BidStatus.Pending
-                                    ? (bidId) => handleAcceptBid(selectedJob.id, bidId)
+                                    ? (bidId) => handleSendOffer(selectedJob.id, bidId)
                                     : undefined
                                 }
                               />
@@ -457,22 +439,7 @@ function JobsContent() {
         />
       )}
 
-      {/* Unlock confirm modal */}
-      {unlockModalJob && (
-        <UnlockConfirmModal
-          isOpen={!!unlockModalJob}
-          onClose={() => setUnlockModalJob(null)}
-          job={unlockModalJob}
-          currentBalance={creditBalance}
-          onUnlocked={handleUnlocked}
-          onBuyCredits={() => {
-            setUnlockModalJob(null);
-            setShowPurchaseModal(true);
-          }}
-        />
-      )}
-
-      {/* Credit purchase modal */}
+      {/* Coin purchase modal */}
       <CreditPurchaseModal
         isOpen={showPurchaseModal}
         onClose={() => setShowPurchaseModal(false)}

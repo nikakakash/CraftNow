@@ -33,4 +33,10 @@ public class RegisterRequest
     // M1: bio capped at 1000 chars to match UpdateProfileRequest.Bio. An
     // unbounded blob here was the same DOS risk it was there.
     [MaxLength(1000)] public string? Bio { get; set; }
+
+    [MaxLength(100)] public string? City { get; set; }
+    public string? ProfilePhotoUrl { get; set; }
+    [Range(0, 70)] public int? ExperienceYears { get; set; }
+    /// <summary>Up to 20 short skill tags. Longer/extra entries are ignored server-side.</summary>
+    public List<string>? Skills { get; set; }
 }

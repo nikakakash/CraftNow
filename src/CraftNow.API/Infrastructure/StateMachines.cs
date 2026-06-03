@@ -54,17 +54,28 @@ public static class StateMachines
         };
 
     /// <summary>
-    /// Bid status transitions. Pending → Accepted or Rejected. Both targets
-    /// are terminal — a rejected bid cannot be revived; the craftsman has to
-    /// place a new one.
+    /// Bid (= application) status transitions for the offer flow:
+    /// <list type="bullet">
+    /// <item>Pending → Offered: the client sends this applicant an offer.</item>
+    /// <item>Pending → Rejected: the client dismisses the applicant (or another bid is accepted).</item>
+    /// <item>Offered → Accepted: the craftsman accepts (coins charged, deal sealed).</item>
+    /// <item>Offered → Declined: the craftsman declines (no charge).</item>
+    /// <item>Declined → Offered: the client may re-offer a previously-declined applicant.</item>
+    /// </list>
+    /// Accepted and Rejected are terminal.
     /// </summary>
     public static bool CanTransition(BidStatus from, BidStatus to) =>
         (from, to) switch
         {
             _ when from == to => true,
 
-            (BidStatus.Pending, BidStatus.Accepted) => true,
-            (BidStatus.Pending, BidStatus.Rejected) => true,
+            (BidStatus.Pending,  BidStatus.Offered)  => true,
+            (BidStatus.Pending,  BidStatus.Rejected) => true,
+            (BidStatus.Offered,  BidStatus.Accepted) => true,
+            (BidStatus.Offered,  BidStatus.Declined) => true,
+            (BidStatus.Offered,  BidStatus.Rejected) => true,
+            (BidStatus.Declined, BidStatus.Offered)  => true,
+            (BidStatus.Declined, BidStatus.Rejected) => true,
 
             _ => false,
         };

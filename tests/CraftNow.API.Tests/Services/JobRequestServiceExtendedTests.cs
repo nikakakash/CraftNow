@@ -21,7 +21,7 @@ public class JobRequestServiceExtendedTests
         var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.InProgress);
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var result = await sut.CompleteJobRequestAsync(job.Id, customer.Id);
@@ -42,7 +42,7 @@ public class JobRequestServiceExtendedTests
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
         var beforeComplete = DateTime.UtcNow;
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         await sut.CompleteJobRequestAsync(job.Id, customer.Id);
@@ -59,7 +59,7 @@ public class JobRequestServiceExtendedTests
     {
         // Arrange
         using var db = TestDbContextFactory.Create();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var act = () => sut.CompleteJobRequestAsync(Guid.NewGuid(), Guid.NewGuid());
@@ -81,7 +81,7 @@ public class JobRequestServiceExtendedTests
         var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.InProgress);
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var act = () => sut.CompleteJobRequestAsync(job.Id, otherUser.Id);
@@ -102,7 +102,7 @@ public class JobRequestServiceExtendedTests
         var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Open);
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var act = () => sut.CompleteJobRequestAsync(job.Id, customer.Id);
@@ -125,7 +125,7 @@ public class JobRequestServiceExtendedTests
         var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Open);
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         await sut.DeleteJobRequestAsync(job.Id, customer.Id);
@@ -148,7 +148,7 @@ public class JobRequestServiceExtendedTests
         var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id);
         db.Bids.Add(bid);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         await sut.DeleteJobRequestAsync(job.Id, customer.Id);
@@ -164,7 +164,7 @@ public class JobRequestServiceExtendedTests
     {
         // Arrange
         using var db = TestDbContextFactory.Create();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var act = () => sut.DeleteJobRequestAsync(Guid.NewGuid(), Guid.NewGuid());
@@ -186,7 +186,7 @@ public class JobRequestServiceExtendedTests
         var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.Open);
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var act = () => sut.DeleteJobRequestAsync(job.Id, otherUser.Id);
@@ -207,7 +207,7 @@ public class JobRequestServiceExtendedTests
         var job = TestDataSeeder.CreateJobRequest(customer.Id, status: JobRequestStatus.InProgress);
         db.JobRequests.Add(job);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var act = () => sut.DeleteJobRequestAsync(job.Id, customer.Id);
@@ -232,7 +232,7 @@ public class JobRequestServiceExtendedTests
         var otherJob = TestDataSeeder.CreateJobRequest(otherCustomer.Id);
         db.JobRequests.AddRange(myJob, otherJob);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var result = await sut.GetJobRequestsForUserAsync(customer.Id);
@@ -257,7 +257,7 @@ public class JobRequestServiceExtendedTests
         var bid = TestDataSeeder.CreateBid(jobWithBid.Id, craftsman.Id);
         db.Bids.Add(bid);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var result = await sut.GetJobRequestsForUserAsync(craftsman.Id);
@@ -276,7 +276,7 @@ public class JobRequestServiceExtendedTests
         var customer = TestDataSeeder.CreateCustomer();
         db.Users.Add(customer);
         await db.SaveChangesAsync();
-        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService());
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
 
         // Act
         var result = await sut.GetJobRequestsForUserAsync(customer.Id);

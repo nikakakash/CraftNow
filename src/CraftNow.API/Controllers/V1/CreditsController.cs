@@ -68,23 +68,8 @@ public class CreditsController : ControllerBase
         }
     }
 
-    /// <summary>Unlock a job by spending credits. Returns full job details.</summary>
-    [HttpPost("unlock/{jobId:guid}")]
-    [Authorize]
-    public async Task<ActionResult<UnlockJobResponse>> UnlockJob(Guid jobId, CancellationToken ct)
-    {
-        try
-        {
-            var result = await _credits.UnlockJobAsync(CurrentUserId, jobId, ct);
-            return Ok(result);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { error = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { error = ex.Message });
-        }
-    }
+    // Note: jobs are no longer "unlocked" by spending coins up-front. In the offer
+    // model, applying is free and coins are charged when a craftsman accepts a
+    // client's offer (see JobRequestsController .../respond). The legacy unlock
+    // endpoint has been removed.
 }

@@ -59,6 +59,70 @@ public class CreditServiceTests
         result.Balance.Should().Be(42);
     }
 
+    // ── Signup grant + offer-accept charge (offer model) ─────────────────
+
+    [Fact]
+    public async Task GrantSignupCreditsAsync_GrantsTenCoins()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+        var sut = CreateSut(db);
+
+        var result = await sut.GrantSignupCreditsAsync(craftsman.Id);
+
+        result.Balance.Should().Be(10);
+        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(10);
+    }
+
+    [Fact]
+    public async Task GrantSignupCreditsAsync_IsIdempotent()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+        var sut = CreateSut(db);
+
+        await sut.GrantSignupCreditsAsync(craftsman.Id);
+        await sut.GrantSignupCreditsAsync(craftsman.Id); // second call must not top up
+
+        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(10);
+    }
+
+    [Fact]
+    public async Task ChargeOfferAcceptAsync_DeductsCostAndUnlocksContact()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 10 });
+        await db.SaveChangesAsync();
+        var sut = CreateSut(db);
+        var jobId = Guid.NewGuid();
+
+        var remaining = await sut.ChargeOfferAcceptAsync(craftsman.Id, jobId);
+
+        remaining.Should().Be(6); // 10 - 4
+        (await sut.IsJobUnlockedAsync(craftsman.Id, jobId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ChargeOfferAcceptAsync_InsufficientBalance_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 2 });
+        await db.SaveChangesAsync();
+        var sut = CreateSut(db);
+
+        var act = () => sut.ChargeOfferAcceptAsync(craftsman.Id, Guid.NewGuid());
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Insufficient coins*");
+    }
+
     // ── Unlock cost ──────────────────────────────────────────────────────
 
     [Theory]

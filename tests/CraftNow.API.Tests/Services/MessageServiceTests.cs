@@ -1,5 +1,7 @@
 using FluentAssertions;
+using CraftNow.API.Data;
 using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
 using CraftNow.API.Tests.Helpers;
 
@@ -7,6 +9,17 @@ namespace CraftNow.API.Tests.Services;
 
 public class MessageServiceTests
 {
+    /// <summary>
+    /// Seeds a sealed deal (job + accepted bid) so the two users pass the
+    /// post-deal messaging gate. Caller still SaveChanges afterwards.
+    /// </summary>
+    private static void SeedDeal(ApplicationDbContext db, Guid customerId, Guid craftsmanId)
+    {
+        var job = TestDataSeeder.CreateJobRequest(customerId);
+        db.JobRequests.Add(job);
+        db.Bids.Add(TestDataSeeder.CreateBid(job.Id, craftsmanId, status: BidStatus.Accepted));
+    }
+
     private static (ApplicationUser user1, ApplicationUser user2) CreateOrderedUsers()
     {
         // Create two users and return them so user1.Id < user2.Id (matches service ordering)
@@ -151,6 +164,7 @@ public class MessageServiceTests
         using var db = TestDbContextFactory.Create();
         var (user1, user2) = CreateOrderedUsers();
         db.Users.AddRange(user1, user2);
+        SeedDeal(db, user1.Id, user2.Id);
         await db.SaveChangesAsync();
         var sut = new MessageService(db);
 
@@ -241,6 +255,7 @@ public class MessageServiceTests
         using var db = TestDbContextFactory.Create();
         var (user1, user2) = CreateOrderedUsers();
         db.Users.AddRange(user1, user2);
+        SeedDeal(db, user1.Id, user2.Id);
         await db.SaveChangesAsync();
         var sut = new MessageService(db);
 
@@ -484,6 +499,7 @@ public class MessageServiceTests
         using var db = TestDbContextFactory.Create();
         var (user1, user2) = CreateOrderedUsers();
         db.Users.AddRange(user1, user2);
+        SeedDeal(db, user1.Id, user2.Id);
         await db.SaveChangesAsync();
         var sut = new MessageService(db);
 

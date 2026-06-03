@@ -1,6 +1,11 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using CraftNow.API.Data;
 using CraftNow.API.Infrastructure.Email;
 using CraftNow.API.Infrastructure.Geocoding;
+using CraftNow.API.Infrastructure.Payments;
+using CraftNow.API.Models.DTOs.Credits;
 using CraftNow.API.Services;
 
 namespace CraftNow.API.Tests.Helpers;
@@ -42,6 +47,7 @@ internal static class TestDoubles
     {
         var mock = new Mock<ICreditService>();
         mock.Setup(x => x.IsFreeStage).Returns(allUnlocked);
+        mock.Setup(x => x.OfferAcceptCost).Returns(4);
         mock.Setup(x => x.IsJobUnlockedAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(allUnlocked);
         mock.Setup(x => x.GetUnlockedJobIdsAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
@@ -49,8 +55,35 @@ internal static class TestDoubles
                 allUnlocked ? jobIds.ToList() : new List<Guid>());
         mock.Setup(x => x.CalculateUnlockCost(It.IsAny<decimal?>()))
             .Returns(2);
+        mock.Setup(x => x.GrantSignupCreditsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CreditBalanceDto { Balance = 10 });
+        mock.Setup(x => x.ChargeOfferAcceptAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(6);
         return mock.Object;
     }
+
+    /// <summary>
+    /// IConfiguration carrying the offer-model knobs the services read at construction.
+    /// Defaults mirror appsettings: FreeStage off, 10 signup coins, 4 to accept, 5 applicants.
+    /// </summary>
+    public static IConfiguration TestConfig(
+        bool freeStage = false, int initialGrant = 10, int offerAcceptCost = 4, int maxApplicants = 5) =>
+        new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Credits:FreeStage"] = freeStage.ToString(),
+                ["Credits:InitialGrant"] = initialGrant.ToString(),
+                ["Credits:OfferAcceptCost"] = offerAcceptCost.ToString(),
+                ["JobRequests:MaxApplicants"] = maxApplicants.ToString(),
+            })
+            .Build();
+
+    /// <summary>
+    /// A REAL CreditService over the given DbContext — use when a test needs actual
+    /// coin balances / charges (offer-accept, signup grant) rather than mocked defaults.
+    /// </summary>
+    public static ICreditService RealCreditService(ApplicationDbContext db, IConfiguration? config = null) =>
+        new CreditService(db, new NoOpPaymentGateway(), NullLogger<CreditService>.Instance, config ?? TestConfig());
 
     /// <summary>
     /// Geocoder that returns a fixed coord for any non-empty query. Makes distance /

@@ -6,9 +6,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
 import { UserRole } from '@/lib/types';
 import { Kicker } from '@/components/editorial/Kicker';
-import { CustomerBookingsTab } from '@/components/dashboard/CustomerBookingsTab';
 import { CustomerJobsTab } from '@/components/dashboard/CustomerJobsTab';
-import { CraftsmanOrdersTab } from '@/components/dashboard/CraftsmanOrdersTab';
 import { CraftsmanBidsTab } from '@/components/dashboard/CraftsmanBidsTab';
 import { CraftsmanStatsSection } from '@/components/dashboard/CraftsmanStatsSection';
 import { CraftsmanCreditsTab } from '@/components/dashboard/CraftsmanCreditsTab';
@@ -18,8 +16,10 @@ import { Spinner } from '@/components/ui/Spinner';
 // Valid tab keys per role. Used to validate a ?tab= query param before
 // trusting it — a bad or mismatched value falls back to the role's default.
 // ---------------------------------------------------------------------------
-const CUSTOMER_TABS = ['bookings', 'jobs'] as const;
-const CRAFTSMAN_TABS = ['orders', 'bids', 'credits'] as const;
+// Direct-booking tabs ('bookings'/'orders') are hidden — the platform funnels
+// everything through the post-job → apply → offer flow.
+const CUSTOMER_TABS = ['jobs'] as const;
+const CRAFTSMAN_TABS = ['bids', 'credits'] as const;
 
 // ---------------------------------------------------------------------------
 // Editorial Tab Bar
@@ -178,7 +178,7 @@ function DashboardContent() {
     const matched = validTabs.find((k) => k === requested);
     setActiveTab(
       matched ??
-        (user.role === UserRole.Customer ? 'bookings' : 'orders'),
+        (user.role === UserRole.Customer ? 'jobs' : 'bids'),
     );
   }, [user, activeTab, searchParams]);
 
@@ -206,11 +206,9 @@ function DashboardContent() {
 
   const tabs: TabDef[] = isCustomer
     ? [
-        { key: 'bookings', label: t('dashboard.customerBookings') },
         { key: 'jobs', label: t('dashboard.customerJobs') },
       ]
     : [
-        { key: 'orders', label: t('dashboard.craftsmanOrders') },
         { key: 'bids', label: t('dashboard.craftsmanBids') },
         { key: 'credits', label: t('credits.balance') },
       ];
@@ -290,18 +288,12 @@ function DashboardContent() {
 
         {isCustomer ? (
           <>
-            {activeTab === 'bookings' && (
-              <CustomerBookingsTab highlightId={highlightId} />
-            )}
             {activeTab === 'jobs' && (
               <CustomerJobsTab highlightId={highlightId} />
             )}
           </>
         ) : (
           <>
-            {activeTab === 'orders' && (
-              <CraftsmanOrdersTab highlightId={highlightId} />
-            )}
             {activeTab === 'bids' && (
               <CraftsmanBidsTab highlightId={highlightId} />
             )}

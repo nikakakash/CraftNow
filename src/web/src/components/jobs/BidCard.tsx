@@ -11,10 +11,11 @@ import { Phone, Calendar } from 'lucide-react';
 interface BidCardProps {
   bid: BidDto;
   isJobOwner: boolean;
-  onAccept?: (bidId: string) => void;
+  /** Client action: send this applicant an offer. Only wired for Pending bids. */
+  onSendOffer?: (bidId: string) => void;
 }
 
-export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
+export function BidCard({ bid, isJobOwner, onSendOffer }: BidCardProps) {
   const { t } = useLanguage();
   return (
     <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-4">
@@ -27,8 +28,8 @@ export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
         <StatusBadge status={bid.status} type="bid" />
       </div>
 
-      {/* Craftsman phone */}
-      {bid.craftsmanPhone && (
+      {/* Craftsman phone — only after this applicant's offer is accepted (the deal). */}
+      {bid.status === BidStatus.Accepted && bid.craftsmanPhone && (
         <a href={`tel:${bid.craftsmanPhone}`} className="text-stone-500 text-xs hover:text-amber-600 transition-colors mb-2 inline-flex items-center gap-1">
           <Phone className="w-3 h-3" /> {bid.craftsmanPhone}
         </a>
@@ -51,16 +52,21 @@ export function BidCard({ bid, isJobOwner, onAccept }: BidCardProps) {
 
       {/* Actions */}
       <div className="flex items-center gap-2">
-        {isJobOwner && bid.status === BidStatus.Pending && onAccept && (
+        {isJobOwner && bid.status === BidStatus.Pending && onSendOffer && (
           <Button
             variant="primary"
             size="sm"
-            onClick={() => onAccept(bid.id)}
+            onClick={() => onSendOffer(bid.id)}
           >
-            {t('bids.accept')}
+            {t('offers.send')}
           </Button>
         )}
-        {bid.craftsmanWhatsApp && (
+        {bid.status === BidStatus.Offered && (
+          <span className="text-xs font-mono uppercase tracking-wide" style={{ color: 'var(--accent)' }}>
+            {t('offers.sent')}
+          </span>
+        )}
+        {bid.status === BidStatus.Accepted && bid.craftsmanWhatsApp && (
           <a
             href={bid.craftsmanWhatsApp}
             target="_blank"

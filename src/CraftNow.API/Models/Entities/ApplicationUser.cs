@@ -54,6 +54,16 @@ public class ApplicationUser : IdentityUser<Guid>
     public decimal? HourlyRate { get; set; }
 
     public List<string> PortfolioUrls { get; set; } = [];
+
+    /// <summary>Craftsman's self-declared years of experience. Null for customers / not set.</summary>
+    public int? ExperienceYears { get; set; }
+
+    /// <summary>
+    /// Craftsman's skill tags, stored as a native Postgres <c>text[]</c> column
+    /// (same pattern as <see cref="PortfolioUrls"/>). Empty for customers.
+    /// </summary>
+    public List<string> Skills { get; set; } = [];
+
     public string? VerificationDocumentUrl { get; set; }
     public VerificationStatus VerificationStatus { get; set; } = VerificationStatus.None;
     public string? VerificationDeniedReason { get; set; }

@@ -44,7 +44,6 @@ import type {
   CreditTransactionDto,
   CreditPackInfoDto,
   PurchaseCreditsResponse,
-  UnlockJobResponse,
   CreditPackType,
 } from "./types";
 
@@ -542,9 +541,16 @@ export const api = {
         method: "POST",
         body: JSON.stringify(data),
       }),
-    acceptBid: (jobId: string, bidId: string) =>
-      apiFetch<void>(`/jobrequests/${jobId}/bids/${bidId}/accept`, {
+    // Client sends an offer to one selected applicant.
+    sendOffer: (jobId: string, bidId: string) =>
+      apiFetch<JobRequestDto>(`/jobrequests/${jobId}/bids/${bidId}/offer`, {
         method: "POST",
+      }),
+    // Craftsman accepts (charges coins, reveals contact) or declines the offer.
+    respondToOffer: (jobId: string, bidId: string, accept: boolean) =>
+      apiFetch<JobRequestDto>(`/jobrequests/${jobId}/bids/${bidId}/respond`, {
+        method: "POST",
+        body: JSON.stringify({ accept }),
       }),
     complete: (jobId: string) =>
       apiFetch<void>(`/jobrequests/${jobId}/complete`, {
@@ -742,8 +748,6 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ pack }),
       }),
-    unlock: (jobId: string) =>
-      apiFetch<UnlockJobResponse>(`/credits/unlock/${jobId}`, { method: 'POST' }),
   },
 
   contact: {

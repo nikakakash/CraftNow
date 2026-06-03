@@ -93,6 +93,8 @@ export const BID_STATUS_LABELS: Record<BidStatus, string> = {
   [BidStatus.Pending]: "\u10DB\u10DD\u10DA\u10DD\u10D3\u10D8\u10DC\u10E8\u10D8",
   [BidStatus.Accepted]: "\u10DB\u10D8\u10E6\u10D4\u10D1\u10E3\u10DA\u10D8",
   [BidStatus.Rejected]: "\u10E3\u10D0\u10E0\u10E7\u10DD\u10E4\u10D8\u10DA\u10D8",
+  [BidStatus.Offered]: "\u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D0",
+  [BidStatus.Declined]: "\u10E3\u10D0\u10E0\u10E7\u10DD",
 };
 
 export const STATUS_COLORS: Record<number, string> = {

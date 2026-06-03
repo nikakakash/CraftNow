@@ -6,6 +6,8 @@ export interface CreditBalanceDto {
   updatedAt: string;
   /** When true, all jobs are free — credit UI should be hidden. */
   freeStage?: boolean;
+  /** Coins charged when accepting an offer (so the UI can warn "uses N coins"). */
+  offerAcceptCost?: number;
 }
 
 export interface CreditTransactionDto {

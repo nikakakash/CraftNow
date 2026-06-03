@@ -30,6 +30,12 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
   const [totalCount, setTotalCount] = useState(0);
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [sort, setSort] = useState<SortMode>('newest');
+  const [offerAcceptCost, setOfferAcceptCost] = useState(4);
+
+  // Coin cost to accept an offer — surfaced in the accept button.
+  useEffect(() => {
+    api.credits.balance().then((b) => setOfferAcceptCost(b.offerAcceptCost ?? 4)).catch(() => {});
+  }, []);
 
   const fetchJobs = useCallback(async (requestedPage: number) => {
     const isFirst = requestedPage === 1;
@@ -64,6 +70,16 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
     (job: JobRequestDto) => job.bids.find((b) => b.craftsmanId === user?.userId),
     [user?.userId],
   );
+
+  const respondOffer = useCallback(async (jobId: string, bidId: string, accept: boolean) => {
+    try {
+      await api.jobs.respondToOffer(jobId, bidId, accept);
+      await fetchJobs(1);
+    } catch (e) {
+      // Surface insufficient-coins / stale-offer errors to the user.
+      alert(e instanceof Error ? e.message : String(e));
+    }
+  }, [fetchJobs]);
 
   const hasMore = jobs.length < totalCount;
 
@@ -103,7 +119,8 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
 
   const filterOptions: { key: FilterStatus; label: string }[] = [
     { key: 'all', label: t('dashboard.filterAll') },
-    { key: BidStatus.Pending, label: t('dashboard.filterPending') },
+    { key: BidStatus.Pending, label: t('statuses.applied') },
+    { key: BidStatus.Offered, label: t('statuses.offered') },
     { key: BidStatus.Accepted, label: t('dashboard.filterAccepted') },
     { key: BidStatus.Rejected, label: t('dashboard.filterRejected') },
   ];
@@ -180,6 +197,8 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
               isOwner={false}
               myBid={getMyBid(job)}
               highlighted={highlightId === job.id}
+              onRespondOffer={respondOffer}
+              offerAcceptCost={offerAcceptCost}
             />
           ))}
         </div>

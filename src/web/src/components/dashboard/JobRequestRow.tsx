@@ -20,12 +20,17 @@ interface JobRequestRowProps {
    */
   myBid?: BidDto;
   highlighted?: boolean;
-  onAcceptBid?: (jobId: string, bidId: string) => void;
+  /** Client action: send an offer to a selected applicant. */
+  onSendOffer?: (jobId: string, bidId: string) => void;
+  /** Craftsman action: accept (charges coins) or decline a received offer. */
+  onRespondOffer?: (jobId: string, bidId: string, accept: boolean) => void;
+  /** Coins charged when a craftsman accepts — shown in the accept button. */
+  offerAcceptCost?: number;
   onComplete?: (jobId: string) => void;
   onDelete?: (jobId: string) => void;
 }
 
-export function JobRequestRow({ job, isOwner, myBid, highlighted = false, onAcceptBid, onComplete, onDelete }: JobRequestRowProps) {
+export function JobRequestRow({ job, isOwner, myBid, highlighted = false, onSendOffer, onRespondOffer, offerAcceptCost, onComplete, onDelete }: JobRequestRowProps) {
   const [expanded, setExpanded] = useState(highlighted);
   const { t } = useLanguage();
 
@@ -77,8 +82,8 @@ export function JobRequestRow({ job, isOwner, myBid, highlighted = false, onAcce
             </div>
           </div>
 
-          {/* Contact info — customer phone */}
-          {(job.contactPhone || job.customerName) && (
+          {/* Contact info — customer phone, only once the deal is sealed (isUnlocked). */}
+          {job.isUnlocked && job.contactPhone && (
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5">
               {job.contactPhone && (
                 <a
@@ -138,6 +143,31 @@ export function JobRequestRow({ job, isOwner, myBid, highlighted = false, onAcce
               </span>
             )}
           </div>
+
+          {/* Offer received → accept (charges coins, reveals contact) or decline */}
+          {myBid.status === BidStatus.Offered && onRespondOffer && (
+            <div className="mt-4 pt-3 flex flex-col gap-2" style={{ borderTop: '1px solid var(--line-soft)' }}>
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                {t('offers.acceptHint').replace('{coins}', String(offerAcceptCost ?? 4))}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={(e) => { e.stopPropagation(); onRespondOffer(job.id, myBid.id, true); }}
+                  className="px-4 py-2 rounded-lg text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  style={{ background: 'var(--accent)' }}
+                >
+                  {t('offers.acceptCoins').replace('{coins}', String(offerAcceptCost ?? 4))}
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); onRespondOffer(job.id, myBid.id, false); }}
+                  className="px-4 py-2 rounded-lg text-sm font-medium"
+                  style={{ border: '1.5px solid var(--line-soft)', color: 'var(--ink)' }}
+                >
+                  {t('offers.decline')}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Expanded: map + photos */}
@@ -278,18 +308,23 @@ export function JobRequestRow({ job, isOwner, myBid, highlighted = false, onAcce
 
           {isOwner && job.bids.length > 0 && (
             <>
-              {job.bids.map((bid) => (
-                <BidCard
-                  key={bid.id}
-                  bid={bid}
-                  isJobOwner={isOwner}
-                  onAccept={
-                    bid.status === BidStatus.Pending && onAcceptBid
-                      ? (bidId) => onAcceptBid(job.id, bidId)
-                      : undefined
-                  }
-                />
-              ))}
+              {/* Only one offer may be outstanding at a time — hide send buttons
+                  on other applicants while an offer is pending a response. */}
+              {(() => {
+                const hasOutstanding = job.bids.some((b) => b.status === BidStatus.Offered);
+                return job.bids.map((bid) => (
+                  <BidCard
+                    key={bid.id}
+                    bid={bid}
+                    isJobOwner={isOwner}
+                    onSendOffer={
+                      !hasOutstanding && bid.status === BidStatus.Pending && onSendOffer
+                        ? (bidId) => onSendOffer(job.id, bidId)
+                        : undefined
+                    }
+                  />
+                ));
+              })()}
             </>
           )}
         </div>

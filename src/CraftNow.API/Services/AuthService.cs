@@ -20,6 +20,7 @@ public class AuthService : IAuthService
     private readonly IRefreshTokenService _refreshTokens;
     private readonly IEmailSender _email;
     private readonly IGeocoder _geocoder;
+    private readonly ICreditService _credits;
     private readonly ILogger<AuthService> _logger;
 
     /// <summary>
@@ -40,6 +41,7 @@ public class AuthService : IAuthService
         IRefreshTokenService refreshTokens,
         IEmailSender email,
         IGeocoder geocoder,
+        ICreditService credits,
         ILogger<AuthService> logger)
     {
         _userManager = userManager;
@@ -48,6 +50,7 @@ public class AuthService : IAuthService
         _email = email;
         _logger = logger;
         _geocoder = geocoder;
+        _credits = credits;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, string? ip = null, string? userAgent = null, CancellationToken ct = default)
@@ -55,6 +58,7 @@ public class AuthService : IAuthService
         if (request.Role == UserRole.Admin)
             throw new InvalidOperationException("Cannot self-register as Admin.");
 
+        var isCraftsman = request.Role == UserRole.Craftsman;
         var user = new ApplicationUser
         {
             UserName = request.PhoneNumber,
@@ -63,8 +67,14 @@ public class AuthService : IAuthService
             FirstName = request.FirstName,
             LastName = request.LastName,
             Role = request.Role,
-            Trades = request.Role == UserRole.Craftsman ? request.Trades ?? [] : [],
-            Bio = request.Bio
+            Trades = isCraftsman ? request.Trades ?? [] : [],
+            Bio = request.Bio,
+            // Craftsman profile essentials captured at signup; richer fields are
+            // completed later in Settings. Customers ignore these.
+            City = string.IsNullOrWhiteSpace(request.City) ? "თბილისი" : request.City!,
+            ProfilePhotoUrl = isCraftsman ? request.ProfilePhotoUrl : null,
+            ExperienceYears = isCraftsman ? request.ExperienceYears : null,
+            Skills = isCraftsman ? (request.Skills ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Take(20).ToList() : [],
         };
 
         var result = await _userManager.CreateAsync(user, request.Password);
@@ -75,6 +85,15 @@ public class AuthService : IAuthService
         }
 
         await _userManager.AddToRoleAsync(user, request.Role.ToString());
+
+        // New craftsmen start with a free coin balance so they can accept their
+        // first offer without buying coins. Idempotent + best-effort: a grant
+        // hiccup must not fail an otherwise-successful registration.
+        if (isCraftsman)
+        {
+            try { await _credits.GrantSignupCreditsAsync(user.Id, ct); }
+            catch (Exception ex) { _logger.LogError(ex, "Signup coin grant failed for craftsman {UserId}", user.Id); }
+        }
 
         return await BuildAuthResponseAsync(user, ip, userAgent, ct);
     }
@@ -210,6 +229,9 @@ public class AuthService : IAuthService
         if (request.IsAvailable is not null) user.IsAvailable = request.IsAvailable.Value;
         if (request.ProfilePhotoUrl is not null) user.ProfilePhotoUrl = request.ProfilePhotoUrl;
         if (request.Trades is not null) user.Trades = request.Trades;
+        if (request.ExperienceYears is not null) user.ExperienceYears = request.ExperienceYears;
+        if (request.Skills is not null)
+            user.Skills = request.Skills.Where(s => !string.IsNullOrWhiteSpace(s)).Take(20).ToList();
         if (request.AvailabilityNote is not null) user.AvailabilityNote = request.AvailabilityNote;
         if (request.PortfolioUrls is not null) user.PortfolioUrls = request.PortfolioUrls;
         if (request.VerificationDocumentUrl is not null)
@@ -321,6 +343,8 @@ public class AuthService : IAuthService
         user.Bio = null;
         user.ProfilePhotoUrl = null;
         user.PortfolioUrls = [];
+        user.Skills = [];
+        user.ExperienceYears = null;
         user.VerificationDocumentUrl = null;
         user.City = null;
 

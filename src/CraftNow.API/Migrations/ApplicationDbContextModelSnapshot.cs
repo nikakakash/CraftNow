@@ -121,6 +121,9 @@ namespace CraftNow.API.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("ExperienceYears")
+                        .HasColumnType("integer");
+
                     b.Property<string>("FirstName")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -197,6 +200,10 @@ namespace CraftNow.API.Migrations
 
                     b.Property<double?>("ServiceLongitude")
                         .HasColumnType("double precision");
+
+                    b.PrimitiveCollection<List<string>>("Skills")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.PrimitiveCollection<List<int>>("TradeIds")
                         .IsRequired()

@@ -72,7 +72,7 @@ try
     });
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
     builder.Services.AddCraftNowCors(builder.Configuration);
-    builder.Services.AddCraftNowRateLimits();
+    builder.Services.AddCraftNowRateLimits(builder.Environment);
 
     builder.Services.AddHealthChecks()
         .AddDbContextCheck<ApplicationDbContext>(name: "database", tags: ["ready"]);

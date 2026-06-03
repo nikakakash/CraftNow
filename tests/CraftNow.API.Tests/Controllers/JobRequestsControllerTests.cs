@@ -217,16 +217,16 @@ public class JobRequestsControllerTests
     }
 
     [Fact]
-    public async Task AcceptBid_Success_ReturnsOk()
+    public async Task SendOffer_Success_ReturnsOk()
     {
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        var jobDto = new JobRequestDto { Id = jobId, Status = JobRequestStatus.InProgress };
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(jobDto);
+        var jobDto = new JobRequestDto { Id = jobId, Status = JobRequestStatus.Open };
+        _jobRequestServiceMock.Setup(s => s.SendOfferAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(jobDto);
 
         // Act
-        var result = await _controller.AcceptBid(jobId, bidId);
+        var result = await _controller.SendOffer(jobId, bidId);
 
         // Assert
         var okResult = result.Result.Should().BeOfType<OkObjectResult>().Subject;
@@ -234,50 +234,68 @@ public class JobRequestsControllerTests
     }
 
     [Fact]
-    public async Task AcceptBid_UnauthorizedAccessException_ReturnsForbid()
+    public async Task SendOffer_UnauthorizedAccessException_ReturnsForbid()
     {
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()))
+        _jobRequestServiceMock.Setup(s => s.SendOfferAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new UnauthorizedAccessException());
 
         // Act
-        var result = await _controller.AcceptBid(jobId, bidId);
+        var result = await _controller.SendOffer(jobId, bidId);
 
         // Assert
         result.Result.Should().BeOfType<ForbidResult>();
     }
 
     [Fact]
-    public async Task AcceptBid_KeyNotFoundException_ReturnsNotFound()
+    public async Task SendOffer_KeyNotFoundException_ReturnsNotFound()
     {
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new KeyNotFoundException("Bid not found"));
+        _jobRequestServiceMock.Setup(s => s.SendOfferAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new KeyNotFoundException("Applicant not found"));
 
         // Act
-        var result = await _controller.AcceptBid(jobId, bidId);
+        var result = await _controller.SendOffer(jobId, bidId);
 
         // Assert
         result.Result.Should().BeOfType<NotFoundResult>();
     }
 
     [Fact]
-    public async Task AcceptBid_UsesUserIdFromClaims()
+    public async Task RespondToOffer_Accept_ReturnsOkAndPassesAcceptFlag()
     {
         // Arrange
         var jobId = Guid.NewGuid();
         var bidId = Guid.NewGuid();
-        _jobRequestServiceMock.Setup(s => s.AcceptBidAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+        var jobDto = new JobRequestDto { Id = jobId, Status = JobRequestStatus.InProgress };
+        _jobRequestServiceMock.Setup(s => s.RespondToOfferAsync(jobId, bidId, _userId, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(jobDto);
+
+        // Act
+        var result = await _controller.RespondToOffer(jobId, bidId, new OfferResponseRequest { Accept = true });
+
+        // Assert
+        result.Result.Should().BeOfType<OkObjectResult>();
+        _jobRequestServiceMock.Verify(s => s.RespondToOfferAsync(jobId, bidId, _userId, true, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RespondToOffer_Decline_PassesFalseFlag()
+    {
+        // Arrange
+        var jobId = Guid.NewGuid();
+        var bidId = Guid.NewGuid();
+        _jobRequestServiceMock.Setup(s => s.RespondToOfferAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new JobRequestDto { Id = jobId });
 
         // Act
-        await _controller.AcceptBid(jobId, bidId);
+        await _controller.RespondToOffer(jobId, bidId, new OfferResponseRequest { Accept = false });
 
         // Assert
-        _jobRequestServiceMock.Verify(s => s.AcceptBidAsync(jobId, bidId, _userId, It.IsAny<CancellationToken>()), Times.Once);
+        _jobRequestServiceMock.Verify(s => s.RespondToOfferAsync(jobId, bidId, _userId, false, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -32,6 +32,7 @@ public class AuthServiceExtendedTests
             TestDoubles.NoOpRefreshTokens(),
             TestDoubles.NoOpEmail(),
             TestDoubles.NoOpGeocoder(),
+            TestDoubles.NoOpCreditService(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
     }
 

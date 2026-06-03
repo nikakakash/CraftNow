@@ -111,14 +111,15 @@ public class JobRequestsController : ControllerBase
         }
     }
 
+    /// <summary>Client sends an offer to one selected applicant.</summary>
     [Authorize]
-    [HttpPost("{jobId:guid}/bids/{bidId:guid}/accept")]
-    public async Task<ActionResult<JobRequestDto>> AcceptBid(Guid jobId, Guid bidId)
+    [HttpPost("{jobId:guid}/bids/{bidId:guid}/offer")]
+    public async Task<ActionResult<JobRequestDto>> SendOffer(Guid jobId, Guid bidId)
     {
         var userId = GetUserId();
         try
         {
-            var job = await _jobRequestService.AcceptBidAsync(jobId, bidId, userId);
+            var job = await _jobRequestService.SendOfferAsync(jobId, bidId, userId);
             return Ok(job);
         }
         catch (UnauthorizedAccessException)
@@ -128,6 +129,35 @@ public class JobRequestsController : ControllerBase
         catch (KeyNotFoundException)
         {
             return NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>Craftsman accepts (charges coins, reveals contact) or declines the client's offer.</summary>
+    [Authorize]
+    [HttpPost("{jobId:guid}/bids/{bidId:guid}/respond")]
+    public async Task<ActionResult<JobRequestDto>> RespondToOffer(Guid jobId, Guid bidId, [FromBody] OfferResponseRequest request)
+    {
+        var userId = GetUserId();
+        try
+        {
+            var job = await _jobRequestService.RespondToOfferAsync(jobId, bidId, userId, request.Accept);
+            return Ok(job);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+        catch (KeyNotFoundException)
+        {
+            return NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
         }
     }
 
