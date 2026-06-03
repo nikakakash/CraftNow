@@ -268,7 +268,7 @@ function JobsContent() {
           </div>
         ) : (
           <div className="flex flex-col gap-8">
-            <div className="grid sm:grid-cols-2 gap-3.5">
+            <div className="flex flex-col gap-3">
               {sortedJobs.map((job) => (
                 <div key={job.id} className="flex flex-col gap-3">
                   {/* ── Editorial Job Card ── */}
@@ -449,10 +449,22 @@ function JobsContent() {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
- * Editorial Job Card — matches cn/Jobs.jsx `JobCard` with hover effects:
- * title scales up, goes italic + accent on hover; dashed bottom border;
- * trade icon in accent-soft square; "BID NOW →" reveal for craftsmen.
+ * Editorial Job Row — full-width 3-column layout from cn/Jobs.jsx:
+ * [photo panel | main content | budget rail]
+ * Photo has trade-tinted placeholder when no images; title goes italic +
+ * accent on hover; right rail shows budget + bids + bid CTA.
  * ───────────────────────────────────────────────────────────────────────────── */
+
+const TRADE_TINTS: Record<number, string> = {
+  [TradeType.Plumber]: '#B45E3A',
+  [TradeType.Electrician]: '#C89838',
+  [TradeType.Carpenter]: '#8B5A3C',
+  [TradeType.DrainCleaning]: '#4C6B7B',
+  [TradeType.Handyman]: '#6B6354',
+  [TradeType.HVAC]: '#5B7B8C',
+  [TradeType.Finisher]: '#A8553E',
+};
+
 function EditorialJobCard({
   job,
   isCraftsman,
@@ -471,120 +483,161 @@ function EditorialJobCard({
   const hasBudget = job.budget != null && job.budget > 0;
   const hasBids = job.bidCount > 0;
   const creditCost = job.creditsToUnlock ?? 0;
+  const tint = TRADE_TINTS[job.tradeType] ?? '#6B6354';
+  const photos = job.imageUrls ?? [];
+  const hasPhoto = photos.length > 0;
 
   return (
     <article
       onClick={onClick}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
-      className="cursor-pointer transition-all duration-300 rounded-2xl overflow-hidden"
+      className="cursor-pointer transition-all duration-300 rounded-2xl overflow-hidden job-row"
       style={{
-        padding: '24px 28px 22px',
-        border: `1px solid var(--line-soft)`,
+        display: 'grid',
+        gridTemplateColumns: '180px minmax(0, 1fr) 200px',
+        border: '1px solid var(--line-soft)',
         background: hover ? 'var(--paper-warm)' : 'transparent',
-        transform: hover ? 'translateY(-1px)' : 'translateY(0)',
       }}
     >
-      {/* Top row: trade + status + lock badge + time */}
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex items-center gap-3">
+      {/* ── Photo panel ── */}
+      <div className="relative overflow-hidden" style={{ background: `${tint}33` }}>
+        {hasPhoto ? (
+          <img
+            src={imageUrl(photos[0])}
+            alt={job.description}
+            loading="lazy"
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500"
+            style={{ transform: hover ? 'scale(1.05)' : 'scale(1)' }}
+            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+          />
+        ) : (
           <div
-            className="w-9 h-9 rounded-[10px] flex items-center justify-center shrink-0"
+            className="absolute inset-0 flex items-center justify-center"
+            style={{
+              background: `repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 10px), linear-gradient(155deg, ${tint}E6, ${tint}99)`,
+              color: 'rgba(255,255,255,0.85)',
+            }}
+          >
+            <TradeIcon trade={job.tradeType} size="lg" />
+          </div>
+        )}
+        {/* Photo count badge */}
+        {photos.length > 1 && (
+          <div
+            className="absolute bottom-2.5 left-2.5 font-mono text-[10px] tracking-[0.06em] flex items-center gap-1.5 px-2.5 py-1 rounded-full"
+            style={{
+              background: 'rgba(14,14,14,0.7)',
+              color: '#fff',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+            {photos.length}
+          </div>
+        )}
+      </div>
+
+      {/* ── Main content ── */}
+      <div className="flex flex-col justify-center min-w-0" style={{ padding: '22px 28px' }}>
+        {/* Trade + status + sub-category + time */}
+        <div className="flex items-center gap-2.5 mb-2.5">
+          <div
+            className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
             style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
           >
             <TradeIcon trade={job.tradeType} size="sm" />
           </div>
-          <div>
-            <div className="flex items-center gap-2 mb-0.5">
-              <span className="text-sm font-medium" style={{ color: 'var(--accent)' }}>
-                {t(`trades.${TRADE_KEYS[job.tradeType]}`)}
-              </span>
-              <span
-                className="font-mono text-[9px] tracking-[0.1em] px-2 py-0.5 rounded"
-                style={{ border: '1px solid var(--line-soft)', opacity: 0.7 }}
-              >
-                {t('jobs.open')}
-              </span>
-              {isLocked && (
-                <span
-                  className="flex items-center gap-1 font-mono text-[9px] tracking-[0.1em] px-2 py-0.5 rounded"
-                  style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
-                >
-                  <Lock className="w-2.5 h-2.5" />
-                  {creditCost}
-                </span>
-              )}
-            </div>
-            {job.subCategory && (
-              <div className="text-[11px]" style={{ opacity: 0.55 }}>
-                {job.subCategory}
-              </div>
-            )}
-          </div>
-        </div>
-        <span className="font-mono text-[10px] tracking-[0.06em] opacity-55 whitespace-nowrap shrink-0">
-          {timeAgo(job.createdAt, locale)}
-        </span>
-      </div>
-
-      {/* Title — editorial scale with hover effect */}
-      <h3
-        className="serif font-normal mb-4 transition-all duration-300"
-        style={{
-          fontSize: hover ? 28 : 24,
-          lineHeight: 1.15,
-          letterSpacing: '-0.02em',
-          fontStyle: hover ? 'italic' : 'normal',
-          color: hover ? 'var(--accent)' : 'var(--ink)',
-          textWrap: 'balance' as never,
-        }}
-      >
-        {job.description}
-      </h3>
-
-      {/* Bottom row: budget + bids + district */}
-      <div
-        className="flex items-end justify-between pt-4"
-        style={{ borderTop: '1px dashed var(--line-soft)' }}
-      >
-        <div>
-          {hasBudget ? (
-            <div className="serif" style={{ fontSize: 26, lineHeight: 1, letterSpacing: '-0.02em' }}>
-              {formatGEL(job.budget!)}
-              <span className="font-mono text-[9px] tracking-[0.08em] opacity-50 ml-2 uppercase">
-                {t('jobs.budgetLabel')}
-              </span>
-            </div>
-          ) : (
-            <div className="text-xs italic" style={{ opacity: 0.55 }}>
-              {t('jobs.noBudget')}
-            </div>
+          <span className="text-[13px] font-medium" style={{ color: 'var(--accent)' }}>
+            {t(`trades.${TRADE_KEYS[job.tradeType]}`)}
+          </span>
+          <span
+            className="font-mono text-[9px] tracking-[0.1em] px-2 py-0.5 rounded"
+            style={{ border: '1px solid var(--line-soft)', opacity: 0.7 }}
+          >
+            {t('jobs.open')}
+          </span>
+          {isLocked && (
+            <span
+              className="flex items-center gap-1 font-mono text-[9px] tracking-[0.1em] px-2 py-0.5 rounded"
+              style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+            >
+              <Lock className="w-2.5 h-2.5" />
+              {creditCost}
+            </span>
           )}
+          {job.subCategory && (
+            <span className="text-[11px]" style={{ opacity: 0.5 }}>· {job.subCategory}</span>
+          )}
+          <span className="font-mono text-[10px] tracking-[0.06em] opacity-50 ml-auto whitespace-nowrap">
+            {timeAgo(job.createdAt, locale)}
+          </span>
+        </div>
+
+        {/* Title — editorial hover effect */}
+        <h3
+          className="serif font-normal m-0 transition-all duration-300 truncate"
+          style={{
+            fontSize: hover ? 28 : 25,
+            lineHeight: 1.1,
+            letterSpacing: '-0.02em',
+            fontStyle: hover ? 'italic' : 'normal',
+            color: hover ? 'var(--accent)' : 'var(--ink)',
+          }}
+        >
+          {job.description}
+        </h3>
+
+        {/* Meta: customer + district */}
+        <div className="flex items-center gap-3 mt-2.5 text-xs" style={{ opacity: 0.6 }}>
+          {job.customerName && <span>{job.customerName}</span>}
+          {job.customerName && job.address && <span style={{ opacity: 0.4 }}>·</span>}
           {job.address && (
-            <div className="font-mono text-[10px] tracking-[0.06em] opacity-60 uppercase mt-1.5">
-              {job.address}
-            </div>
+            <span className="font-mono text-[10px] tracking-[0.06em] uppercase">
+              📍 {job.address}
+            </span>
           )}
           {job.distanceKm != null && (
-            <div className="text-xs font-medium mt-1" style={{ color: '#2FB673' }}>
+            <span className="text-xs font-medium" style={{ color: '#2FB673' }}>
               {job.distanceKm.toFixed(1)} {t('jobs.kmAway')}
-            </div>
+            </span>
           )}
         </div>
+      </div>
 
-        <div className="text-right">
-          <div
-            className="text-[13px] mb-1"
+      {/* ── Right rail: budget + bids + action ── */}
+      <div
+        className="flex flex-col justify-center items-end gap-3.5 text-right job-row-rail"
+        style={{ padding: '22px 28px', borderLeft: '1px dashed var(--line-soft)' }}
+      >
+        {hasBudget ? (
+          <div>
+            <div className="serif" style={{ fontSize: 30, lineHeight: 1, letterSpacing: '-0.02em' }}>
+              {formatGEL(job.budget!)}
+            </div>
+            <div className="font-mono text-[9px] tracking-[0.08em] opacity-50 uppercase mt-1">
+              {t('jobs.budgetLabel')}
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs italic" style={{ opacity: 0.5 }}>
+            {t('jobs.noBudget')}
+          </div>
+        )}
+
+        <div className="flex items-center gap-3">
+          <span
+            className="text-[13px]"
             style={{
               color: hasBids ? 'var(--accent)' : 'var(--muted)',
               fontWeight: hasBids ? 600 : 400,
             }}
           >
             {job.bidCount} {job.bidCount === 1 ? t('jobs.bidCount') : t('jobs.bidsCount')}
-          </div>
+          </span>
           {isCraftsman && (
-            <div
-              className="font-mono text-[11px] tracking-[0.06em] font-semibold transition-all duration-300 flex items-center gap-1 justify-end"
+            <span
+              className="font-mono text-[11px] tracking-[0.06em] font-semibold transition-all duration-300"
               style={{
                 color: 'var(--accent)',
                 opacity: hover ? 1 : 0,
@@ -592,17 +645,32 @@ function EditorialJobCard({
               }}
             >
               {isLocked ? (
-                <>
+                <span className="flex items-center gap-1">
                   <Lock className="w-3 h-3" />
                   {t('credits.unlock')} · {creditCost}
-                </>
+                </span>
               ) : (
-                t('jobs.bidNow')
+                <>{t('jobs.bidNow')} →</>
               )}
-            </div>
+            </span>
           )}
         </div>
       </div>
+
+      {/* Responsive override */}
+      <style>{`
+        @media (max-width: 720px) {
+          .job-row { grid-template-columns: 110px minmax(0, 1fr) !important; }
+          .job-row-rail {
+            grid-column: 1 / -1;
+            border-left: none !important;
+            border-top: 1px dashed var(--line-soft);
+            flex-direction: row !important;
+            justify-content: space-between !important;
+            align-items: center !important;
+          }
+        }
+      `}</style>
     </article>
   );
 }
