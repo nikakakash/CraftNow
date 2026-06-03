@@ -59,3 +59,10 @@ docs/superpowers/
 # that ship with the redesign) and break the frontend build on CI.
 /cn/
 /CraftNow Redesign.html
+
+
+# User-uploaded files are served at runtime and recreated on demand
+# (LocalFileStorage.SaveAsync calls Directory.CreateDirectory). They must
+# never be version-controlled — they bloat the repo and the verifications/
+# folder holds sensitive ID documents.
+src/CraftNow.API/wwwroot/uploads/
