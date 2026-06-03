@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { BidStatus } from '@/lib/types';
 import type { JobRequestDto } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Chip } from '@/components/editorial/Chip';
+import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
 import { JobRequestRow } from './JobRequestRow';
 
 type SortMode = 'newest' | 'oldest' | 'date';
@@ -23,6 +24,7 @@ interface CraftsmanBidsTabProps {
 export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
   const [jobs, setJobs] = useState<JobRequestDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -31,10 +33,20 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [sort, setSort] = useState<SortMode>('newest');
   const [offerAcceptCost, setOfferAcceptCost] = useState(4);
+  const [balance, setBalance] = useState(0);
+  const [error, setError] = useState('');
+  const [showPurchase, setShowPurchase] = useState(false);
 
   // Coin cost to accept an offer — surfaced in the accept button.
   useEffect(() => {
-    api.credits.balance().then((b) => setOfferAcceptCost(b.offerAcceptCost ?? 4)).catch(() => {});
+    api.credits.balance().then((b) => {
+      setOfferAcceptCost(b.offerAcceptCost ?? 4);
+      setBalance(b.balance);
+    }).catch(() => {});
+  }, []);
+
+  const refreshBalance = useCallback(() => {
+    api.credits.balance().then((b) => setBalance(b.balance)).catch(() => {});
   }, []);
 
   const fetchJobs = useCallback(async (requestedPage: number) => {
@@ -72,14 +84,23 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
   );
 
   const respondOffer = useCallback(async (jobId: string, bidId: string, accept: boolean) => {
+    setError('');
+    // Accepting an offer charges coins. Locale-proof pre-check: if the craftsman
+    // can't afford it, open the purchase modal instead of attempting (and failing) the call.
+    if (accept && balance < offerAcceptCost) {
+      setShowPurchase(true);
+      return;
+    }
     try {
       await api.jobs.respondToOffer(jobId, bidId, accept);
       await fetchJobs(1);
+      // Coins were spent on accept — refresh the cached balance.
+      if (accept) refreshBalance();
     } catch (e) {
-      // Surface insufficient-coins / stale-offer errors to the user.
-      alert(e instanceof Error ? e.message : String(e));
+      // Surface stale/expired-offer, network and other errors as an in-app banner.
+      setError(errMsg(e));
     }
-  }, [fetchJobs]);
+  }, [fetchJobs, balance, offerAcceptCost, refreshBalance, errMsg]);
 
   const hasMore = jobs.length < totalCount;
 
@@ -146,6 +167,24 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Action error banner (e.g. stale/expired offer) — dismissible */}
+      {error && (
+        <div
+          role="alert"
+          className="flex items-start justify-between gap-3 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setError('')}
+            aria-label="Dismiss"
+            className="shrink-0 leading-none opacity-70 hover:opacity-100"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Filter + Sort bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -221,6 +260,12 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
           </button>
         </div>
       )}
+
+      {/* Coin purchase — opened when the craftsman lacks coins to accept an offer */}
+      <CreditPurchaseModal
+        isOpen={showPurchase}
+        onClose={() => { setShowPurchase(false); refreshBalance(); }}
+      />
     </div>
   );
 }
