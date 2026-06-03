@@ -105,11 +105,23 @@ export function useLanguage() {
  * Components consume this AFTER apiFetch throws — the helper has to be
  * a hook so it can read locale; that's why it isn't inside api.ts.
  */
+/** Map well-known backend error messages to i18n keys so non-canned
+ *  errors are still localized when the user's language isn't English. */
+const KNOWN_MESSAGES: Record<string, string> = {
+  'That phone number is already registered.': 'errors.phoneTaken',
+  'That phone number is already in use.':     'errors.phoneTaken',
+  'That email is already in use.':            'errors.emailTaken',
+  'Incorrect password.':                      'errors.incorrectPassword',
+};
+
 export function useErrorMessage() {
   const { t } = useLanguage();
   return useCallback((err: unknown): string => {
     if (err instanceof ApiError) {
-      if (!err.isCanned) return err.message;
+      if (!err.isCanned) {
+        const key = KNOWN_MESSAGES[err.message];
+        return key ? t(key) : err.message;
+      }
       switch (err.status) {
         case 400:
         case 422: return t('errors.badRequest');

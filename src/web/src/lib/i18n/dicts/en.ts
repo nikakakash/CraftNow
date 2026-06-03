@@ -150,6 +150,7 @@ const en: TranslationDict = {
       submit: 'Register',
       hasAccount: 'Already have an account?',
       registerFailed: 'Registration failed',
+      invalidEmail: 'Please enter a valid email address.',
     },
 
     craftsmen: {
@@ -652,6 +653,8 @@ const en: TranslationDict = {
       serverError: 'Something went wrong on our end. Please try again in a moment.',
       generic: 'Something went wrong. Please try again.',
       phoneTaken: 'That phone number is already registered.',
+      emailTaken: 'That email address is already in use.',
+      incorrectPassword: 'Incorrect password.',
     },
 
     notifications: {
