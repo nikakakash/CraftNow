@@ -236,6 +236,11 @@ namespace CraftNow.API.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
 
+                    b.HasIndex("PhoneNumber")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AspNetUsers_PhoneNumber_Unique")
+                        .HasFilter("\"IsDeleted\" = false AND \"PhoneNumber\" IS NOT NULL");
+
                     b.HasIndex("TradeIds")
                         .HasDatabaseName("IX_AspNetUsers_TradeIds_Gin");
 

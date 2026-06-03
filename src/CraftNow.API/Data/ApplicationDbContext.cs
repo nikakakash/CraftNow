@@ -73,6 +73,13 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.HasIndex(u => u.TradeIds)
                 .HasMethod("gin")
                 .HasDatabaseName("IX_AspNetUsers_TradeIds_Gin");
+
+            // Unique phone number — soft-delete aware, NULL-safe. Mirrors the
+            // IX_AspNetUsers_NormalizedEmail_Unique pattern for emails.
+            e.HasIndex(u => u.PhoneNumber)
+                .IsUnique()
+                .HasFilter("\"IsDeleted\" = false AND \"PhoneNumber\" IS NOT NULL")
+                .HasDatabaseName("IX_AspNetUsers_PhoneNumber_Unique");
         });
 
         // Booking -----------------------------------------------------------

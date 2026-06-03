@@ -651,6 +651,7 @@ const en: TranslationDict = {
       rateLimited: 'Too many requests. Please wait a moment and try again.',
       serverError: 'Something went wrong on our end. Please try again in a moment.',
       generic: 'Something went wrong. Please try again.',
+      phoneTaken: 'That phone number is already registered.',
     },
 
     notifications: {
