@@ -19,6 +19,12 @@ public class CraftsmanProfileDto
     public List<string> PortfolioUrls { get; set; } = [];
     public bool IsVerified { get; set; }
 
+    /// <summary>Years of experience the craftsman declares. Null = not provided.</summary>
+    public int? ExperienceYears { get; set; }
+
+    /// <summary>Free-form skill tags (e.g. "tiling", "boiler repair").</summary>
+    public List<string> Skills { get; set; } = [];
+
     /// <summary>
     /// Craftsman's self-declared hourly rate in GEL. Null = not set, and the
     /// UI omits the price chip rather than showing a fabricated default.

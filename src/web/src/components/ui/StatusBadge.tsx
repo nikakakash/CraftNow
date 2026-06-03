@@ -24,9 +24,11 @@ const JOB_STATUS_KEYS: Record<number, string> = {
 };
 
 const BID_STATUS_KEYS: Record<number, string> = {
-  1: 'statuses.pending',
+  1: 'statuses.applied',
   2: 'statuses.accepted',
   3: 'statuses.rejected',
+  4: 'statuses.offered',
+  5: 'statuses.declined',
 };
 
 /**

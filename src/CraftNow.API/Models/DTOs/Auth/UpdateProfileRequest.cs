@@ -41,6 +41,13 @@ public class UpdateProfileRequest
     // XSS payload in fields that render as <img src> or <a href>.
     [MaxLength(500), SafeUrl] public string? ProfilePhotoUrl { get; set; }
     public List<TradeType>? Trades { get; set; }
+
+    /// <summary>Years of experience. Null = leave unchanged.</summary>
+    [Range(0, 70)] public int? ExperienceYears { get; set; }
+
+    /// <summary>Skill tags. Null = leave unchanged; capped at 20 entries server-side.</summary>
+    [MaxCount(20)] public List<string>? Skills { get; set; }
+
     [MaxLength(500)] public string? AvailabilityNote { get; set; }
     // M1: cap at 20 portfolio items — a reasonable showroom size and
     // matches the frontend's upload flow (which batches up to 5 per attempt).

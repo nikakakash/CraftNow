@@ -202,7 +202,9 @@ public class CraftsmanServiceTests
         var dto = result.Items.Should().ContainSingle().Subject;
         dto.Id.Should().Be(craftsman.Id);
         dto.FullName.Should().Be("Gio Beridze");
-        dto.PhoneNumber.Should().Be(craftsman.PhoneNumber);
+        // Anti-bypass: contact is never exposed through the public browse DTO.
+        dto.PhoneNumber.Should().BeEmpty();
+        dto.WhatsAppLink.Should().BeEmpty();
         dto.City.Should().Be(craftsman.City);
         dto.Bio.Should().Be(craftsman.Bio);
         dto.IsAvailable.Should().Be(craftsman.IsAvailable);
@@ -303,7 +305,9 @@ public class CraftsmanServiceTests
         result.Should().NotBeNull();
         result!.Id.Should().Be(craftsman.Id);
         result.FullName.Should().Be("Gio Beridze");
-        result.PhoneNumber.Should().Be(craftsman.PhoneNumber);
+        // Anti-bypass: contact is never exposed through the public browse DTO.
+        result.PhoneNumber.Should().BeEmpty();
+        result.WhatsAppLink.Should().BeEmpty();
         result.City.Should().Be(craftsman.City);
         result.Bio.Should().Be(craftsman.Bio);
         result.IsAvailable.Should().BeTrue();

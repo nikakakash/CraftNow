@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
 using CraftNow.API.Models.DTOs.Messaging;
 using CraftNow.API.Models.Entities;
+using CraftNow.API.Models.Enums;
 
 namespace CraftNow.API.Services;
 
@@ -40,6 +41,11 @@ public class MessageService : IMessageService
 
         if (conv == null)
         {
+            // Anti-bypass: no chat before a deal is sealed. A conversation can only
+            // be opened once the two parties have an accepted offer between them.
+            if (!await HasDealBetweenAsync(userId, otherUserId, ct))
+                throw new InvalidOperationException("Messaging unlocks after an offer is accepted.");
+
             var (u1, u2) = userId.CompareTo(otherUserId) < 0 ? (userId, otherUserId) : (otherUserId, userId);
             conv = new Conversation
             {
@@ -93,6 +99,11 @@ public class MessageService : IMessageService
 
         if (conv == null)
         {
+            // Anti-bypass: block opening a fresh chat before a deal exists. System
+            // messages (platform notifications) are exempt — they're not user contact.
+            if (!isSystem && !await HasDealBetweenAsync(senderId, recipientId, ct))
+                throw new InvalidOperationException("Messaging unlocks after an offer is accepted.");
+
             var (u1, u2) = senderId.CompareTo(recipientId) < 0 ? (senderId, recipientId) : (recipientId, senderId);
             conv = new Conversation
             {
@@ -209,5 +220,28 @@ public class MessageService : IMessageService
         return await _db.Conversations.FirstOrDefaultAsync(c =>
             (c.User1Id == userId && c.User2Id == otherUserId) ||
             (c.User1Id == otherUserId && c.User2Id == userId), ct);
+    }
+
+    /// <summary>
+    /// True when a sealed deal exists between the two users: an Accepted bid by one
+    /// on a job posted by the other (the offer-model deal), or — for backward
+    /// compatibility — an accepted/completed direct booking between them.
+    /// This is the gate that keeps chat off the platform until a match is confirmed.
+    /// </summary>
+    private async Task<bool> HasDealBetweenAsync(Guid a, Guid b, CancellationToken ct = default)
+    {
+        var hasAcceptedBid = await (
+            from bid in _db.Bids
+            join job in _db.JobRequests on bid.JobRequestId equals job.Id
+            where bid.Status == BidStatus.Accepted &&
+                  ((bid.CraftsmanId == a && job.CustomerId == b) ||
+                   (bid.CraftsmanId == b && job.CustomerId == a))
+            select bid.Id).AnyAsync(ct);
+        if (hasAcceptedBid) return true;
+
+        return await _db.Bookings.AnyAsync(bk =>
+            (bk.Status == BookingStatus.Accepted || bk.Status == BookingStatus.Completed) &&
+            ((bk.CustomerId == a && bk.CraftsmanId == b) ||
+             (bk.CustomerId == b && bk.CraftsmanId == a)), ct);
     }
 }

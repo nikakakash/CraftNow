@@ -25,8 +25,15 @@ namespace CraftNow.API.Infrastructure.Startup;
 /// </summary>
 public static class CraftNowRateLimitsExtensions
 {
-    public static IServiceCollection AddCraftNowRateLimits(this IServiceCollection services)
+    public static IServiceCollection AddCraftNowRateLimits(this IServiceCollection services, IHostEnvironment environment)
     {
+        // In Development the strict auth/register limits make manual testing
+        // painful (a few registration retries trip a 5-minute lockout). Relax
+        // them locally; production keeps the tight, abuse-resistant values.
+        var isDev = environment.IsDevelopment();
+        var authPermit = isDev ? 100 : 5;
+        var registerPermit = isDev ? 100 : 3;
+
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -122,7 +129,7 @@ public static class CraftNowRateLimitsExtensions
                     partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anon",
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 5,
+                        PermitLimit = authPermit,
                         Window = TimeSpan.FromMinutes(1),
                         QueueLimit = 0,
                         AutoReplenishment = true
@@ -162,7 +169,7 @@ public static class CraftNowRateLimitsExtensions
                     partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "anon",
                     factory: _ => new FixedWindowRateLimiterOptions
                     {
-                        PermitLimit = 3,
+                        PermitLimit = registerPermit,
                         Window = TimeSpan.FromMinutes(5),
                         QueueLimit = 0,
                         AutoReplenishment = true

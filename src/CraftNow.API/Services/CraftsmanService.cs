@@ -73,6 +73,8 @@ public class CraftsmanService : ICraftsmanService
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
                 MapPresenceMode = u.MapPresenceMode,
                 HourlyRate = u.HourlyRate,
+                ExperienceYears = u.ExperienceYears,
+                Skills = u.Skills,
             })
             .ToListAsync(ct);
 
@@ -143,6 +145,8 @@ public class CraftsmanService : ICraftsmanService
                 AvailabilitySchedule = u.AvailabilityScheduleJson,
                 MapPresenceMode = u.MapPresenceMode,
                 HourlyRate = u.HourlyRate,
+                ExperienceYears = u.ExperienceYears,
+                Skills = u.Skills,
             })
             .FirstOrDefaultAsync(ct);
 
@@ -299,10 +303,10 @@ public class CraftsmanService : ICraftsmanService
     {
         Id = p.Id,
         FullName = p.FirstName + " " + p.LastName,
-        PhoneNumber = p.PhoneNumber ?? "",
-        WhatsAppLink = p.PhoneNumber != null
-            ? "https://wa.me/" + p.PhoneNumber.Replace("+", "").Replace(" ", "")
-            : string.Empty,
+        // Anti-bypass: craftsman contact is never exposed through the public/client
+        // browse. It is revealed only post-deal, via the accepted bid on the job.
+        PhoneNumber = string.Empty,
+        WhatsAppLink = string.Empty,
         City = p.City,
         Trades = p.TradeIds.Select(i => (TradeType)i).ToList(),
         Bio = p.Bio,
@@ -316,6 +320,8 @@ public class CraftsmanService : ICraftsmanService
         AvailabilitySchedule = p.AvailabilitySchedule,
         MapPresenceMode = p.MapPresenceMode.ToString(),
         HourlyRate = p.HourlyRate,
+        ExperienceYears = p.ExperienceYears,
+        Skills = p.Skills,
     };
 
     private sealed class CraftsmanProjection
@@ -337,6 +343,8 @@ public class CraftsmanService : ICraftsmanService
         public string? AvailabilitySchedule { get; set; }
         public MapPresenceMode MapPresenceMode { get; set; }
         public decimal? HourlyRate { get; set; }
+        public int? ExperienceYears { get; set; }
+        public List<string> Skills { get; set; } = [];
     }
 
     private sealed class MapPinProjection

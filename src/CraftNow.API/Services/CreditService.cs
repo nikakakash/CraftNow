@@ -16,6 +16,8 @@ public class CreditService : ICreditService
     private readonly IPaymentGateway _gateway;
     private readonly ILogger<CreditService> _logger;
     private readonly bool _freeStage;
+    private readonly int _initialGrant;
+    private readonly int _offerAcceptCost;
     private readonly List<CreditPackInfoDto> _packs;
 
     public CreditService(
@@ -28,6 +30,8 @@ public class CreditService : ICreditService
         _gateway = gateway;
         _logger = logger;
         _freeStage = configuration.GetValue<bool>("Credits:FreeStage");
+        _initialGrant = configuration.GetValue<int?>("Credits:InitialGrant") ?? 10;
+        _offerAcceptCost = configuration.GetValue<int?>("Credits:OfferAcceptCost") ?? 4;
 
         var packConfigs = configuration.GetSection("Credits:Packs").Get<List<CreditPackConfig>>();
         _packs = packConfigs?.Count > 0
@@ -60,12 +64,110 @@ public class CreditService : ICreditService
     /// <inheritdoc />
     public bool IsFreeStage => _freeStage;
 
+    /// <inheritdoc />
+    public int OfferAcceptCost => _freeStage ? 0 : _offerAcceptCost;
+
+    // ── Signup grant ─────────────────────────────────────────────────────
+
+    /// <inheritdoc />
+    public async Task<CreditBalanceDto> GrantSignupCreditsAsync(Guid craftsmanId, CancellationToken ct = default)
+    {
+        // Idempotent: a balance row already existing means the craftsman was
+        // already granted (or has transacted) — never top up a second time.
+        var existing = await _db.CreditBalances.FirstOrDefaultAsync(b => b.CraftsmanId == craftsmanId, ct);
+        if (existing is not null)
+            return new CreditBalanceDto { Balance = existing.Balance, UpdatedAt = existing.UpdatedAt, FreeStage = _freeStage };
+
+        var grant = _initialGrant;
+        var balance = new CreditBalance { CraftsmanId = craftsmanId, Balance = grant, UpdatedAt = DateTime.UtcNow };
+        _db.CreditBalances.Add(balance);
+        _db.CreditTransactions.Add(new CreditTransaction
+        {
+            CraftsmanId = craftsmanId,
+            Amount = grant,
+            BalanceAfter = grant,
+            Type = CreditTransactionType.SignupGrant,
+            Description = $"Welcome bonus: {grant} free coins",
+        });
+        await _db.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Granted {Grant} signup coins to craftsman {CraftsmanId}.", grant, craftsmanId);
+        return new CreditBalanceDto { Balance = grant, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage };
+    }
+
+    // ── Offer accept: charge + unlock contact ────────────────────────────
+
+    /// <inheritdoc />
+    public async Task<int> ChargeOfferAcceptAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
+    {
+        var cost = OfferAcceptCost; // 0 in free stage
+
+        // Idempotent: deal already sealed (JobUnlock exists) — return current balance, no re-charge.
+        var alreadyUnlocked = await _db.JobUnlocks
+            .AnyAsync(u => u.CraftsmanId == craftsmanId && u.JobRequestId == jobRequestId, ct);
+        if (alreadyUnlocked)
+        {
+            var current = await GetOrCreateBalanceAsync(craftsmanId, ct);
+            return current.Balance;
+        }
+
+        // Serializable tx + [ConcurrencyCheck] on CreditBalance.Balance prevents a
+        // double-spend if the craftsman somehow accepts two offers concurrently.
+        // Mirrors UnlockJobAsync. InMemory (tests) has no transactions — guard with IsRelational().
+        var useTransaction = _db.Database.IsRelational();
+        var tx = useTransaction
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        try
+        {
+            var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+            if (cost > 0 && balance.Balance < cost)
+                throw new InvalidOperationException($"Insufficient coins. You need {cost} coins but have {balance.Balance}.");
+
+            balance.Balance -= cost;
+            balance.UpdatedAt = DateTime.UtcNow;
+
+            _db.JobUnlocks.Add(new JobUnlock
+            {
+                CraftsmanId = craftsmanId,
+                JobRequestId = jobRequestId,
+                CreditsSpent = cost,
+            });
+
+            if (cost > 0)
+            {
+                _db.CreditTransactions.Add(new CreditTransaction
+                {
+                    CraftsmanId = craftsmanId,
+                    Amount = -cost,
+                    BalanceAfter = balance.Balance,
+                    Type = CreditTransactionType.OfferAccepted,
+                    ReferenceId = jobRequestId.ToString(),
+                    Description = "Accepted offer — client contact unlocked",
+                });
+            }
+
+            await _db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+
+            _logger.LogInformation(
+                "Craftsman {CraftsmanId} accepted offer on job {JobRequestId}: -{Cost} coins. Remaining: {Balance}",
+                craftsmanId, jobRequestId, cost, balance.Balance);
+
+            return balance.Balance;
+        }
+        finally
+        {
+            if (tx is not null) await tx.DisposeAsync();
+        }
+    }
+
     // ── Balance ──────────────────────────────────────────────────────────
 
     public async Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default)
     {
         var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
-        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage };
+        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage, OfferAcceptCost = OfferAcceptCost };
     }
 
     // ── Transactions ─────────────────────────────────────────────────────

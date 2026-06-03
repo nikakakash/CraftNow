@@ -30,6 +30,8 @@ export enum BidStatus {
   Pending = 1,
   Accepted = 2,
   Rejected = 3,
+  Offered = 4,
+  Declined = 5,
 }
 
 export enum UserRole {

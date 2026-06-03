@@ -10,6 +10,23 @@ public interface ICreditService
     /// </summary>
     bool IsFreeStage { get; }
 
+    /// <summary>Coins charged when a craftsman accepts a client's offer. 0 in free stage.</summary>
+    int OfferAcceptCost { get; }
+
+    /// <summary>
+    /// Grants a craftsman their one-time signup coin bonus (Credits:InitialGrant).
+    /// Idempotent — a craftsman who already has a balance row is not re-granted.
+    /// </summary>
+    Task<CreditBalanceDto> GrantSignupCreditsAsync(Guid craftsmanId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Charges <see cref="OfferAcceptCost"/> when a craftsman accepts an offer, creating the
+    /// <c>JobUnlock</c> contact-reveal marker. Throws if the balance is insufficient.
+    /// Idempotent — a job already unlocked for this craftsman is not re-charged. Returns the
+    /// remaining balance.
+    /// </summary>
+    Task<int> ChargeOfferAcceptAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default);
+
     Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default);
     Task<List<CreditTransactionDto>> GetTransactionsAsync(Guid craftsmanId, int page, int pageSize, CancellationToken ct = default);
     Task<PurchaseCreditsResponse> PurchaseCreditsAsync(Guid craftsmanId, PurchaseCreditsRequest request, CancellationToken ct = default);

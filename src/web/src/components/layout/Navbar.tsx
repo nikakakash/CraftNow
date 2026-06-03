@@ -16,6 +16,7 @@ import { useTheme } from '@/lib/theme-context';
 import { api } from '@/lib/api';
 import { UserRole } from '@/lib/types';
 import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
+import { CoinsModal } from '@/components/credits/CoinsModal';
 
 /**
  * Editorial navbar. Transparent over the hero at scroll=0; when scrolled past
@@ -36,15 +37,18 @@ export function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [freeStage, setFreeStage] = useState(false);
+  const [acceptCost, setAcceptCost] = useState(4);
   const [showCreditModal, setShowCreditModal] = useState(false);
+  const [showCoinsModal, setShowCoinsModal] = useState(false);
   const isCraftsman = user?.role === UserRole.Craftsman;
 
-  // Fetch credit balance for craftsmen
+  // Fetch coin balance for craftsmen
   const fetchBalance = useCallback(() => {
     if (!isCraftsman) return;
     api.credits.balance().then((b) => {
       setCreditBalance(b.balance);
       setFreeStage(!!b.freeStage);
+      if (b.offerAcceptCost != null) setAcceptCost(b.offerAcceptCost);
     }).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
   }, [isCraftsman]);
 
@@ -189,20 +193,20 @@ export function Navbar() {
 
             <LanguageToggle />
 
-            {/* Credit balance chip for craftsmen (hidden during free stage) */}
-            {isCraftsman && creditBalance !== null && !freeStage && (
+            {/* Coin balance pill for craftsmen — always shown, click to learn what coins are. */}
+            {isCraftsman && (
               <button
-                onClick={() => setShowCreditModal(true)}
-                className="hidden md:flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-opacity hover:opacity-70"
+                onClick={() => setShowCoinsModal(true)}
+                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold cursor-pointer transition-opacity hover:opacity-85"
                 style={{
-                  border: '1px solid var(--accent)',
-                  color: 'var(--accent)',
-                  background: 'transparent',
+                  color: '#fff',
+                  background: 'var(--accent)',
                 }}
-                title={t('credits.buy')}
+                title={t('credits.coinsTitle')}
+                aria-label={`${creditBalance ?? ''} ${t('credits.balance')}`}
               >
-                <Coins className="w-3 h-3" />
-                {creditBalance}
+                <Coins className="w-3.5 h-3.5" />
+                {creditBalance ?? '·'}
               </button>
             )}
 
@@ -357,7 +361,16 @@ export function Navbar() {
 
       <MobileMenu isOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
 
-      {/* Credit purchase modal (opened from navbar balance chip) */}
+      {/* Coins explainer (opened from the navbar balance pill) */}
+      <CoinsModal
+        isOpen={showCoinsModal}
+        onClose={() => setShowCoinsModal(false)}
+        balance={creditBalance}
+        acceptCost={acceptCost}
+        onBuy={() => { setShowCoinsModal(false); setShowCreditModal(true); }}
+      />
+
+      {/* Coin purchase modal */}
       <CreditPurchaseModal
         isOpen={showCreditModal}
         onClose={() => setShowCreditModal(false)}
