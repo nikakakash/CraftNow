@@ -88,7 +88,13 @@ public static class ProductionSeeder
             created++;
         }
 
-        logger.LogInformation("Seed complete. {Created} new craftsmen inserted.", created);
-        return created;
+        logger.LogInformation("Seed: {Created} demo craftsmen inserted.", created);
+
+        // ---- Realistic craftsmen (50) with photos, bios, reviews --------
+        var realistic = await RealisticSeeder.RunAsync(services, logger);
+
+        logger.LogInformation("Seed complete. {Demo} demo + {Realistic} realistic craftsmen.",
+            created, realistic);
+        return created + realistic;
     }
 }

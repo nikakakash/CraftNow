@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
-import { dateToIso } from '@/lib/utils';
+import { dateToIso, imageUrl } from '@/lib/utils';
 import { TradeType, UserRole, UrgencyLevel } from '@/lib/types';
 import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -214,12 +214,33 @@ export default function NewJobPage() {
                 {t('jobNew.photos')}
               </label>
               <ImageUpload
-                onUpload={() => {}}
                 multiple
-                onMultiUpload={(urls) => setImageUrls(urls)}
+                onUpload={(url) => setImageUrls((prev) => [...prev, url])}
+                onMultiUpload={(urls) => setImageUrls((prev) => [...prev, ...urls])}
                 type="jobs"
                 maxFiles={5}
               />
+              {imageUrls.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {imageUrls.map((url, i) => (
+                    <div key={i} className="relative group">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={imageUrl(url)}
+                        alt={`upload-${i}`}
+                        className="w-16 h-16 object-cover rounded-lg border border-[#e8e2d6]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setImageUrls((prev) => prev.filter((_, idx) => idx !== i))}
+                        className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 rounded-full text-white text-xs flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                      >
+                        x
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Address (required) */}
