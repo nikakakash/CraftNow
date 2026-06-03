@@ -159,6 +159,7 @@ const ka: TranslationDict = {
       submit: '\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D0\u10EA\u10D8\u10D0',
       hasAccount: '\u10E3\u10D9\u10D5\u10D4 \u10D2\u10D0\u10E5\u10D5\u10D7 \u10D0\u10DC\u10D2\u10D0\u10E0\u10D8\u10E8\u10D8?',
       registerFailed: '\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D0\u10EA\u10D8\u10D0 \u10D5\u10D4\u10E0 \u10DB\u10DD\u10EE\u10D4\u10E0\u10EE\u10D3\u10D0',
+      invalidEmail: '\u10D2\u10D7\u10EE\u10DD\u10D5\u10D7 \u10E8\u10D4\u10D8\u10E7\u10D5\u10D0\u10DC\u10DD\u10D7 \u10E1\u10EC\u10DD\u10E0\u10D8 \u10D4\u10DA. \u10E4\u10DD\u10E1\u10E2\u10D8\u10E1 \u10DB\u10D8\u10E1\u10D0\u10DB\u10D0\u10E0\u10D7\u10D8.',
     },
 
     // ===== CRAFTSMEN LIST =====
@@ -669,6 +670,8 @@ const ka: TranslationDict = {
       serverError: 'სერვერზე შეცდომა მოხდა. გთხოვთ, სცადოთ მცირე ხანში.',
       generic: 'რაღაც შეცდომა მოხდა. სცადე თავიდან.',
       phoneTaken: 'ეს ტელეფონის ნომერი უკვე რეგისტრირებულია.',
+      emailTaken: 'ეს ელ. ფოსტა უკვე გამოყენებულია.',
+      incorrectPassword: 'პაროლი არასწორია.',
     },
 
     notifications: {
