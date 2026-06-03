@@ -5,6 +5,8 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
+using CraftNow.API.Data;
 using CraftNow.API.Infrastructure.Email;
 using CraftNow.API.Infrastructure.Geocoding;
 using CraftNow.API.Models.DTOs.Auth;
@@ -15,6 +17,7 @@ namespace CraftNow.API.Services;
 
 public class AuthService : IAuthService
 {
+    private readonly ApplicationDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly IConfiguration _config;
     private readonly IRefreshTokenService _refreshTokens;
@@ -36,6 +39,7 @@ public class AuthService : IAuthService
     private static readonly TimeSpan ResetWindow = TimeSpan.FromHours(1);
 
     public AuthService(
+        ApplicationDbContext db,
         UserManager<ApplicationUser> userManager,
         IConfiguration config,
         IRefreshTokenService refreshTokens,
@@ -44,6 +48,7 @@ public class AuthService : IAuthService
         ICreditService credits,
         ILogger<AuthService> logger)
     {
+        _db = db;
         _userManager = userManager;
         _config = config;
         _refreshTokens = refreshTokens;
@@ -57,6 +62,14 @@ public class AuthService : IAuthService
     {
         if (request.Role == UserRole.Admin)
             throw new InvalidOperationException("Cannot self-register as Admin.");
+
+        // Reject if a live user already holds this phone number. Identity's
+        // RequireUniqueEmail guards emails; phone has no framework equivalent,
+        // so we check explicitly here + enforce via a DB unique index.
+        var phoneInUse = await _db.Users.AnyAsync(
+            u => u.PhoneNumber == request.PhoneNumber && !u.IsDeleted, ct);
+        if (phoneInUse)
+            throw new InvalidOperationException("That phone number is already registered.");
 
         var isCraftsman = request.Role == UserRole.Craftsman;
         var user = new ApplicationUser
@@ -210,7 +223,19 @@ public class AuthService : IAuthService
         if (request.LastName is not null) user.LastName = request.LastName;
         if (request.Bio is not null) user.Bio = request.Bio;
         if (request.City is not null) user.City = request.City;
-        if (request.PhoneNumber is not null) user.PhoneNumber = request.PhoneNumber;
+        if (request.PhoneNumber is not null)
+        {
+            var phoneTaken = await _db.Users.AnyAsync(
+                u => u.PhoneNumber == request.PhoneNumber && u.Id != user.Id && !u.IsDeleted, ct);
+            if (phoneTaken)
+                throw new InvalidOperationException("That phone number is already in use.");
+
+            user.PhoneNumber = request.PhoneNumber;
+            // UserName was set to PhoneNumber at registration — keep them in sync
+            // so login-by-phone (FindByNameAsync) keeps working after a phone change.
+            user.UserName = request.PhoneNumber;
+            user.NormalizedUserName = _userManager.NormalizeName(request.PhoneNumber);
+        }
         if (request.Email is not null)
         {
             // H1: reject if another live user already holds this email. Without

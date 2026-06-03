@@ -27,6 +27,7 @@ public class AuthServiceExtendedTests
         configMock.Setup(c => c["Jwt:Audience"]).Returns("CraftNow");
 
         _sut = new AuthService(
+            TestDbContextFactory.Create(),
             _userManagerMock.Object,
             configMock.Object,
             TestDoubles.NoOpRefreshTokens(),

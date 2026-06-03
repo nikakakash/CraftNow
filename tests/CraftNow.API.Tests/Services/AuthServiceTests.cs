@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Configuration;
 using Moq;
+using CraftNow.API.Data;
 using CraftNow.API.Models.DTOs.Auth;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -12,12 +13,15 @@ namespace CraftNow.API.Tests.Services;
 
 public class AuthServiceTests
 {
+    private readonly ApplicationDbContext _db;
     private readonly Mock<UserManager<ApplicationUser>> _userManagerMock;
     private readonly Mock<IConfiguration> _configMock;
     private readonly AuthService _sut;
 
     public AuthServiceTests()
     {
+        _db = TestDbContextFactory.Create();
+
         var store = new Mock<IUserStore<ApplicationUser>>();
         _userManagerMock = new Mock<UserManager<ApplicationUser>>(
             store.Object, null!, null!, null!, null!, null!, null!, null!, null!);
@@ -32,6 +36,7 @@ public class AuthServiceTests
             .ReturnsAsync(new List<string>());
 
         _sut = new AuthService(
+            _db,
             _userManagerMock.Object,
             _configMock.Object,
             TestDoubles.NoOpRefreshTokens(),
@@ -455,5 +460,149 @@ public class AuthServiceTests
         result.UserId.Should().Be(user.Id);
         result.Role.Should().Be(UserRole.Craftsman);
         result.FullName.Should().Be("John Doe");
+    }
+
+    // --- Phone Duplicate Tests ---
+
+    [Fact]
+    public async Task RegisterAsync_DuplicatePhone_ThrowsInvalidOperation()
+    {
+        // Arrange: seed an existing user with the same phone
+        _db.Users.Add(new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "+995591000000",
+            PhoneNumber = "+995591000000",
+            Email = "existing@example.com",
+            FirstName = "Existing",
+            LastName = "User",
+            Role = UserRole.Customer,
+            SecurityStamp = Guid.NewGuid().ToString(),
+        });
+        await _db.SaveChangesAsync();
+
+        var request = CreateRegisterRequest(); // uses +995591000000
+
+        // Act
+        var act = () => _sut.RegisterAsync(request);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*phone number is already registered*");
+    }
+
+    [Fact]
+    public async Task RegisterAsync_SamePhoneAfterSoftDelete_Succeeds()
+    {
+        // Arrange: seed a soft-deleted user with the same phone
+        _db.Users.Add(new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "+995591000000",
+            PhoneNumber = "+995591000000",
+            Email = "deleted@example.com",
+            FirstName = "Deleted",
+            LastName = "User",
+            Role = UserRole.Customer,
+            IsDeleted = true,
+            SecurityStamp = Guid.NewGuid().ToString(),
+        });
+        await _db.SaveChangesAsync();
+
+        SetupCreateAsyncSuccess();
+        var request = CreateRegisterRequest();
+
+        // Act — should not throw because the existing user is soft-deleted
+        var result = await _sut.RegisterAsync(request);
+
+        // Assert
+        result.Should().NotBeNull();
+        result.Token.Should().NotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_DuplicatePhone_ThrowsInvalidOperation()
+    {
+        // Arrange: two users — userA owns the phone, userB tries to claim it
+        var userA = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "+995591111111",
+            PhoneNumber = "+995591111111",
+            Email = "a@example.com",
+            FirstName = "A",
+            LastName = "User",
+            Role = UserRole.Customer,
+            SecurityStamp = Guid.NewGuid().ToString(),
+        };
+        var userB = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "+995592222222",
+            PhoneNumber = "+995592222222",
+            Email = "b@example.com",
+            FirstName = "B",
+            LastName = "User",
+            Role = UserRole.Customer,
+            SecurityStamp = Guid.NewGuid().ToString(),
+        };
+        _db.Users.AddRange(userA, userB);
+        await _db.SaveChangesAsync();
+
+        _userManagerMock
+            .Setup(x => x.FindByIdAsync(userB.Id.ToString()))
+            .ReturnsAsync(userB);
+        _userManagerMock
+            .Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync(IdentityResult.Success);
+
+        var updateRequest = new UpdateProfileRequest { PhoneNumber = "+995591111111" };
+
+        // Act
+        var act = () => _sut.UpdateProfileAsync(userB.Id, updateRequest);
+
+        // Assert
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*phone number is already in use*");
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_PhoneChange_UpdatesUserName()
+    {
+        // Arrange
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "+995591000000",
+            PhoneNumber = "+995591000000",
+            Email = "user@example.com",
+            FirstName = "Test",
+            LastName = "User",
+            Role = UserRole.Customer,
+            SecurityStamp = Guid.NewGuid().ToString(),
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync();
+
+        _userManagerMock
+            .Setup(x => x.FindByIdAsync(user.Id.ToString()))
+            .ReturnsAsync(user);
+        _userManagerMock
+            .Setup(x => x.UpdateAsync(It.IsAny<ApplicationUser>()))
+            .ReturnsAsync(IdentityResult.Success);
+        _userManagerMock
+            .Setup(x => x.NormalizeName(It.IsAny<string>()))
+            .Returns<string>(s => s.ToUpperInvariant());
+
+        var newPhone = "+995593333333";
+        var updateRequest = new UpdateProfileRequest { PhoneNumber = newPhone };
+
+        // Act
+        await _sut.UpdateProfileAsync(user.Id, updateRequest);
+
+        // Assert — UserName must stay in sync with PhoneNumber
+        user.PhoneNumber.Should().Be(newPhone);
+        user.UserName.Should().Be(newPhone);
+        user.NormalizedUserName.Should().Be(newPhone.ToUpperInvariant());
     }
 }
