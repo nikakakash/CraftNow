@@ -24,6 +24,7 @@ export default function AdminUserDetailPage() {
   const [grantAmount, setGrantAmount] = useState('');
   const [grantReason, setGrantReason] = useState('');
   const [granting, setGranting] = useState(false);
+  const [deducting, setDeducting] = useState(false);
   const [grantSuccess, setGrantSuccess] = useState('');
 
   const fetchUser = useCallback(async () => {
@@ -134,6 +135,29 @@ export default function AdminUserDetailPage() {
       setError(errMsg(err));
     } finally {
       setGranting(false);
+    }
+  };
+
+  const handleDeductCredits = async () => {
+    const amount = parseInt(grantAmount, 10);
+    if (!amount || amount < 1 || amount > 1000) return;
+    if (!window.confirm(`Deduct ${amount} credits from this craftsman?`)) return;
+    setDeducting(true);
+    setGrantSuccess('');
+    try {
+      const result = await api.admin.deductCredits({
+        craftsmanId: userId,
+        credits: amount,
+        reason: grantReason || undefined,
+      });
+      setCreditBalance(result.balance);
+      setGrantAmount('');
+      setGrantReason('');
+      setGrantSuccess(`Deducted ${amount} credits. New balance: ${result.balance}`);
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setDeducting(false);
     }
   };
 
@@ -324,10 +348,17 @@ export default function AdminUserDetailPage() {
             </div>
             <button
               onClick={handleGrantCredits}
-              disabled={granting || !grantAmount}
+              disabled={granting || deducting || !grantAmount}
               className="px-4 py-2 rounded-lg text-sm font-medium bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/20 border border-amber-200 dark:border-amber-500/30 transition-colors disabled:opacity-50"
             >
               {granting ? '...' : 'Grant Credits'}
+            </button>
+            <button
+              onClick={handleDeductCredits}
+              disabled={granting || deducting || !grantAmount}
+              className="px-4 py-2 rounded-lg text-sm font-medium bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-500/20 border border-red-200 dark:border-red-500/30 transition-colors disabled:opacity-50"
+            >
+              {deducting ? '...' : 'Deduct Credits'}
             </button>
           </div>
           {grantSuccess && (

@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { BookingStatus } from '@/lib/types';
 import type { BookingDto } from '@/lib/types';
 import { Spinner } from '@/components/ui/Spinner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Chip } from '@/components/editorial/Chip';
+import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
 import { BookingRow } from './BookingRow';
 
 type SortMode = 'newest' | 'oldest' | 'date';
@@ -21,6 +22,7 @@ interface CraftsmanOrdersTabProps {
 
 export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}) {
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -28,6 +30,23 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
   const [totalCount, setTotalCount] = useState(0);
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [sort, setSort] = useState<SortMode>('newest');
+
+  // Coin balance + cost for accepting bookings
+  const [balance, setBalance] = useState(0);
+  const [acceptCost, setAcceptCost] = useState(4);
+  const [showPurchase, setShowPurchase] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.credits.balance().then((b) => {
+      setAcceptCost(b.offerAcceptCost ?? 4);
+      setBalance(b.balance);
+    }).catch(() => {});
+  }, []);
+
+  const refreshBalance = useCallback(() => {
+    api.credits.balance().then((b) => setBalance(b.balance)).catch(() => {});
+  }, []);
 
   const fetchBookings = useCallback(async (requestedPage: number) => {
     const isFirst = requestedPage === 1;
@@ -56,9 +75,24 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
     return () => window.clearTimeout(id);
   }, [loading, highlightId, bookings.length]);
 
-  const handleStatusUpdate = async (id: string, status: BookingStatus) => {
-    try { await api.bookings.updateStatus(id, { status }); await fetchBookings(1); } catch {}
-  };
+  const handleStatusUpdate = useCallback(async (id: string, status: BookingStatus) => {
+    setError('');
+
+    // Pre-check: accepting costs coins — if insufficient, show purchase modal.
+    if (status === BookingStatus.Accepted && balance < acceptCost) {
+      setShowPurchase(true);
+      return;
+    }
+
+    try {
+      await api.bookings.updateStatus(id, { status });
+      // Coins were spent on accept — refresh the cached balance.
+      if (status === BookingStatus.Accepted) refreshBalance();
+      await fetchBookings(1);
+    } catch (e) {
+      setError(errMsg(e));
+    }
+  }, [fetchBookings, balance, acceptCost, refreshBalance, errMsg]);
 
   const hasMore = bookings.length < totalCount;
 
@@ -105,6 +139,16 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Error banner */}
+      {error && (
+        <div
+          className="px-4 py-3 rounded-xl text-sm font-medium"
+          style={{ background: 'rgba(211,74,56,0.08)', color: '#D34A38', border: '1px solid rgba(211,74,56,0.2)' }}
+        >
+          {error}
+        </div>
+      )}
+
       {/* Filter + Sort bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -156,6 +200,7 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
               isCustomer={false}
               highlighted={highlightId === booking.id}
               onStatusUpdate={handleStatusUpdate}
+              acceptCost={acceptCost}
             />
           ))}
         </div>
@@ -178,6 +223,12 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
           </button>
         </div>
       )}
+
+      {/* Coin purchase — opened when the craftsman lacks coins to accept */}
+      <CreditPurchaseModal
+        isOpen={showPurchase}
+        onClose={() => { setShowPurchase(false); refreshBalance(); }}
+      />
     </div>
   );
 }

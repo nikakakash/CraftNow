@@ -736,6 +736,8 @@ export const api = {
       ),
     grantCredits: (data: { craftsmanId: string; credits: number; reason?: string }) =>
       apiFetch<CreditBalanceDto>('/admin/credits/grant', { method: 'POST', body: JSON.stringify(data) }),
+    deductCredits: (data: { craftsmanId: string; credits: number; reason?: string }) =>
+      apiFetch<CreditBalanceDto>('/admin/credits/deduct', { method: 'POST', body: JSON.stringify(data) }),
   },
 
   credits: {

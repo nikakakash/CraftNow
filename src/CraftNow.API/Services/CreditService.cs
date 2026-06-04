@@ -14,6 +14,7 @@ public class CreditService : ICreditService
 {
     private readonly ApplicationDbContext _db;
     private readonly IPaymentGateway _gateway;
+    private readonly INotificationService _notifications;
     private readonly ILogger<CreditService> _logger;
     private readonly bool _freeStage;
     private readonly int _initialGrant;
@@ -23,11 +24,13 @@ public class CreditService : ICreditService
     public CreditService(
         ApplicationDbContext db,
         IPaymentGateway gateway,
+        INotificationService notifications,
         ILogger<CreditService> logger,
         IConfiguration configuration)
     {
         _db = db;
         _gateway = gateway;
+        _notifications = notifications;
         _logger = logger;
         _freeStage = configuration.GetValue<bool>("Credits:FreeStage");
         _initialGrant = configuration.GetValue<int?>("Credits:InitialGrant") ?? 10;
@@ -153,6 +156,54 @@ public class CreditService : ICreditService
             _logger.LogInformation(
                 "Craftsman {CraftsmanId} accepted offer on job {JobRequestId}: -{Cost} coins. Remaining: {Balance}",
                 craftsmanId, jobRequestId, cost, balance.Balance);
+
+            return balance.Balance;
+        }
+        finally
+        {
+            if (tx is not null) await tx.DisposeAsync();
+        }
+    }
+
+    // ── Booking accept: charge coins (same cost as offer accept) ───────
+
+    /// <inheritdoc />
+    public async Task<int> ChargeBookingAcceptAsync(Guid craftsmanId, Guid bookingId, CancellationToken ct = default)
+    {
+        var cost = OfferAcceptCost; // 0 in free stage
+
+        var useTransaction = _db.Database.IsRelational();
+        var tx = useTransaction
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        try
+        {
+            var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+            if (cost > 0 && balance.Balance < cost)
+                throw new InvalidOperationException($"Insufficient coins. You need {cost} coins but have {balance.Balance}.");
+
+            balance.Balance -= cost;
+            balance.UpdatedAt = DateTime.UtcNow;
+
+            if (cost > 0)
+            {
+                _db.CreditTransactions.Add(new CreditTransaction
+                {
+                    CraftsmanId = craftsmanId,
+                    Amount = -cost,
+                    BalanceAfter = balance.Balance,
+                    Type = CreditTransactionType.BookingAccepted,
+                    ReferenceId = bookingId.ToString(),
+                    Description = "Accepted direct booking — client contact unlocked",
+                });
+            }
+
+            await _db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+
+            _logger.LogInformation(
+                "Craftsman {CraftsmanId} accepted booking {BookingId}: -{Cost} coins. Remaining: {Balance}",
+                craftsmanId, bookingId, cost, balance.Balance);
 
             return balance.Balance;
         }
@@ -497,6 +548,79 @@ public class CreditService : ICreditService
             _logger.LogInformation(
                 "Admin {AdminId} granted {Credits} credits to craftsman {CraftsmanId}. New balance: {Balance}",
                 adminId, request.Credits, request.CraftsmanId, balance.Balance);
+
+            // Notify the craftsman — in-app (real-time via SignalR) + email.
+            await _notifications.NotifyAsync(
+                userId: request.CraftsmanId,
+                type: "credit.grant",
+                title: $"You received {request.Credits} coins!",
+                body: request.Reason ?? "Admin credit grant",
+                link: "/dashboard?tab=credits",
+                alsoEmail: true,
+                ct: ct);
+
+            return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new InvalidOperationException("Credit balance was modified concurrently. Please retry.");
+        }
+        finally
+        {
+            if (tx is not null) await tx.DisposeAsync();
+        }
+    }
+
+    // ── Admin deduct ────────────────────────────────────────────────────
+
+    /// <inheritdoc />
+    public async Task<CreditBalanceDto> AdminDeductCreditsAsync(Guid adminId, AdminDeductCreditsRequest request, CancellationToken ct = default)
+    {
+        if (request.Credits <= 0)
+            throw new InvalidOperationException("Credits must be positive.");
+
+        var useTransaction = _db.Database.IsRelational();
+        var tx = useTransaction
+            ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+
+        try
+        {
+            var balance = await GetOrCreateBalanceAsync(request.CraftsmanId, ct);
+
+            if (balance.Balance < request.Credits)
+                throw new InvalidOperationException(
+                    $"Cannot deduct {request.Credits} coins — craftsman only has {balance.Balance}.");
+
+            balance.Balance -= request.Credits;
+            balance.UpdatedAt = DateTime.UtcNow;
+
+            _db.CreditTransactions.Add(new CreditTransaction
+            {
+                CraftsmanId = request.CraftsmanId,
+                Amount = -request.Credits,
+                BalanceAfter = balance.Balance,
+                Type = CreditTransactionType.AdminDeduct,
+                ReferenceId = adminId.ToString(),
+                Description = request.Reason ?? "Admin credit deduction",
+            });
+
+            await _db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+
+            _logger.LogInformation(
+                "Admin {AdminId} deducted {Credits} credits from craftsman {CraftsmanId}. New balance: {Balance}",
+                adminId, request.Credits, request.CraftsmanId, balance.Balance);
+
+            // Notify the craftsman — in-app (real-time via SignalR) + email.
+            await _notifications.NotifyAsync(
+                userId: request.CraftsmanId,
+                type: "credit.deduct",
+                title: $"{request.Credits} coins were deducted from your account",
+                body: request.Reason ?? "Admin credit deduction",
+                link: "/dashboard?tab=credits",
+                alsoEmail: true,
+                ct: ct);
 
             return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt };
         }

@@ -155,4 +155,23 @@ public class FavoriteServiceTests
         // Assert
         result.Should().BeFalse();
     }
+
+    // 8 — Anti-bypass: favorites must NOT leak craftsman phone/WhatsApp.
+    [Fact]
+    public async Task GetFavoritesAsync_DoesNotExposePhoneNumbers()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman(phone: "+995591234567");
+        db.Users.AddRange(customer, craftsman);
+        db.Favorites.Add(new Favorite { Id = Guid.NewGuid(), UserId = customer.Id, CraftsmanId = craftsman.Id });
+        await db.SaveChangesAsync();
+        var sut = new FavoriteService(db);
+
+        var result = await sut.GetFavoritesAsync(customer.Id);
+
+        var dto = result.Should().ContainSingle().Subject;
+        dto.PhoneNumber.Should().BeEmpty("favorites must not leak phone numbers");
+        dto.WhatsAppLink.Should().BeEmpty("favorites must not leak WhatsApp links");
+    }
 }

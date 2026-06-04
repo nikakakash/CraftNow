@@ -16,16 +16,18 @@ public class CreditServiceTests
     private static CreditService CreateSut(
         CraftNow.API.Data.ApplicationDbContext db,
         IPaymentGateway? gateway = null,
+        INotificationService? notifications = null,
         bool freeStage = false)
     {
         gateway ??= new NoOpPaymentGateway();
+        notifications ??= TestDoubles.NoOpNotifications();
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Credits:FreeStage"] = freeStage.ToString()
             })
             .Build();
-        return new CreditService(db, gateway, NullLogger<CreditService>.Instance, config);
+        return new CreditService(db, gateway, notifications, NullLogger<CreditService>.Instance, config);
     }
 
     // ── Balance ──────────────────────────────────────────────────────────
@@ -513,6 +515,108 @@ public class CreditServiceTests
         var sut = CreateSut(db);
         var act = () => sut.AdminGrantCreditsAsync(Guid.NewGuid(),
             new AdminGrantCreditsRequest { CraftsmanId = craftsman.Id, Credits = 0, Reason = "Zero" });
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*positive*");
+    }
+
+    // ── Admin grant — notification ──────────────────────────────────────
+
+    [Fact]
+    public async Task AdminGrantCreditsAsync_NotifiesCraftsman()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 5 });
+        await db.SaveChangesAsync();
+
+        var notifMock = new Mock<INotificationService>();
+        notifMock.Setup(x => x.NotifyAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(),
+            It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CraftNow.API.Models.Entities.Notification());
+
+        var sut = CreateSut(db, notifications: notifMock.Object);
+        await sut.AdminGrantCreditsAsync(Guid.NewGuid(),
+            new AdminGrantCreditsRequest { CraftsmanId = craftsman.Id, Credits = 10, Reason = "Welcome bonus" });
+
+        notifMock.Verify(x => x.NotifyAsync(
+            craftsman.Id, "credit.grant", It.Is<string>(s => s.Contains("10")),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(),
+            true, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    // ── Admin deduct ────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AdminDeductCreditsAsync_DeductsAndNotifies()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 20 });
+        await db.SaveChangesAsync();
+
+        var notifMock = new Mock<INotificationService>();
+        notifMock.Setup(x => x.NotifyAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(),
+            It.IsAny<bool>(), It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CraftNow.API.Models.Entities.Notification());
+
+        var sut = CreateSut(db, notifications: notifMock.Object);
+        var result = await sut.AdminDeductCreditsAsync(Guid.NewGuid(),
+            new AdminDeductCreditsRequest { CraftsmanId = craftsman.Id, Credits = 7, Reason = "Penalty" });
+
+        result.Balance.Should().Be(13);
+
+        // Verify transaction was logged
+        db.CreditTransactions.Should().ContainSingle(t =>
+            t.CraftsmanId == craftsman.Id &&
+            t.Amount == -7 &&
+            t.Type == CreditTransactionType.AdminDeduct);
+
+        // Verify notification was sent
+        notifMock.Verify(x => x.NotifyAsync(
+            craftsman.Id, "credit.deduct", It.Is<string>(s => s.Contains("7")),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(),
+            true, It.IsAny<string?>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AdminDeductCreditsAsync_InsufficientBalance_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 3 });
+        await db.SaveChangesAsync();
+
+        var sut = CreateSut(db);
+        var act = () => sut.AdminDeductCreditsAsync(Guid.NewGuid(),
+            new AdminDeductCreditsRequest { CraftsmanId = craftsman.Id, Credits = 10 });
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*Cannot deduct*only has 3*");
+    }
+
+    [Fact]
+    public async Task AdminDeductCreditsAsync_ZeroCredits_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+
+        var sut = CreateSut(db);
+        var act = () => sut.AdminDeductCreditsAsync(Guid.NewGuid(),
+            new AdminDeductCreditsRequest { CraftsmanId = craftsman.Id, Credits = 0 });
 
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*positive*");

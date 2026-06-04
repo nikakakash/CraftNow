@@ -11,4 +11,6 @@ public enum CreditTransactionType
     OfferAccepted = 6,
     /// <summary>Free starting coins granted to a craftsman on registration.</summary>
     SignupGrant = 7,
+    /// <summary>Coins charged when a craftsman accepts a direct booking.</summary>
+    BookingAccepted = 8,
 }

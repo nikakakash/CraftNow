@@ -27,6 +27,13 @@ public interface ICreditService
     /// </summary>
     Task<int> ChargeOfferAcceptAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Charges <see cref="OfferAcceptCost"/> when a craftsman accepts a direct booking.
+    /// Same cost as offer acceptance — both represent "accepting a client's request."
+    /// Throws if the balance is insufficient. Returns the remaining balance.
+    /// </summary>
+    Task<int> ChargeBookingAcceptAsync(Guid craftsmanId, Guid bookingId, CancellationToken ct = default);
+
     Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default);
     Task<List<CreditTransactionDto>> GetTransactionsAsync(Guid craftsmanId, int page, int pageSize, CancellationToken ct = default);
     Task<PurchaseCreditsResponse> PurchaseCreditsAsync(Guid craftsmanId, PurchaseCreditsRequest request, CancellationToken ct = default);
@@ -37,4 +44,10 @@ public interface ICreditService
     int CalculateUnlockCost(decimal? budget);
     List<CreditPackInfoDto> GetAvailablePacks();
     Task<CreditBalanceDto> AdminGrantCreditsAsync(Guid adminId, AdminGrantCreditsRequest request, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deducts credits from a craftsman's balance. Admin-only. Validates the craftsman
+    /// has sufficient balance. Notifies the craftsman via in-app notification + email.
+    /// </summary>
+    Task<CreditBalanceDto> AdminDeductCreditsAsync(Guid adminId, AdminDeductCreditsRequest request, CancellationToken ct = default);
 }

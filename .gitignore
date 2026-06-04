@@ -54,7 +54,7 @@ src/CraftNow.API/logs/
 docs/superpowers/
 
 
-src/CraftNow.API/wwwroot/*
+src/CraftNow.API/wwwroot/
 
 # Leading slash anchors the pattern to the repo root — otherwise the plain
 # `cn/` would also match `src/web/src/components/cn/` (the editorial primitives

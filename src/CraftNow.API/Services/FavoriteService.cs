@@ -50,8 +50,6 @@ public class FavoriteService : IFavoriteService
             {
                 u.Id,
                 u.FullName,
-                u.PhoneNumber,
-                u.WhatsAppLink,
                 u.City,
                 u.Trades,
                 u.Bio,
@@ -79,8 +77,9 @@ public class FavoriteService : IFavoriteService
             {
                 Id = c.Id,
                 FullName = c.FullName,
-                PhoneNumber = c.PhoneNumber ?? "",
-                WhatsAppLink = c.WhatsAppLink,
+                // Anti-bypass: contact info hidden — mirrors CraftsmanService.MapToDto().
+                PhoneNumber = string.Empty,
+                WhatsAppLink = string.Empty,
                 City = c.City,
                 Trades = c.Trades,
                 Bio = c.Bio,

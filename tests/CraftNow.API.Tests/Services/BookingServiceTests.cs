@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Moq;
 using CraftNow.API.Models.DTOs.Booking;
 using CraftNow.API.Models.Enums;
 using CraftNow.API.Services;
@@ -17,7 +18,7 @@ public class BookingServiceTests
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -44,7 +45,7 @@ public class BookingServiceTests
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -70,7 +71,7 @@ public class BookingServiceTests
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -96,7 +97,7 @@ public class BookingServiceTests
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -122,7 +123,7 @@ public class BookingServiceTests
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var preferredDate = DateTime.UtcNow.AddDays(5);
         var request = new CreateBookingRequest
@@ -152,7 +153,7 @@ public class BookingServiceTests
         var craftsman = TestDataSeeder.CreateCraftsman(firstName: "Gio", lastName: "Beridze");
         db.Users.AddRange(customer, craftsman);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -183,7 +184,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingByIdAsync(booking.Id);
@@ -198,7 +199,7 @@ public class BookingServiceTests
     {
         // Arrange
         using var db = TestDbContextFactory.Create();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingByIdAsync(Guid.NewGuid());
@@ -220,7 +221,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingByIdAsync(booking.Id);
@@ -244,7 +245,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingByIdAsync(booking.Id);
@@ -267,7 +268,7 @@ public class BookingServiceTests
 
         db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id));
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingsForUserAsync(customer.Id);
@@ -288,7 +289,7 @@ public class BookingServiceTests
 
         db.Bookings.Add(TestDataSeeder.CreateBooking(customer.Id, craftsman.Id));
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingsForUserAsync(craftsman.Id);
@@ -315,7 +316,7 @@ public class BookingServiceTests
         // userA is referenced as craftsman (even if they are Customer role, the FK still works)
         db.Bookings.Add(TestDataSeeder.CreateBooking(craftsmanC.Id, userA.Id));
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingsForUserAsync(userA.Id);
@@ -332,7 +333,7 @@ public class BookingServiceTests
         var customer = TestDataSeeder.CreateCustomer();
         db.Users.Add(customer);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingsForUserAsync(customer.Id);
@@ -357,7 +358,7 @@ public class BookingServiceTests
         newer.CreatedAt = DateTime.UtcNow;
         db.Bookings.AddRange(older, newer);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.GetBookingsForUserAsync(customer.Id);
@@ -380,7 +381,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.UpdateBookingStatusAsync(booking.Id, craftsman.Id, BookingStatus.Accepted);
@@ -402,7 +403,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
         var beforeUpdate = DateTime.UtcNow;
 
         // Act
@@ -419,7 +420,7 @@ public class BookingServiceTests
     {
         // Arrange
         using var db = TestDbContextFactory.Create();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var act = () => sut.UpdateBookingStatusAsync(Guid.NewGuid(), Guid.NewGuid(), BookingStatus.Accepted);
@@ -443,7 +444,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var act = () => sut.UpdateBookingStatusAsync(booking.Id, otherCraftsman.Id, BookingStatus.Accepted);
@@ -469,7 +470,7 @@ public class BookingServiceTests
             customer.Id, craftsman.Id, status: BookingStatus.Accepted);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
         var result = await sut.UpdateBookingStatusAsync(booking.Id, craftsman.Id, BookingStatus.Completed);
@@ -494,7 +495,7 @@ public class BookingServiceTests
         var customer = TestDataSeeder.CreateCustomer();
         db.Users.Add(customer);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -521,7 +522,7 @@ public class BookingServiceTests
         var customerB = TestDataSeeder.CreateCustomer();
         db.Users.AddRange(customerA, customerB);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -546,7 +547,7 @@ public class BookingServiceTests
         var customer = TestDataSeeder.CreateCustomer();
         db.Users.Add(customer);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -573,7 +574,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var result = await sut.GetBookingByIdAsync(booking.Id, customer.Id);
 
@@ -593,7 +594,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var result = await sut.GetBookingByIdAsync(booking.Id, craftsman.Id);
 
@@ -614,7 +615,7 @@ public class BookingServiceTests
         var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
         db.Bookings.Add(booking);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var result = await sut.GetBookingByIdAsync(booking.Id, stranger.Id);
 
@@ -630,7 +631,7 @@ public class BookingServiceTests
         banned.IsBanned = true;
         db.Users.AddRange(customer, banned);
         await db.SaveChangesAsync();
-        var sut = new BookingService(db, TestDoubles.NoOpNotifications());
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         var request = new CreateBookingRequest
         {
@@ -643,5 +644,124 @@ public class BookingServiceTests
         var act = () => sut.CreateBookingAsync(customer.Id, request);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    // --- Phone number visibility by booking status ---
+
+    [Fact]
+    public async Task GetBookingsForUserAsync_PendingBooking_HidesPhoneNumbers()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Pending);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        var result = await sut.GetBookingsForUserAsync(customer.Id);
+
+        var dto = result.Items.Should().ContainSingle().Subject;
+        dto.CustomerPhone.Should().BeEmpty("phone hidden until accepted");
+        dto.CraftsmanPhone.Should().BeEmpty("phone hidden until accepted");
+        dto.CustomerWhatsApp.Should().BeEmpty();
+        dto.CraftsmanWhatsApp.Should().BeEmpty();
+        dto.ContactPhone.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetBookingsForUserAsync_AcceptedBooking_RevealsPhoneNumbers()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Accepted);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        var result = await sut.GetBookingsForUserAsync(customer.Id);
+
+        var dto = result.Items.Should().ContainSingle().Subject;
+        dto.CraftsmanPhone.Should().NotBeEmpty("phone revealed after acceptance");
+        dto.CustomerPhone.Should().NotBeEmpty("phone revealed after acceptance");
+    }
+
+    [Fact]
+    public async Task UpdateBookingStatusAsync_AcceptToComplete_KeepsPhonesVisible()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id, status: BookingStatus.Accepted);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        var result = await sut.UpdateBookingStatusAsync(booking.Id, craftsman.Id, BookingStatus.Completed);
+
+        result.CraftsmanPhone.Should().NotBeEmpty("phone stays visible after completion");
+        result.CustomerPhone.Should().NotBeEmpty("phone stays visible after completion");
+    }
+
+    // --- Credit charge on booking acceptance ---
+
+    [Fact]
+    public async Task UpdateBookingStatusAsync_Accept_CallsChargeBookingAccept()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        var creditsMock = new Mock<ICreditService>();
+        creditsMock.Setup(x => x.ChargeBookingAcceptAsync(craftsman.Id, booking.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(6);
+        var sut = new BookingService(db, creditsMock.Object, TestDoubles.NoOpNotifications());
+
+        await sut.UpdateBookingStatusAsync(booking.Id, craftsman.Id, BookingStatus.Accepted);
+
+        creditsMock.Verify(x => x.ChargeBookingAcceptAsync(craftsman.Id, booking.Id, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task UpdateBookingStatusAsync_InsufficientCoins_ThrowsAndStaysPending()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        var creditsMock = new Mock<ICreditService>();
+        creditsMock.Setup(x => x.ChargeBookingAcceptAsync(craftsman.Id, booking.Id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Insufficient coins. You need 4 coins but have 0."));
+        var sut = new BookingService(db, creditsMock.Object, TestDoubles.NoOpNotifications());
+
+        var act = () => sut.UpdateBookingStatusAsync(booking.Id, craftsman.Id, BookingStatus.Accepted);
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Insufficient coins*");
+
+        // Booking must remain Pending — the charge failed before status was set.
+        var dbBooking = await db.Bookings.FindAsync(booking.Id);
+        dbBooking!.Status.Should().Be(BookingStatus.Pending);
     }
 }

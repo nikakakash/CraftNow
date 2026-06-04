@@ -59,6 +59,8 @@ internal static class TestDoubles
             .ReturnsAsync(new CreditBalanceDto { Balance = 10 });
         mock.Setup(x => x.ChargeOfferAcceptAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(6);
+        mock.Setup(x => x.ChargeBookingAcceptAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(6);
         return mock.Object;
     }
 
@@ -83,7 +85,7 @@ internal static class TestDoubles
     /// coin balances / charges (offer-accept, signup grant) rather than mocked defaults.
     /// </summary>
     public static ICreditService RealCreditService(ApplicationDbContext db, IConfiguration? config = null) =>
-        new CreditService(db, new NoOpPaymentGateway(), NullLogger<CreditService>.Instance, config ?? TestConfig());
+        new CreditService(db, new NoOpPaymentGateway(), NoOpNotifications(), NullLogger<CreditService>.Instance, config ?? TestConfig());
 
     /// <summary>
     /// Geocoder that returns a fixed coord for any non-empty query. Makes distance /

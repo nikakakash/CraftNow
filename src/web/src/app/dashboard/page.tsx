@@ -7,7 +7,9 @@ import { useLanguage } from '@/lib/i18n';
 import { UserRole } from '@/lib/types';
 import { Kicker } from '@/components/editorial/Kicker';
 import { CustomerJobsTab } from '@/components/dashboard/CustomerJobsTab';
+import { CustomerBookingsTab } from '@/components/dashboard/CustomerBookingsTab';
 import { CraftsmanBidsTab } from '@/components/dashboard/CraftsmanBidsTab';
+import { CraftsmanOrdersTab } from '@/components/dashboard/CraftsmanOrdersTab';
 import { CraftsmanStatsSection } from '@/components/dashboard/CraftsmanStatsSection';
 import { CraftsmanCreditsTab } from '@/components/dashboard/CraftsmanCreditsTab';
 import { Spinner } from '@/components/ui/Spinner';
@@ -16,10 +18,8 @@ import { Spinner } from '@/components/ui/Spinner';
 // Valid tab keys per role. Used to validate a ?tab= query param before
 // trusting it — a bad or mismatched value falls back to the role's default.
 // ---------------------------------------------------------------------------
-// Direct-booking tabs ('bookings'/'orders') are hidden — the platform funnels
-// everything through the post-job → apply → offer flow.
-const CUSTOMER_TABS = ['jobs'] as const;
-const CRAFTSMAN_TABS = ['bids', 'credits'] as const;
+const CUSTOMER_TABS = ['jobs', 'bookings'] as const;
+const CRAFTSMAN_TABS = ['bids', 'orders', 'credits'] as const;
 
 // ---------------------------------------------------------------------------
 // Editorial Tab Bar
@@ -207,9 +207,11 @@ function DashboardContent() {
   const tabs: TabDef[] = isCustomer
     ? [
         { key: 'jobs', label: t('dashboard.customerJobs') },
+        { key: 'bookings', label: t('dashboard.customerBookings') },
       ]
     : [
         { key: 'bids', label: t('dashboard.craftsmanBids') },
+        { key: 'orders', label: t('dashboard.craftsmanOrders') },
         { key: 'credits', label: t('credits.balance') },
       ];
 
@@ -291,11 +293,17 @@ function DashboardContent() {
             {activeTab === 'jobs' && (
               <CustomerJobsTab highlightId={highlightId} />
             )}
+            {activeTab === 'bookings' && (
+              <CustomerBookingsTab highlightId={highlightId} />
+            )}
           </>
         ) : (
           <>
             {activeTab === 'bids' && (
               <CraftsmanBidsTab highlightId={highlightId} />
+            )}
+            {activeTab === 'orders' && (
+              <CraftsmanOrdersTab highlightId={highlightId} />
             )}
             {activeTab === 'credits' && <CraftsmanCreditsTab />}
           </>

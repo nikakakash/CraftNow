@@ -11,11 +11,13 @@ namespace CraftNow.API.Services;
 public class BookingService : IBookingService
 {
     private readonly ApplicationDbContext _db;
+    private readonly ICreditService _credits;
     private readonly INotificationService _notifications;
 
-    public BookingService(ApplicationDbContext db, INotificationService notifications)
+    public BookingService(ApplicationDbContext db, ICreditService credits, INotificationService notifications)
     {
         _db = db;
+        _credits = credits;
         _notifications = notifications;
     }
 
@@ -136,6 +138,11 @@ public class BookingService : IBookingService
             throw new InvalidOperationException(
                 $"Cannot transition booking from {booking.Status} to {status}.");
 
+        // Charge coins when a craftsman accepts — mirrors the offer-accept flow.
+        // Must happen before the status change so insufficient coins prevents the accept.
+        if (status == BookingStatus.Accepted)
+            await _credits.ChargeBookingAcceptAsync(craftsmanId, bookingId, ct);
+
         booking.Status = status;
         booking.UpdatedAt = DateTime.UtcNow;
 
@@ -170,24 +177,31 @@ public class BookingService : IBookingService
         return MapToDto(booking);
     }
 
-    private static BookingDto MapToDto(Booking b) => new()
+    // Anti-bypass: phone numbers are only revealed once the craftsman accepts.
+    // Pending/Rejected/Cancelled bookings hide contact info so a customer
+    // cannot create a booking just to harvest a craftsman's phone number.
+    private static BookingDto MapToDto(Booking b)
     {
-        Id = b.Id,
-        CustomerId = b.CustomerId,
-        CustomerName = b.Customer.FullName,
-        CustomerPhone = b.Customer.PhoneNumber ?? "",
-        CustomerWhatsApp = b.Customer.WhatsAppLink,
-        CraftsmanId = b.CraftsmanId,
-        CraftsmanName = b.Craftsman.FullName,
-        CraftsmanPhone = b.Craftsman.PhoneNumber ?? "",
-        CraftsmanWhatsApp = b.Craftsman.WhatsAppLink,
-        TradeType = b.TradeType,
-        Description = b.Description,
-        PreferredDate = b.PreferredDate,
-        Status = b.Status,
-        CreatedAt = b.CreatedAt,
-        Address = b.Address,
-        ContactPhone = b.ContactPhone,
-        ImageUrls = b.ImageUrls,
-    };
+        var revealContact = b.Status is BookingStatus.Accepted or BookingStatus.Completed;
+        return new BookingDto
+        {
+            Id = b.Id,
+            CustomerId = b.CustomerId,
+            CustomerName = b.Customer.FullName,
+            CustomerPhone = revealContact ? (b.Customer.PhoneNumber ?? "") : "",
+            CustomerWhatsApp = revealContact ? b.Customer.WhatsAppLink : "",
+            CraftsmanId = b.CraftsmanId,
+            CraftsmanName = b.Craftsman.FullName,
+            CraftsmanPhone = revealContact ? (b.Craftsman.PhoneNumber ?? "") : "",
+            CraftsmanWhatsApp = revealContact ? b.Craftsman.WhatsAppLink : "",
+            TradeType = b.TradeType,
+            Description = b.Description,
+            PreferredDate = b.PreferredDate,
+            Status = b.Status,
+            CreatedAt = b.CreatedAt,
+            Address = b.Address,
+            ContactPhone = revealContact ? b.ContactPhone : null,
+            ImageUrls = b.ImageUrls,
+        };
+    }
 }

@@ -384,6 +384,23 @@ public class AdminController : ControllerBase
         }
     }
 
+    [HttpPost("credits/deduct")]
+    public async Task<IActionResult> DeductCredits([FromBody] Models.DTOs.Credits.AdminDeductCreditsRequest request, CancellationToken ct)
+    {
+        var adminId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        try
+        {
+            var result = await _creditService.AdminDeductCreditsAsync(adminId, request, ct);
+            await AuditAsync("DeductCredits", "CreditBalance", request.CraftsmanId,
+                $"Deducted {request.Credits} credits. Reason: {request.Reason ?? "N/A"}");
+            return Ok(result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
     [HttpGet("credits")]
     public async Task<ActionResult<PaginatedResponse<AdminCreditBalanceDto>>> GetAllCreditBalances(
         [FromQuery] int page = 1,
