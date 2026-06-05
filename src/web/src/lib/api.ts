@@ -181,6 +181,13 @@ export const AUTH_EXPIRED_EVENT = "auth:expired";
  */
 export const AUTH_LOGOUT_EVENT = "auth:logout";
 
+/**
+ * Event dispatched after a successful token refresh. The new access token is
+ * already in localStorage; listeners (e.g. AuthProvider) should re-decode it
+ * so in-memory user state (verificationStatus, isVerified, etc.) stays current.
+ */
+export const AUTH_REFRESHED_EVENT = "auth:refreshed";
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 /**
@@ -248,6 +255,9 @@ export async function attemptRefresh(): Promise<string | null> {
         if (newAccess) localStorage.setItem("token", newAccess);
         if (body.refreshToken)
           localStorage.setItem("refreshToken", body.refreshToken);
+        // Notify AuthProvider so in-memory user state (verificationStatus,
+        // roles, etc.) is re-decoded from the fresh JWT claims.
+        if (newAccess) window.dispatchEvent(new Event(AUTH_REFRESHED_EVENT));
         return newAccess;
       } catch {
         // Network failure during refresh. Don't clear storage — the user may be

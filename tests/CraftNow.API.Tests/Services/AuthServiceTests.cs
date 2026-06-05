@@ -43,6 +43,7 @@ public class AuthServiceTests
             TestDoubles.NoOpEmail(),
             TestDoubles.NoOpGeocoder(),
             TestDoubles.NoOpCreditService(),
+            TestDoubles.NoOpNotifications(),
             Microsoft.Extensions.Logging.Abstractions.NullLogger<AuthService>.Instance);
     }
 
@@ -604,5 +605,75 @@ public class AuthServiceTests
         user.PhoneNumber.Should().Be(newPhone);
         user.UserName.Should().Be(newPhone);
         user.NormalizedUserName.Should().Be(newPhone.ToUpperInvariant());
+    }
+
+    // --- Verification Onboarding Tests ---
+
+    [Fact]
+    public async Task RegisterAsync_Craftsman_SetsVerificationStatusToPending()
+    {
+        // Arrange
+        SetupCreateAsyncSuccess();
+        ApplicationUser? capturedUser = null;
+        _userManagerMock
+            .Setup(x => x.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
+            .Callback<ApplicationUser, string>((user, _) =>
+            {
+                if (user.Id == Guid.Empty) user.Id = Guid.NewGuid();
+                capturedUser = user;
+            })
+            .ReturnsAsync(IdentityResult.Success);
+
+        var request = CreateRegisterRequest(role: UserRole.Craftsman, trades: [TradeType.Plumber]);
+
+        // Act
+        await _sut.RegisterAsync(request);
+
+        // Assert
+        capturedUser.Should().NotBeNull();
+        capturedUser!.VerificationStatus.Should().Be(VerificationStatus.Pending);
+        capturedUser.IsVerified.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task RegisterAsync_Customer_VerificationStatusIsNone()
+    {
+        // Arrange
+        SetupCreateAsyncSuccess();
+        ApplicationUser? capturedUser = null;
+        _userManagerMock
+            .Setup(x => x.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
+            .Callback<ApplicationUser, string>((user, _) =>
+            {
+                if (user.Id == Guid.Empty) user.Id = Guid.NewGuid();
+                capturedUser = user;
+            })
+            .ReturnsAsync(IdentityResult.Success);
+
+        var request = CreateRegisterRequest(role: UserRole.Customer);
+
+        // Act
+        await _sut.RegisterAsync(request);
+
+        // Assert
+        capturedUser.Should().NotBeNull();
+        capturedUser!.VerificationStatus.Should().Be(VerificationStatus.None);
+    }
+
+    [Fact]
+    public async Task RegisterAsync_Craftsman_JwtIncludesVerificationStatusClaim()
+    {
+        // Arrange
+        SetupCreateAsyncSuccess();
+        var request = CreateRegisterRequest(role: UserRole.Craftsman, trades: [TradeType.Plumber]);
+
+        // Act
+        var result = await _sut.RegisterAsync(request);
+
+        // Assert
+        var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
+        var jwt = handler.ReadJwtToken(result.AccessToken);
+        jwt.Claims.Should()
+            .Contain(c => c.Type == "verificationStatus" && c.Value == "Pending");
     }
 }

@@ -21,4 +21,5 @@ public class AdminUserDto
     public string? VerificationDocumentUrl { get; set; }
     public string VerificationStatus { get; set; } = "None";
     public string? VerificationDeniedReason { get; set; }
+    public List<string> PortfolioUrls { get; set; } = [];
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CraftNow.API.Infrastructure.Validation;
 using CraftNow.API.Models.Enums;
 
 namespace CraftNow.API.Models.DTOs.Auth;
@@ -35,8 +36,10 @@ public class RegisterRequest
     [MaxLength(1000)] public string? Bio { get; set; }
 
     [MaxLength(100)] public string? City { get; set; }
-    public string? ProfilePhotoUrl { get; set; }
+    [MaxLength(500), SafeUrl] public string? ProfilePhotoUrl { get; set; }
     [Range(0, 70)] public int? ExperienceYears { get; set; }
     /// <summary>Up to 20 short skill tags. Longer/extra entries are ignored server-side.</summary>
     public List<string>? Skills { get; set; }
+    /// <summary>Past work photos uploaded during registration. Capped at 20 server-side.</summary>
+    [MaxCount(20), SafeUrl] public List<string>? PortfolioUrls { get; set; }
 }

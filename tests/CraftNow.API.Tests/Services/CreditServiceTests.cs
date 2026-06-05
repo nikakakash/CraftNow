@@ -94,6 +94,25 @@ public class CreditServiceTests
     }
 
     [Fact]
+    public async Task GrantSignupCreditsAsync_GrantsEvenWhenZeroBalanceRowExists()
+    {
+        // Scenario: craftsman viewed the Credits tab while pending, which created
+        // a CreditBalance row with Balance=0 via GetOrCreateBalanceAsync. The
+        // signup grant must still add the 10 coins.
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 0 });
+        await db.SaveChangesAsync();
+        var sut = CreateSut(db);
+
+        var result = await sut.GrantSignupCreditsAsync(craftsman.Id);
+
+        result.Balance.Should().Be(10);
+        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(10);
+    }
+
+    [Fact]
     public async Task ChargeOfferAcceptAsync_DeductsCostAndUnlocksContact()
     {
         using var db = TestDbContextFactory.Create();

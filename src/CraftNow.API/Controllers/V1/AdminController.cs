@@ -33,6 +33,7 @@ public class AdminController : ControllerBase
     private readonly IMemoryCache _cache;
     private readonly IAuditLogger _audit;
     private readonly ICreditService _creditService;
+    private readonly INotificationService _notifications;
 
     public AdminController(
         ApplicationDbContext db,
@@ -43,7 +44,8 @@ public class AdminController : ControllerBase
         IRefreshTokenService refreshTokens,
         IMemoryCache cache,
         IAuditLogger audit,
-        ICreditService creditService)
+        ICreditService creditService,
+        INotificationService notifications)
     {
         _db = db;
         _userManager = userManager;
@@ -54,6 +56,7 @@ public class AdminController : ControllerBase
         _cache = cache;
         _audit = audit;
         _creditService = creditService;
+        _notifications = notifications;
     }
 
     // ===== READ-ONLY AGGREGATES =====
@@ -326,6 +329,34 @@ public class AdminController : ControllerBase
             user.VerificationDeniedReason = null;
             await _db.SaveChangesAsync(ct);
 
+            // Rotate the SecurityStamp so the craftsman's current JWT (which still
+            // contains verificationStatus=Pending) fails the ssv check on the next
+            // API call. The 401 triggers a transparent token refresh that picks up
+            // the new claims — the dashboard updates without a manual re-login.
+            await _userManager.UpdateSecurityStampAsync(user);
+            _cache.Remove($"user:stamp:{user.Id}");
+
+            // Grant the signup bonus now that the craftsman is verified.
+            // Idempotent — won't double-grant if called twice.
+            try { await _creditService.GrantSignupCreditsAsync(id, ct); }
+            catch (Exception ex)
+            {
+                // Log but don't fail the approval — the admin can manually grant later.
+                HttpContext.RequestServices.GetRequiredService<ILogger<AdminController>>()
+                    .LogError(ex, "Signup coin grant failed during verification approval for {UserId}", id);
+            }
+
+            // Notify the craftsman via both in-app (SignalR) and email.
+            await _notifications.NotifyAsync(
+                userId: id,
+                type: "verification.approved",
+                title: "Your profile has been verified!",
+                body: "Welcome to CraftNow! You've received 10 free coins as a signing bonus.",
+                link: "/dashboard",
+                alsoEmail: true,
+                emailSubject: "CraftNow — Your profile is verified!",
+                ct: ct);
+
             var approvalMsg = await _messageService.SendMessageAsync(adminId, id,
                 SystemMessages.VerificationApproved,
                 isSystem: true);
@@ -338,7 +369,23 @@ public class AdminController : ControllerBase
             user.VerificationDeniedReason = request.Reason;
             await _db.SaveChangesAsync(ct);
 
+            // Same stamp rotation as approval — forces the craftsman's JWT to refresh
+            // so the dashboard shows the Denied banner instead of stale Pending.
+            await _userManager.UpdateSecurityStampAsync(user);
+            _cache.Remove($"user:stamp:{user.Id}");
+
             var reason = !string.IsNullOrEmpty(request.Reason) ? request.Reason : "No reason provided";
+
+            await _notifications.NotifyAsync(
+                userId: id,
+                type: "verification.denied",
+                title: "Verification declined",
+                body: reason,
+                link: "/settings",
+                alsoEmail: true,
+                emailSubject: "CraftNow — Verification update",
+                ct: ct);
+
             var denialMsg = await _messageService.SendMessageAsync(adminId, id,
                 SystemMessages.VerificationDenied(reason),
                 isSystem: true);

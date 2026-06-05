@@ -41,6 +41,8 @@ public static class TestDataSeeder
             Trades = trades ?? [TradeType.Plumber],
             Bio = "Experienced craftsman",
             IsAvailable = true,
+            IsVerified = true,
+            VerificationStatus = VerificationStatus.Approved,
             NormalizedUserName = phone,
             SecurityStamp = Guid.NewGuid().ToString()
         };

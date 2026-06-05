@@ -20,6 +20,7 @@ export interface AdminUserDto {
   bookingsCount: number;
   jobsCount: number;
   reviewsCount: number;
+  portfolioUrls?: string[];
 }
 
 export interface AdminStatsDto {

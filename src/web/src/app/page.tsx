@@ -14,7 +14,7 @@ export default function Home() {
 
   const cards = [
     {
-      href: '/jobs',
+      href: '/auth/login?role=craftsman',
       icon: Hammer,
       kicker: t('cn.choose.craftsman.kicker'),
       title: t('cn.choose.craftsman.title'),

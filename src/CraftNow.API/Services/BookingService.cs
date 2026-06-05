@@ -38,7 +38,7 @@ public class BookingService : IBookingService
         if (craftsman.Role != UserRole.Craftsman)
             throw new InvalidOperationException("Target user is not a craftsman.");
 
-        if (craftsman.IsBanned || craftsman.IsDeleted)
+        if (craftsman.IsBanned || craftsman.IsDeleted || !craftsman.IsVerified)
             throw new InvalidOperationException("This craftsman is not accepting new bookings.");
 
         var booking = new Booking
@@ -130,6 +130,10 @@ public class BookingService : IBookingService
 
         if (booking.CraftsmanId != craftsmanId)
             throw new UnauthorizedAccessException("Only the assigned craftsman can update this booking.");
+
+        // Verification gate: unverified craftsmen cannot accept bookings.
+        if (status == BookingStatus.Accepted && !booking.Craftsman!.IsVerified)
+            throw new InvalidOperationException("Your profile must be verified before you can accept bookings.");
 
         // M10: reject illegal transitions (e.g. Completed → Pending). Single
         // source of truth in StateMachines; adding a new status semantic only

@@ -156,6 +156,8 @@ const ka: TranslationDict = {
       specialty: '\u10E1\u10DE\u10D4\u10EA\u10D8\u10D0\u10DA\u10DD\u10D1\u10D0',
       bioOptional: '\u10D1\u10D8\u10DD (\u10D0\u10E0\u10D0\u10E1\u10D0\u10D5\u10D0\u10DA\u10D3\u10D4\u10D1\u10E3\u10DA\u10DD)',
       bioPlaceholder: '\u10DB\u10DD\u10D9\u10DA\u10D4\u10D3 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10D2\u10D0\u10DB\u10DD\u10EA\u10D3\u10D8\u10DA\u10D4\u10D1\u10D8\u10E1 \u10E8\u10D4\u10E1\u10D0\u10EE\u10D4\u10D1...',
+      pastWork: '\u10E8\u10D4\u10E1\u10E0\u10E3\u10DA\u10D4\u10D1\u10E3\u10DA\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8 (\u10D0\u10E0\u10D0\u10E1\u10D0\u10D5\u10D0\u10DA\u10D3\u10D4\u10D1\u10E3\u10DA\u10DD)',
+      pastWorkDesc: '\u10D0\u10E2\u10D5\u10D8\u10E0\u10D7\u10D4\u10D7 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10E8\u10D4\u10E1\u10E0\u10E3\u10DA\u10D4\u10D1\u10E3\u10DA\u10D8 \u10DE\u10E0\u10DD\u10D4\u10E5\u10E2\u10D4\u10D1\u10D8\u10E1 \u10E4\u10DD\u10E2\u10DD\u10D4\u10D1\u10D8 \u2014 \u10D4\u10E1 \u10D0\u10D3\u10DB\u10D8\u10DC\u10E1 \u10D3\u10D0\u10D4\u10EE\u10DB\u10D0\u10E0\u10D4\u10D1\u10D0 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10E3\u10DC\u10D0\u10E0\u10D4\u10D1\u10D8\u10E1 \u10E1\u10EC\u10E0\u10D0\u10E4 \u10E8\u10D4\u10E4\u10D0\u10E1\u10D4\u10D1\u10D0\u10E8\u10D8.',
       submit: '\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D0\u10EA\u10D8\u10D0',
       hasAccount: '\u10E3\u10D9\u10D5\u10D4 \u10D2\u10D0\u10E5\u10D5\u10D7 \u10D0\u10DC\u10D2\u10D0\u10E0\u10D8\u10E8\u10D8?',
       registerFailed: '\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D0\u10EA\u10D8\u10D0 \u10D5\u10D4\u10E0 \u10DB\u10DD\u10EE\u10D4\u10E0\u10EE\u10D3\u10D0',
@@ -1025,6 +1027,7 @@ const ka: TranslationDict = {
       denyReason: '\u10E3\u10D0\u10E0\u10E7\u10DD\u10E4\u10D8\u10E1 \u10DB\u10D8\u10D6\u10D4\u10D6\u10D8',
       noVerifications: '\u10DB\u10DD\u10DA\u10DD\u10D3\u10D8\u10DC\u10E8\u10D8 \u10D5\u10D4\u10E0\u10D8\u10E4\u10D8\u10D9\u10D0\u10EA\u10D8\u10D4\u10D1\u10D8 \u10D0\u10E0 \u10D0\u10E0\u10D8\u10E1',
       viewDocument: '\u10D3\u10DD\u10D9\u10E3\u10DB\u10D4\u10DC\u10E2\u10D8\u10E1 \u10DC\u10D0\u10EE\u10D5\u10D0',
+      pastWork: '\u10E8\u10D4\u10E1\u10E0\u10E3\u10DA\u10D4\u10D1\u10E3\u10DA\u10D8 \u10E1\u10D0\u10DB\u10E3\u10E8\u10D0\u10DD\u10D4\u10D1\u10D8',
       id: 'ID',
       exportCsv: 'CSV \u10D4\u10E5\u10E1\u10DE\u10DD\u10E0\u10E2\u10D8',
       exporting: '\u10D4\u10E5\u10E1\u10DE\u10DD\u10E0\u10E2\u10D8...',
@@ -1187,6 +1190,16 @@ const ka: TranslationDict = {
       accept: 'მიღება',
       decline: 'უარყოფა',
       learnMore: 'კონფიდენციალურობა',
+    },
+
+    verification: {
+      pendingTitle: 'თქვენი პროფილი განხილვის პროცესშია',
+      pendingBody: 'ჩვენი გუნდი ამოწმებს თქვენს პროფილს. შეგატყობინებთ დამტკიცებისთანავე — ეს ჩვეულებრივ 24 საათზე ნაკლებ დროს მოითხოვს.',
+      deniedTitle: 'ვერიფიკაცია უარყოფილია',
+      deniedBody: 'თქვენი ვერიფიკაცია უარყოფილია. გთხოვთ, განაახლოთ პროფილის ინფორმაცია და სცადოთ ხელახლა პარამეტრებიდან.',
+      approvedTitle: 'პროფილი ვერიფიცირებულია!',
+      approvedBody: 'გილოცავთ! თქვენი პროფილი ვერიფიცირებულია. ახლა შეგიძლიათ სამუშაოებისა და შეკვეთების მიღება.',
+      tabEmpty: 'პროფილის ვერიფიკაციის შემდეგ შეძლებთ სამუშაოების დათვალიერებას და მიღებას.',
     },
 };
 

@@ -8,6 +8,7 @@ import { TRADE_KEYS } from '@/lib/constants';
 import { imageUrl } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
+import { X } from 'lucide-react';
 
 export default function AdminVerificationsPage() {
   const { t } = useLanguage();
@@ -16,6 +17,7 @@ export default function AdminVerificationsPage() {
   const [denyingId, setDenyingId] = useState<string | null>(null);
   const [denyReason, setDenyReason] = useState('');
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const fetchVerifications = async () => {
     setLoading(true);
@@ -78,6 +80,9 @@ export default function AdminVerificationsPage() {
                 <div className="flex-1 min-w-0">
                   <h3 className="text-stone-900 dark:text-stone-100 font-semibold">{user.fullName}</h3>
                   <p className="text-stone-500 dark:text-stone-400 text-sm">{user.phoneNumber}</p>
+                  {user.email && (
+                    <p className="text-stone-500 dark:text-stone-400 text-sm">{user.email}</p>
+                  )}
                   <div className="flex flex-wrap gap-1.5 mt-2">
                     {user.trades.map((trade) => (
                       <span
@@ -89,6 +94,37 @@ export default function AdminVerificationsPage() {
                     ))}
                   </div>
                 </div>
+
+                {/* Bio */}
+                {user.bio && (
+                  <div className="w-full">
+                    <p className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-1">{t('admin.bio')}</p>
+                    <p className="text-stone-700 dark:text-stone-300 text-sm leading-relaxed">{user.bio}</p>
+                  </div>
+                )}
+
+                {/* Past work photos */}
+                {user.portfolioUrls && user.portfolioUrls.length > 0 && (
+                  <div className="w-full">
+                    <p className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-2">{t('admin.pastWork')}</p>
+                    <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+                      {user.portfolioUrls.map((url, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => setLightboxUrl(imageUrl(url))}
+                          className="aspect-square rounded-lg overflow-hidden border border-stone-200 dark:border-stone-700 hover:opacity-80 transition-opacity cursor-zoom-in"
+                        >
+                          <img
+                            src={imageUrl(url)}
+                            alt={`${t('admin.pastWork')} ${i + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {/* Document link */}
                 {user.verificationDocumentUrl && (
@@ -148,6 +184,28 @@ export default function AdminVerificationsPage() {
               )}
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Lightbox overlay */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            className="absolute top-4 right-4 text-white/80 hover:text-white transition-colors z-10"
+          >
+            <X size={28} />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt={t('admin.pastWork')}
+            className="max-w-full max-h-[90vh] object-contain rounded-lg shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          />
         </div>
       )}
     </div>

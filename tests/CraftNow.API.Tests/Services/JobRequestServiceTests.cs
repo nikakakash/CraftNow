@@ -498,11 +498,14 @@ public class JobRequestServiceTests
     {
         // Arrange
         using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
         var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
         var request = new CreateBidRequest { Price = 200m, Message = "I can help" };
 
         // Act
-        var act = () => sut.CreateBidAsync(Guid.NewGuid(), Guid.NewGuid(), request);
+        var act = () => sut.CreateBidAsync(Guid.NewGuid(), craftsman.Id, request);
 
         // Assert
         await act.Should().ThrowAsync<KeyNotFoundException>()
@@ -876,5 +879,49 @@ public class JobRequestServiceTests
         dto.ImageUrls.Should().ContainSingle();  // photos shown
         dto.ContactPhone.Should().BeNull();      // contact hidden
         dto.CustomerName.Should().BeEmpty();     // identity hidden
+    }
+
+    // --- Verification gate (unverified craftsmen blocked) ---
+
+    [Fact]
+    public async Task CreateBidAsync_UnverifiedCraftsman_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = false;
+        craftsman.VerificationStatus = VerificationStatus.Pending;
+        db.Users.AddRange(customer, craftsman);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        db.JobRequests.Add(job);
+        await db.SaveChangesAsync();
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
+
+        var act = () => sut.CreateBidAsync(job.Id, craftsman.Id, new CreateBidRequest { Price = 100m, Message = "hi" });
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*verified*");
+    }
+
+    [Fact]
+    public async Task RespondToOfferAsync_UnverifiedCraftsman_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = false;
+        craftsman.VerificationStatus = VerificationStatus.Pending;
+        db.Users.AddRange(customer, craftsman);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        db.JobRequests.Add(job);
+        var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id, status: BidStatus.Offered);
+        db.Bids.Add(bid);
+        await db.SaveChangesAsync();
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.NoOpCreditService(), TestDoubles.TestConfig());
+
+        var act = () => sut.RespondToOfferAsync(job.Id, bid.Id, craftsman.Id, accept: true);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*verified*");
     }
 }

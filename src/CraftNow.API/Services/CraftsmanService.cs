@@ -25,7 +25,7 @@ public class CraftsmanService : ICraftsmanService
 
         var query = _db.Users
             .AsNoTracking()
-            .Where(u => u.Role == UserRole.Craftsman);
+            .Where(u => u.Role == UserRole.Craftsman && u.IsVerified);
 
         if (trade.HasValue)
         {
@@ -125,7 +125,7 @@ public class CraftsmanService : ICraftsmanService
     {
         var raw = await _db.Users
             .AsNoTracking()
-            .Where(u => u.Id == id && u.Role == UserRole.Craftsman)
+            .Where(u => u.Id == id && u.Role == UserRole.Craftsman && u.IsVerified)
             .Select(u => new CraftsmanProjection
             {
                 Id = u.Id,
@@ -169,7 +169,7 @@ public class CraftsmanService : ICraftsmanService
         var query = _db.Users
             .AsNoTracking()
             .Where(u => u.Role == UserRole.Craftsman)
-            .Where(u => !u.IsBanned && !u.IsDeleted)
+            .Where(u => !u.IsBanned && !u.IsDeleted && u.IsVerified)
             .Where(u =>
                 (u.MapPresenceMode == MapPresenceMode.Static && u.ServiceLatitude != null && u.ServiceLongitude != null)
                 ||
@@ -183,7 +183,7 @@ public class CraftsmanService : ICraftsmanService
             query = query.Where(u => u.TradeIds.Contains(tradeInt));
         }
 
-        if (verifiedOnly) query = query.Where(u => u.IsVerified);
+        // IsVerified is now always enforced in the base query above.
         if (availableOnly) query = query.Where(u => u.IsAvailable);
 
         // M7: same two-query pattern as GetCraftsmenAsync — fetch pin data first,

@@ -8,7 +8,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { api, attemptRefresh, AUTH_EXPIRED_EVENT, AUTH_LOGOUT_EVENT } from "./api";
+import { api, attemptRefresh, AUTH_EXPIRED_EVENT, AUTH_LOGOUT_EVENT, AUTH_REFRESHED_EVENT } from "./api";
 import { clearCachedPresenceMode } from "./craftsman-presence-cache";
 import { UserRole } from "./types";
 import type { LoginRequest, RegisterRequest } from "./types";
@@ -26,6 +26,8 @@ export interface AuthUser {
    * supply one. New signups always have a real value here.
    */
   email: string;
+  /** Verification status from JWT: "None", "Pending", "Approved", "Denied" */
+  verificationStatus?: string;
 }
 
 interface AuthContextType {
@@ -99,7 +101,9 @@ function decodeToken(token: string): AuthUser | null {
       role = Number(primaryRole) as UserRole;
     }
 
-    return { userId, fullName, role, isAdmin, email: emailClaim };
+    const verificationStatus = decoded["verificationStatus"] ?? undefined;
+
+    return { userId, fullName, role, isAdmin, email: emailClaim, verificationStatus };
   } catch {
     return null;
   }
@@ -176,6 +180,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired);
   }, [user]);
+
+  // When a background token refresh succeeds (e.g. ssv mismatch after an admin
+  // verification decision), re-decode the JWT so in-memory state picks up the
+  // new verificationStatus, isVerified, etc. without a manual page reload.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onRefreshed = () => {
+      const stored = localStorage.getItem("token");
+      if (!stored) return;
+      const decoded = decodeToken(stored);
+      if (decoded) {
+        const savedPhoto = localStorage.getItem("profilePhotoUrl");
+        if (savedPhoto) decoded.profilePhotoUrl = savedPhoto;
+        setToken(stored);
+        setUser(decoded);
+      }
+    };
+    window.addEventListener(AUTH_REFRESHED_EVENT, onRefreshed);
+    return () => window.removeEventListener(AUTH_REFRESHED_EVENT, onRefreshed);
+  }, []);
 
   const persistSession = (res: {
     accessToken?: string;

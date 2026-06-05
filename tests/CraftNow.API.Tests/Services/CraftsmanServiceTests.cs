@@ -315,4 +315,66 @@ public class CraftsmanServiceTests
         result.AverageRating.Should().Be(0);
         result.ReviewCount.Should().Be(0);
     }
+
+    // --- Verification Visibility Tests ---
+
+    [Fact]
+    public async Task GetCraftsmenAsync_ExcludesUnverifiedCraftsmen()
+    {
+        using var db = TestDbContextFactory.Create();
+        var verified = TestDataSeeder.CreateCraftsman(phone: "+995591000001");
+        var unverified = TestDataSeeder.CreateCraftsman(phone: "+995591000002");
+        unverified.IsVerified = false;
+        unverified.VerificationStatus = VerificationStatus.Pending;
+        db.Users.AddRange(verified, unverified);
+        await db.SaveChangesAsync();
+        var sut = new CraftsmanService(db);
+
+        var result = await sut.GetCraftsmenAsync();
+
+        result.Items.Should().ContainSingle();
+        result.Items[0].Id.Should().Be(verified.Id);
+    }
+
+    [Fact]
+    public async Task GetCraftsmanByIdAsync_UnverifiedCraftsman_ReturnsNull()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = false;
+        craftsman.VerificationStatus = VerificationStatus.Pending;
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+        var sut = new CraftsmanService(db);
+
+        var result = await sut.GetCraftsmanByIdAsync(craftsman.Id);
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetMapPinsAsync_ExcludesUnverifiedCraftsmen()
+    {
+        using var db = TestDbContextFactory.Create();
+        var verified = TestDataSeeder.CreateCraftsman(phone: "+995591000001");
+        verified.MapPresenceMode = MapPresenceMode.Static;
+        verified.ServiceLatitude = 41.7151;
+        verified.ServiceLongitude = 44.8271;
+
+        var unverified = TestDataSeeder.CreateCraftsman(phone: "+995591000002");
+        unverified.IsVerified = false;
+        unverified.VerificationStatus = VerificationStatus.Pending;
+        unverified.MapPresenceMode = MapPresenceMode.Static;
+        unverified.ServiceLatitude = 41.7;
+        unverified.ServiceLongitude = 44.8;
+
+        db.Users.AddRange(verified, unverified);
+        await db.SaveChangesAsync();
+        var sut = new CraftsmanService(db);
+
+        var result = await sut.GetMapPinsAsync();
+
+        result.Should().ContainSingle();
+        result[0].Id.Should().Be(verified.Id);
+    }
 }
