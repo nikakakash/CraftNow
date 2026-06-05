@@ -147,6 +147,8 @@ const en: TranslationDict = {
       specialty: 'Specialty',
       bioOptional: 'Bio (optional)',
       bioPlaceholder: 'Briefly describe your experience...',
+      pastWork: 'Past Work (optional)',
+      pastWorkDesc: 'Upload photos of your completed projects — helps admins verify your skills faster.',
       submit: 'Register',
       hasAccount: 'Already have an account?',
       registerFailed: 'Registration failed',
@@ -1002,6 +1004,7 @@ const en: TranslationDict = {
       denyReason: 'Denial reason',
       noVerifications: 'No pending verifications',
       viewDocument: 'View Document',
+      pastWork: 'Past Work',
       id: 'ID',
       exportCsv: 'Export CSV',
       exporting: 'Exporting...',
@@ -1167,6 +1170,16 @@ const en: TranslationDict = {
       accept: 'Accept',
       decline: 'Decline',
       learnMore: 'Privacy policy',
+    },
+
+    verification: {
+      pendingTitle: 'Your profile is under review',
+      pendingBody: 'Our team is reviewing your profile. We\'ll notify you as soon as it\'s approved — this usually takes less than 24 hours.',
+      deniedTitle: 'Verification declined',
+      deniedBody: 'Your verification was declined. Please update your profile information and try again from Settings.',
+      approvedTitle: 'Profile verified!',
+      approvedBody: 'Congratulations! Your profile has been verified. You can now accept jobs and bookings.',
+      tabEmpty: 'You\'ll be able to browse and accept jobs once your profile is verified.',
     },
 };
 

@@ -28,6 +28,7 @@ export interface RegisterRequest {
   role: UserRole;
   trades?: TradeType[];
   bio?: string;
+  portfolioUrls?: string[];
 }
 
 export interface UpdateProfileRequest {

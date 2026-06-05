@@ -216,6 +216,13 @@ public class JobRequestService : IJobRequestService
 
     public async Task<JobRequestDto> CreateBidAsync(Guid jobRequestId, Guid craftsmanId, CreateBidRequest request, CancellationToken ct = default)
     {
+        // Verification gate: unverified craftsmen cannot bid on jobs.
+        var craftsman = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == craftsmanId, ct)
+            ?? throw new KeyNotFoundException("Craftsman not found.");
+        if (!craftsman.IsVerified)
+            throw new InvalidOperationException("Your profile must be verified before you can bid on jobs.");
+
         // Applying is FREE in the offer model — no credit gate. Coins are charged
         // only when the craftsman later accepts an offer the client sends them.
         var jobRequest = await _db.JobRequests.FindAsync(new object[] { jobRequestId }, ct)
@@ -338,6 +345,13 @@ public class JobRequestService : IJobRequestService
     /// </summary>
     public async Task<JobRequestDto> RespondToOfferAsync(Guid jobRequestId, Guid bidId, Guid craftsmanId, bool accept, CancellationToken ct = default)
     {
+        // Verification gate: unverified craftsmen cannot accept offers.
+        var craftsman = await _db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == craftsmanId, ct)
+            ?? throw new KeyNotFoundException("Craftsman not found.");
+        if (!craftsman.IsVerified)
+            throw new InvalidOperationException("Your profile must be verified before you can accept offers.");
+
         var jobRequest = await _db.JobRequests
             .Include(j => j.Bids)
             .FirstOrDefaultAsync(j => j.Id == jobRequestId, ct)

@@ -80,4 +80,49 @@ public class RegisterRequestValidationTests
         results.Should()
             .Contain(r => r.MemberNames.Contains(nameof(RegisterRequest.Email)));
     }
+
+    // ── SafeUrl boundary tests (security hardening) ──────────────────────
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:text/html,<script>alert(1)</script>")]
+    [InlineData("vbscript:MsgBox(1)")]
+    [InlineData("//evil.com/payload.jpg")]
+    public void RegisterRequest_WithMaliciousPortfolioUrl_IsInvalid(string maliciousUrl)
+    {
+        var request = Valid();
+        request.Role = UserRole.Craftsman;
+        request.PortfolioUrls = [maliciousUrl];
+
+        var results = Validate(request);
+
+        results.Should()
+            .Contain(r => r.MemberNames.Contains(nameof(RegisterRequest.PortfolioUrls)));
+    }
+
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("data:image/svg+xml,<svg onload=alert(1)>")]
+    public void RegisterRequest_WithMaliciousProfilePhotoUrl_IsInvalid(string maliciousUrl)
+    {
+        var request = Valid();
+        request.ProfilePhotoUrl = maliciousUrl;
+
+        var results = Validate(request);
+
+        results.Should()
+            .Contain(r => r.MemberNames.Contains(nameof(RegisterRequest.ProfilePhotoUrl)));
+    }
+
+    [Fact]
+    public void RegisterRequest_WithSafePortfolioUrls_IsValid()
+    {
+        var request = Valid();
+        request.Role = UserRole.Craftsman;
+        request.PortfolioUrls = ["/uploads/portfolio/abc.jpg", "https://cdn.example.com/photo.jpg"];
+
+        var results = Validate(request);
+
+        results.Should().BeEmpty();
+    }
 }

@@ -764,4 +764,54 @@ public class BookingServiceTests
         var dbBooking = await db.Bookings.FindAsync(booking.Id);
         dbBooking!.Status.Should().Be(BookingStatus.Pending);
     }
+
+    // --- Verification gate ---
+
+    [Fact]
+    public async Task CreateBookingAsync_UnverifiedCraftsman_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var unverified = TestDataSeeder.CreateCraftsman();
+        unverified.IsVerified = false;
+        unverified.VerificationStatus = VerificationStatus.Pending;
+        db.Users.AddRange(customer, unverified);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        var request = new CreateBookingRequest
+        {
+            CraftsmanId = unverified.Id,
+            TradeType = TradeType.Plumber,
+            Description = "Fix sink",
+            PreferredDate = DateTime.UtcNow.AddDays(1),
+        };
+
+        var act = () => sut.CreateBookingAsync(customer.Id, request);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*not accepting new bookings*");
+    }
+
+    [Fact]
+    public async Task UpdateBookingStatusAsync_UnverifiedCraftsman_CannotAccept()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        craftsman.IsVerified = false;
+        craftsman.VerificationStatus = VerificationStatus.Pending;
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        var act = () => sut.UpdateBookingStatusAsync(booking.Id, craftsman.Id, BookingStatus.Accepted);
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("*verified*");
+    }
 }

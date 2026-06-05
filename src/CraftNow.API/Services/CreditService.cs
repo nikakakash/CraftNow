@@ -75,27 +75,36 @@ public class CreditService : ICreditService
     /// <inheritdoc />
     public async Task<CreditBalanceDto> GrantSignupCreditsAsync(Guid craftsmanId, CancellationToken ct = default)
     {
-        // Idempotent: a balance row already existing means the craftsman was
-        // already granted (or has transacted) — never top up a second time.
-        var existing = await _db.CreditBalances.FirstOrDefaultAsync(b => b.CraftsmanId == craftsmanId, ct);
-        if (existing is not null)
+        // Idempotent: check for an existing SignupGrant *transaction* rather than
+        // a CreditBalance row — GetOrCreateBalanceAsync can create a zero-balance
+        // row before the admin approves (e.g. if the craftsman views the Credits
+        // tab while pending), which would cause the old row-existence check to
+        // silently skip the grant.
+        var alreadyGranted = await _db.CreditTransactions
+            .AnyAsync(t => t.CraftsmanId == craftsmanId && t.Type == CreditTransactionType.SignupGrant, ct);
+        if (alreadyGranted)
+        {
+            var existing = await GetOrCreateBalanceAsync(craftsmanId, ct);
             return new CreditBalanceDto { Balance = existing.Balance, UpdatedAt = existing.UpdatedAt, FreeStage = _freeStage };
+        }
 
         var grant = _initialGrant;
-        var balance = new CreditBalance { CraftsmanId = craftsmanId, Balance = grant, UpdatedAt = DateTime.UtcNow };
-        _db.CreditBalances.Add(balance);
+        var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+        balance.Balance += grant;
+        balance.UpdatedAt = DateTime.UtcNow;
+
         _db.CreditTransactions.Add(new CreditTransaction
         {
             CraftsmanId = craftsmanId,
             Amount = grant,
-            BalanceAfter = grant,
+            BalanceAfter = balance.Balance,
             Type = CreditTransactionType.SignupGrant,
             Description = $"Welcome bonus: {grant} free coins",
         });
         await _db.SaveChangesAsync(ct);
 
         _logger.LogInformation("Granted {Grant} signup coins to craftsman {CraftsmanId}.", grant, craftsmanId);
-        return new CreditBalanceDto { Balance = grant, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage };
+        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage };
     }
 
     // ── Offer accept: charge + unlock contact ────────────────────────────

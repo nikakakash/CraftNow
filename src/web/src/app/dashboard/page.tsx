@@ -13,6 +13,7 @@ import { CraftsmanOrdersTab } from '@/components/dashboard/CraftsmanOrdersTab';
 import { CraftsmanStatsSection } from '@/components/dashboard/CraftsmanStatsSection';
 import { CraftsmanCreditsTab } from '@/components/dashboard/CraftsmanCreditsTab';
 import { Spinner } from '@/components/ui/Spinner';
+import { Clock, XCircle } from 'lucide-react';
 
 // ---------------------------------------------------------------------------
 // Valid tab keys per role. Used to validate a ?tab= query param before
@@ -153,6 +154,56 @@ function QuickActionBanner() {
 }
 
 // ---------------------------------------------------------------------------
+// Verification banner for unverified craftsmen
+// ---------------------------------------------------------------------------
+function VerificationBanner({ status, t }: { status: string; t: (key: string) => string }) {
+  const isPending = status === 'Pending';
+  const isDenied = status === 'Denied';
+
+  if (!isPending && !isDenied) return null;
+
+  const Icon = isPending ? Clock : XCircle;
+  const bg = isPending ? 'rgba(245, 158, 11, 0.08)' : 'rgba(239, 68, 68, 0.08)';
+  const borderColor = isPending ? 'rgba(245, 158, 11, 0.3)' : 'rgba(239, 68, 68, 0.3)';
+  const iconColor = isPending ? 'var(--accent)' : '#ef4444';
+
+  return (
+    <section className="max-w-6xl mx-auto px-6 md:px-8 pt-8">
+      <div
+        style={{
+          padding: 'clamp(20px, 3vw, 28px) clamp(16px, 3vw, 32px)',
+          borderRadius: 12,
+          border: `1.5px solid ${borderColor}`,
+          background: bg,
+          display: 'flex',
+          alignItems: 'flex-start',
+          gap: 16,
+        }}
+      >
+        <Icon size={24} style={{ color: iconColor, flexShrink: 0, marginTop: 2 }} />
+        <div>
+          <h3
+            className="serif"
+            style={{
+              fontSize: 'clamp(18px, 2.5vw, 24px)',
+              letterSpacing: '-0.01em',
+              margin: 0,
+              marginBottom: 6,
+              color: 'var(--ink)',
+            }}
+          >
+            {isPending ? t('verification.pendingTitle') : t('verification.deniedTitle')}
+          </h3>
+          <p style={{ color: 'var(--muted)', margin: 0, lineHeight: 1.6, fontSize: 14 }}>
+            {isPending ? t('verification.pendingBody') : t('verification.deniedBody')}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Main dashboard content
 // ---------------------------------------------------------------------------
 function DashboardContent() {
@@ -203,6 +254,8 @@ function DashboardContent() {
 
   const isCustomer = user.role === UserRole.Customer;
   const isCraftsman = !isCustomer;
+  const isVerified = user.verificationStatus === 'Approved' || !isCraftsman;
+  const verificationStatus = user.verificationStatus ?? 'None';
 
   const tabs: TabDef[] = isCustomer
     ? [
@@ -264,8 +317,13 @@ function DashboardContent() {
         </h1>
       </section>
 
-      {/* ── Stats (craftsman only) ───────────────────────────────── */}
-      {isCraftsman && (
+      {/* ── Verification banner (unverified craftsmen) ────────────── */}
+      {isCraftsman && !isVerified && (
+        <VerificationBanner status={verificationStatus} t={t} />
+      )}
+
+      {/* ── Stats (craftsman only, verified) ──────────────────────── */}
+      {isCraftsman && isVerified && (
         <section className="max-w-6xl mx-auto px-6 md:px-8 pt-8 pb-4">
           <CraftsmanStatsSection />
         </section>

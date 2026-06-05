@@ -24,6 +24,7 @@ public class AuthService : IAuthService
     private readonly IEmailSender _email;
     private readonly IGeocoder _geocoder;
     private readonly ICreditService _credits;
+    private readonly INotificationService _notifications;
     private readonly ILogger<AuthService> _logger;
 
     /// <summary>
@@ -46,6 +47,7 @@ public class AuthService : IAuthService
         IEmailSender email,
         IGeocoder geocoder,
         ICreditService credits,
+        INotificationService notifications,
         ILogger<AuthService> logger)
     {
         _db = db;
@@ -56,6 +58,7 @@ public class AuthService : IAuthService
         _logger = logger;
         _geocoder = geocoder;
         _credits = credits;
+        _notifications = notifications;
     }
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, string? ip = null, string? userAgent = null, CancellationToken ct = default)
@@ -88,6 +91,12 @@ public class AuthService : IAuthService
             ProfilePhotoUrl = isCraftsman ? request.ProfilePhotoUrl : null,
             ExperienceYears = isCraftsman ? request.ExperienceYears : null,
             Skills = isCraftsman ? (request.Skills ?? []).Where(s => !string.IsNullOrWhiteSpace(s)).Take(20).ToList() : [],
+            PortfolioUrls = isCraftsman ? (request.PortfolioUrls ?? []).Take(20).ToList() : [],
+            // New craftsmen start in Pending verification — invisible to customers
+            // until an admin approves them via /admin/verifications. Signup credits
+            // are granted on approval, not here, so the craftsman has incentive to
+            // complete their profile while waiting.
+            VerificationStatus = isCraftsman ? VerificationStatus.Pending : VerificationStatus.None,
         };
 
         var result = await _userManager.CreateAsync(user, request.Password);
@@ -99,13 +108,21 @@ public class AuthService : IAuthService
 
         await _userManager.AddToRoleAsync(user, request.Role.ToString());
 
-        // New craftsmen start with a free coin balance so they can accept their
-        // first offer without buying coins. Idempotent + best-effort: a grant
-        // hiccup must not fail an otherwise-successful registration.
+        // Notify new craftsmen that their profile is under review. Credits are
+        // granted later when an admin approves the verification — not at signup.
         if (isCraftsman)
         {
-            try { await _credits.GrantSignupCreditsAsync(user.Id, ct); }
-            catch (Exception ex) { _logger.LogError(ex, "Signup coin grant failed for craftsman {UserId}", user.Id); }
+            try
+            {
+                await _notifications.NotifyAsync(
+                    userId: user.Id,
+                    type: "verification.pending",
+                    title: "Your profile is under review",
+                    body: "We'll notify you once an admin has reviewed and approved your profile.",
+                    link: "/dashboard",
+                    ct: ct);
+            }
+            catch (Exception ex) { _logger.LogError(ex, "Pending-verification notification failed for {UserId}", user.Id); }
         }
 
         return await BuildAuthResponseAsync(user, ip, userAgent, ct);
@@ -456,6 +473,7 @@ public class AuthService : IAuthService
             // window from up to 60 min to "until the next request."
             new("ssv", user.SecurityStamp ?? ""),
             new("isVerified", user.IsVerified ? "true" : "false"),
+            new("verificationStatus", user.VerificationStatus.ToString()),
             new("trades", string.Join(",", user.Trades.Select(t => (int)t)))
         };
 

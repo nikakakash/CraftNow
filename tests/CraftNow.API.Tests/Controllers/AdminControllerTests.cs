@@ -52,7 +52,8 @@ public class AdminControllerTests
             new Microsoft.Extensions.Caching.Memory.MemoryCache(
                 new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
             Mock.Of<IAuditLogger>(),
-            TestDoubles.NoOpCreditService());
+            TestDoubles.NoOpCreditService(),
+            TestDoubles.NoOpNotifications());
     }
 
     // ===== STATS =====

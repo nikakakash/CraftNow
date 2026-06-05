@@ -577,5 +577,6 @@ internal static class AdminUserMapper
         VerificationDocumentUrl = u.VerificationDocumentUrl,
         VerificationStatus = u.VerificationStatus.ToString(),
         VerificationDeniedReason = u.VerificationDeniedReason,
+        PortfolioUrls = u.PortfolioUrls,
     };
 }

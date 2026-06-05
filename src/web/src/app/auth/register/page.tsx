@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
@@ -10,9 +10,12 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { UserRole, TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
+import { api } from '@/lib/api';
+import { Upload, X } from 'lucide-react';
 
-export default function RegisterPage() {
+function RegisterContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { register } = useAuth();
   const { t } = useLanguage();
 
@@ -22,7 +25,10 @@ export default function RegisterPage() {
     icon: TRADE_ICONS[trade],
   }));
 
-  const [role, setRole] = useState<UserRole>(UserRole.Customer);
+  const preselect = searchParams.get('role');
+  const [role, setRole] = useState<UserRole>(
+    preselect === 'craftsman' ? UserRole.Craftsman : UserRole.Customer,
+  );
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
@@ -30,6 +36,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [trades, setTrades] = useState<TradeType[]>([]);
   const [bio, setBio] = useState('');
+  const [portfolioFiles, setPortfolioFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -87,6 +94,22 @@ export default function RegisterPage() {
         trades: role === UserRole.Craftsman ? trades : undefined,
         bio: role === UserRole.Craftsman && bio ? bio : undefined,
       });
+
+      // Upload portfolio photos AFTER registration (now authenticated).
+      // Best-effort: a failed upload shouldn't block the registration.
+      if (role === UserRole.Craftsman && portfolioFiles.length > 0) {
+        try {
+          const urls = await Promise.all(
+            portfolioFiles.map(f => api.files.upload(f, 'portfolio')),
+          );
+          if (urls.length > 0) {
+            await api.auth.updateProfile({ portfolioUrls: urls });
+          }
+        } catch {
+          // Swallow — craftsman can re-upload from settings later.
+        }
+      }
+
       router.push('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : t('register.registerFailed'));
@@ -189,7 +212,7 @@ export default function RegisterPage() {
           <div
             className={`overflow-hidden transition-all duration-500 ${
               role === UserRole.Craftsman
-                ? 'max-h-96 opacity-100'
+                ? 'max-h-[800px] opacity-100'
                 : 'max-h-0 opacity-0'
             }`}
           >
@@ -230,6 +253,55 @@ export default function RegisterPage() {
                   className="w-full px-4 py-2.5 bg-white dark:bg-stone-800 border-[1.5px] border-stone-300 dark:border-stone-700 rounded-lg text-stone-900 dark:text-stone-100 placeholder-stone-400 dark:placeholder:text-stone-500 text-sm focus:outline-none focus:border-amber-500 focus:ring-[3px] focus:ring-amber-500/15 transition-all resize-none"
                 />
               </div>
+              {/* Past work photos — files collected locally, uploaded after registration */}
+              <div>
+                <label className="block text-sm font-medium text-stone-700 dark:text-stone-300 mb-1">
+                  {t('register.pastWork')}
+                </label>
+                <p className="text-xs text-stone-400 dark:text-stone-500 mb-2">
+                  {t('register.pastWorkDesc')}
+                </p>
+                {portfolioFiles.length > 0 && (
+                  <div className="grid grid-cols-3 gap-2 mb-2">
+                    {portfolioFiles.map((file, i) => (
+                      <div key={`${file.name}-${i}`} className="relative group aspect-square rounded-lg overflow-hidden border border-stone-200 dark:border-stone-700">
+                        <img
+                          src={URL.createObjectURL(file)}
+                          alt={`${t('register.pastWork')} ${i + 1}`}
+                          className="w-full h-full object-cover"
+                          onLoad={(e) => URL.revokeObjectURL((e.target as HTMLImageElement).src)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setPortfolioFiles(prev => prev.filter((_, idx) => idx !== i))}
+                          className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {portfolioFiles.length < 5 && (
+                  <label
+                    className="flex items-center justify-center gap-2 px-4 py-3 border-[1.5px] border-dashed border-stone-300 dark:border-stone-700 rounded-lg cursor-pointer text-sm text-stone-500 dark:text-stone-400 hover:border-amber-500/50 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                  >
+                    <Upload size={16} />
+                    {t('register.pastWork')}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []).filter(f => f.type.startsWith('image/'));
+                        setPortfolioFiles(prev => [...prev, ...files].slice(0, 5));
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
           </div>
 
@@ -246,5 +318,13 @@ export default function RegisterPage() {
         </p>
       </GlassCard>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen" />}>
+      <RegisterContent />
+    </Suspense>
   );
 }
