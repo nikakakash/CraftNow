@@ -14,7 +14,8 @@ export default function Home() {
 
   const cards = [
     {
-      href: '/auth/login?role=craftsman',
+      // Craftsmen browse open jobs first; login is only required when they act (apply).
+      href: '/jobs',
       icon: Hammer,
       kicker: t('cn.choose.craftsman.kicker'),
       title: t('cn.choose.craftsman.title'),

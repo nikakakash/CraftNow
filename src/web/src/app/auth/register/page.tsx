@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { UserRole, TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import { api } from '@/lib/api';
+import { safeRedirect } from '@/lib/utils';
 import { Upload, X } from 'lucide-react';
 
 function RegisterContent() {
@@ -110,7 +111,8 @@ function RegisterContent() {
         }
       }
 
-      router.push('/');
+      // Return the new user to where they came from (e.g. /jobs), else home.
+      router.push(safeRedirect(searchParams.get('redirect'), '/'));
     } catch (err) {
       setError(err instanceof Error ? err.message : t('register.registerFailed'));
     } finally {
