@@ -42,28 +42,6 @@ public class Payment
     public DateTime? RefundedAt { get; set; }
 }
 
-public enum PayoutStatus { Pending = 1, Approved = 2, Paid = 3, Rejected = 4 }
-
-public class PayoutRequest
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid CraftsmanId { get; set; }
-    public ApplicationUser? Craftsman { get; set; }
-
-    public decimal Amount { get; set; }
-    public string Currency { get; set; } = "GEL";
-
-    /// <summary>Masked IBAN / bank account reference — never store full PAN.</summary>
-    public string? BankAccount { get; set; }
-
-    public string? Notes { get; set; }
-
-    public PayoutStatus Status { get; set; } = PayoutStatus.Pending;
-
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? ProcessedAt { get; set; }
-}
-
 public enum RefundStatus { Pending = 1, Approved = 2, Completed = 3, Rejected = 4 }
 
 public class RefundRequest

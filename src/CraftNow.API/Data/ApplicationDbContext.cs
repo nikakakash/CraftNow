@@ -21,8 +21,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     public DbSet<AdminAction> AdminActions => Set<AdminAction>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Payment> Payments => Set<Payment>();
-    public DbSet<PayoutRequest> PayoutRequests => Set<PayoutRequest>();
-    public DbSet<RefundRequest> RefundRequests => Set<RefundRequest>();
+public DbSet<RefundRequest> RefundRequests => Set<RefundRequest>();
     public DbSet<CraftsmanAvailability> CraftsmanAvailabilities => Set<CraftsmanAvailability>();
     public DbSet<CraftsmanTimeOff> CraftsmanTimeOffs => Set<CraftsmanTimeOff>();
     public DbSet<Quote> Quotes => Set<Quote>();
@@ -323,22 +322,6 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
             e.HasIndex(p => p.BookingId);
             e.HasIndex(p => new { p.Provider, p.ExternalId });
             e.HasIndex(p => p.Status);
-        });
-
-        builder.Entity<PayoutRequest>(e =>
-        {
-            e.HasKey(p => p.Id);
-            e.Property(p => p.Amount).HasColumnType("decimal(18,2)");
-            e.Property(p => p.Currency).HasMaxLength(3);
-            e.Property(p => p.BankAccount).HasMaxLength(64);
-            e.Property(p => p.Notes).HasMaxLength(1000);
-
-            e.HasOne(p => p.Craftsman)
-                .WithMany()
-                .HasForeignKey(p => p.CraftsmanId)
-                .OnDelete(DeleteBehavior.Cascade);
-
-            e.HasIndex(p => new { p.CraftsmanId, p.Status });
         });
 
         builder.Entity<RefundRequest>(e =>

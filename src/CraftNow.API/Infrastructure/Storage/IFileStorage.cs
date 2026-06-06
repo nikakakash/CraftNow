@@ -3,9 +3,8 @@ namespace CraftNow.API.Infrastructure.Storage;
 /// <summary>
 /// File-storage abstraction. Implementations must be safe to call from any controller/service.
 ///
-/// Two implementations ship with the app:
-///   * <see cref="LocalFileStorage"/> — writes to wwwroot/uploads, returns a URL relative to the current Request host. Default.
-///   * <see cref="AzureBlobFileStorage"/> — writes to an Azure Blob container. Stub; drop in BlobServiceClient + config.
+/// Default implementation:
+///   * <see cref="LocalFileStorage"/> — writes to wwwroot/uploads, returns a URL relative to the current Request host.
 /// </summary>
 public interface IFileStorage
 {
