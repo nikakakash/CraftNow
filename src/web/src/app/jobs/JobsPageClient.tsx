@@ -326,7 +326,8 @@ function JobsContent() {
                                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
                                 {selectedJob.address}
                               </p>
-                              <AddressMap address={selectedJob.address} />
+                              {/* Precise map only after the deal — pre-deal we show the district text only. */}
+                              {selectedJob.isUnlocked && <AddressMap address={selectedJob.address} />}
                             </div>
                           )}
                         </div>
@@ -382,17 +383,25 @@ function JobsContent() {
                         <BidForm jobId={selectedJob.id} onSuccess={handleBidSuccess} />
                       )}
 
-                      {/* Not logged in prompt */}
+                      {/* Not logged in → gate the action (apply) behind login/register,
+                          returning here afterwards so they can continue with this job. */}
                       {!user && (
-                        <div className="text-center py-4">
-                          <p className="text-sm mb-3" style={{ opacity: 0.55 }}>
+                        <div className="text-center py-4 flex flex-col items-center gap-3">
+                          <p className="text-sm" style={{ opacity: 0.55 }}>
                             {t('jobs.loginForBids')}
                           </p>
-                          <Link href="/auth/login">
-                            <Button variant="secondary" size="sm">
-                              {t('nav.login')}
-                            </Button>
-                          </Link>
+                          <div className="flex items-center gap-2">
+                            <Link href={`/auth/login?role=craftsman&redirect=/jobs`}>
+                              <Button variant="secondary" size="sm">
+                                {t('nav.login')}
+                              </Button>
+                            </Link>
+                            <Link href={`/auth/register?role=craftsman&redirect=/jobs`}>
+                              <Button variant="primary" size="sm">
+                                {t('nav.register')}
+                              </Button>
+                            </Link>
+                          </div>
                         </div>
                       )}
                     </GlassCard>
