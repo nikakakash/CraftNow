@@ -307,6 +307,22 @@ body.lang-ka .serif i {
   transform: none;
 }
 
+/* Georgian job-card title — Georgian glyphs are ~30% wider than Latin,
+   so we shrink the title only when the page is in ka locale. */
+body.lang-ka .job-row-title {
+  font-size: 20px !important;
+  line-height: 1.2 !important;
+}
+body.lang-ka .job-row-title:hover {
+  font-size: 22px !important;
+}
+
+/* Hero landing-page card hover */
+.cn-choose-card:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(245, 158, 11, 0.5) !important;
+}
+
 /* Page-enter animation on route change */
 .page { animation: pageFade 0.4s cubic-bezier(.2, .6, .2, 1); }
 

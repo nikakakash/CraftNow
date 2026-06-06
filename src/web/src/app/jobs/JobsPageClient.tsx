@@ -550,7 +550,7 @@ function EditorialJobCard({
       {/* ── Main content ── */}
       <div className="flex flex-col justify-center min-w-0" style={{ padding: '22px 28px' }}>
         {/* Trade + status + sub-category + time */}
-        <div className="flex items-center gap-2.5 mb-2.5">
+        <div className="flex items-center gap-2.5 mb-2.5 min-w-0 overflow-hidden">
           <div
             className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
             style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
@@ -576,7 +576,7 @@ function EditorialJobCard({
             </span>
           )}
           {job.subCategory && (
-            <span className="text-[11px]" style={{ opacity: 0.5 }}>· {job.subCategory}</span>
+            <span className="text-[11px] truncate" style={{ opacity: 0.5 }}>· {job.subCategory}</span>
           )}
           <span className="font-mono text-[10px] tracking-[0.06em] opacity-50 ml-auto whitespace-nowrap">
             {timeAgo(job.createdAt, locale)}
@@ -585,7 +585,7 @@ function EditorialJobCard({
 
         {/* Title — editorial hover effect */}
         <h3
-          className="serif font-normal m-0 transition-all duration-300 truncate"
+          className="serif font-normal m-0 transition-all duration-300 truncate max-w-full job-row-title"
           style={{
             fontSize: hover ? 28 : 25,
             lineHeight: 1.1,
@@ -598,16 +598,16 @@ function EditorialJobCard({
         </h3>
 
         {/* Meta: customer + district */}
-        <div className="flex items-center gap-3 mt-2.5 text-xs" style={{ opacity: 0.6 }}>
-          {job.customerName && <span>{job.customerName}</span>}
-          {job.customerName && job.address && <span style={{ opacity: 0.4 }}>·</span>}
+        <div className="flex items-center gap-3 mt-2.5 text-xs min-w-0 overflow-hidden" style={{ opacity: 0.6 }}>
+          {job.customerName && <span className="shrink-0">{job.customerName}</span>}
+          {job.customerName && job.address && <span className="shrink-0" style={{ opacity: 0.4 }}>·</span>}
           {job.address && (
-            <span className="font-mono text-[10px] tracking-[0.06em] uppercase">
+            <span className="font-mono text-[10px] tracking-[0.06em] uppercase truncate">
               📍 {job.address}
             </span>
           )}
           {job.distanceKm != null && (
-            <span className="text-xs font-medium" style={{ color: '#2FB673' }}>
+            <span className="text-xs font-medium shrink-0" style={{ color: '#2FB673' }}>
               {job.distanceKm.toFixed(1)} {t('jobs.kmAway')}
             </span>
           )}

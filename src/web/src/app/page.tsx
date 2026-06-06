@@ -41,10 +41,32 @@ export default function Home() {
         alignItems: 'center',
         justifyContent: 'center',
         padding: '4rem 1.5rem',
-        background: 'var(--paper)',
+        position: 'relative',
+        overflow: 'hidden',
       }}
     >
-      <div style={{ maxWidth: 1100, width: '100%', textAlign: 'center' }}>
+      {/* Hero background image */}
+      <div
+        aria-hidden
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: 'url(/hero-bg.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      />
+      {/* Dark overlay for text legibility */}
+      <div
+        aria-hidden
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'linear-gradient(to bottom, rgba(28, 25, 23, 0.72), rgba(28, 25, 23, 0.85))',
+        }}
+      />
+      <div style={{ maxWidth: 1100, width: '100%', textAlign: 'center', position: 'relative', zIndex: 1 }}>
         <p
           className="font-mono"
           style={{
@@ -63,7 +85,7 @@ export default function Home() {
             fontSize: 'clamp(2rem, 5vw, 3.5rem)',
             lineHeight: 1.05,
             letterSpacing: '-0.02em',
-            color: 'var(--ink)',
+            color: '#fff',
             marginBottom: '3rem',
           }}
         >
@@ -94,12 +116,14 @@ export default function Home() {
                   textAlign: 'left',
                   gap: '0.75rem',
                   padding: '2.25rem',
-                  border: '1.5px solid var(--ink)',
-                  borderRadius: 4,
-                  background: 'var(--paper)',
-                  color: 'var(--ink)',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  borderRadius: 12,
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  backdropFilter: 'blur(12px)',
+                  WebkitBackdropFilter: 'blur(12px)',
+                  color: '#fff',
                   textDecoration: 'none',
-                  transition: 'background 0.2s ease, color 0.2s ease',
+                  transition: 'background 0.2s ease, border-color 0.2s ease',
                 }}
               >
                 <Icon size={28} strokeWidth={1.5} />
@@ -109,7 +133,7 @@ export default function Home() {
                     fontSize: '0.65rem',
                     letterSpacing: '0.16em',
                     textTransform: 'uppercase',
-                    color: 'var(--muted)',
+                    color: 'rgba(255, 255, 255, 0.5)',
                   }}
                 >
                   {c.kicker}
@@ -120,7 +144,7 @@ export default function Home() {
                 >
                   {c.title}
                 </span>
-                <span style={{ color: 'var(--muted)', lineHeight: 1.5 }}>{c.blurb}</span>
+                <span style={{ color: 'rgba(255, 255, 255, 0.65)', lineHeight: 1.5 }}>{c.blurb}</span>
                 <span
                   style={{
                     marginTop: '0.75rem',
@@ -137,8 +161,8 @@ export default function Home() {
           })}
         </div>
 
-        <p style={{ marginTop: '2.5rem', color: 'var(--muted)', fontSize: '0.9rem' }}>
-          <Link href="/discover" style={{ color: 'var(--muted)', textDecoration: 'underline' }}>
+        <p style={{ marginTop: '2.5rem', color: 'rgba(255, 255, 255, 0.45)', fontSize: '0.9rem' }}>
+          <Link href="/discover" style={{ color: 'rgba(255, 255, 255, 0.45)', textDecoration: 'underline' }}>
             {t('cn.choose.learnMore')}
           </Link>
         </p>

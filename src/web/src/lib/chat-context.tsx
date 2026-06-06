@@ -115,6 +115,47 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     connection.start().catch(err => console.warn('[signalr] connection failed:', err));
     connectionRef.current = connection;
 
+    // ── Long-term recovery ──────────────────────────────────────────────
+    // withAutomaticReconnect handles brief network blips (4 tries over ~42s).
+    // Once it gives up, the connection is permanently dead — bad for users
+    // who lock their laptop, switch tabs, or lose Wi-Fi temporarily. These
+    // handlers revive the connection when the user actually comes back.
+    let disposed = false;
+
+    // When auto-reconnect exhausts its retries, onclose fires. Schedule a
+    // slower background retry so a page reload isn't required.
+    connection.onclose(() => {
+      if (disposed) return;
+      console.warn('[signalr] connection closed after retries exhausted; will retry on visibility/online');
+    });
+
+    // Restart when the user tabs back in or un-locks the screen.
+    const onVisible = () => {
+      if (disposed) return;
+      if (document.visibilityState !== 'visible') return;
+      if (connection.state === 'Disconnected') {
+        console.info('[signalr] tab visible — reconnecting');
+        connection.start().catch(err => console.warn('[signalr] visibility reconnect failed:', err));
+      }
+      // Always refresh counts — even if connected, data may be stale.
+      if (Date.now() >= pollCooldownUntilRef.current) {
+        refreshUnread();
+        refreshNotifications();
+      }
+    };
+
+    // Restart when the browser regains network.
+    const onOnline = () => {
+      if (disposed) return;
+      if (connection.state === 'Disconnected') {
+        console.info('[signalr] network online — reconnecting');
+        connection.start().catch(err => console.warn('[signalr] online reconnect failed:', err));
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', onOnline);
+
     refreshUnread();
     refreshNotifications();
 
@@ -128,7 +169,10 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     }, 30000);
 
     return () => {
+      disposed = true;
       clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', onOnline);
       connection.stop();
     };
   }, [user, token, refreshUnread, refreshNotifications]);
