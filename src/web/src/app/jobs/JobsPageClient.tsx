@@ -18,10 +18,9 @@ import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { ImageLightbox } from '@/components/ui/ImageLightbox';
-import { CreditPurchaseModal } from '@/components/credits/CreditPurchaseModal';
 import { Kicker } from '@/components/editorial/Kicker';
 import { TradeIcon } from '@/components/ui/TradeIcon';
-import { Lock, Coins } from 'lucide-react';
+import { Lock } from 'lucide-react';
 
 function JobsContent() {
   const searchParams = useSearchParams();
@@ -44,11 +43,6 @@ function JobsContent() {
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<'newest' | 'nearest'>('newest');
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number } | null>(null);
-
-  // Coin balance (display only — applying is free in the offer model).
-  const [creditBalance, setCreditBalance] = useState<number>(0);
-  const [freeStage, setFreeStage] = useState(false);
-  const [showPurchaseModal, setShowPurchaseModal] = useState(false);
 
   const hasMore = jobs.length < totalCount;
   const isCraftsman = user?.role === UserRole.Craftsman;
@@ -84,15 +78,6 @@ function JobsContent() {
     setPage(1);
     fetchJobs(1);
   }, [fetchJobs]);
-
-  // Fetch credit balance for craftsmen
-  useEffect(() => {
-    if (!isCraftsman) return;
-    api.credits.balance().then((b) => {
-      setCreditBalance(b.balance);
-      setFreeStage(!!b.freeStage);
-    }).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
-  }, [isCraftsman]);
 
   const handleLoadMore = () => {
     const next = page + 1;
@@ -206,23 +191,6 @@ function JobsContent() {
             <TradeFilter selected={selectedTrade} onSelect={setSelectedTrade} />
           </div>
           <div className="flex items-center gap-4 shrink-0">
-            {/* Credit balance chip for craftsmen (hidden during free stage) */}
-            {isCraftsman && !freeStage && (
-              <button
-                onClick={() => setShowPurchaseModal(true)}
-                className="flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)]"
-                style={{
-                  border: '1px solid var(--accent)',
-                  color: 'var(--accent)',
-                  background: 'transparent',
-                }}
-                title={t('credits.buy')}
-              >
-                <Coins className="w-3.5 h-3.5" />
-                <span>{creditBalance}</span>
-              </button>
-            )}
-
             <div className="flex items-center gap-2.5">
               <span className="font-mono text-[10px] tracking-[0.08em] uppercase opacity-55">
                 {t('jobs.sortBy')}
@@ -447,12 +415,6 @@ function JobsContent() {
           onNavigate={(i) => setLightbox((prev) => prev ? { ...prev, index: i } : null)}
         />
       )}
-
-      {/* Coin purchase modal */}
-      <CreditPurchaseModal
-        isOpen={showPurchaseModal}
-        onClose={() => setShowPurchaseModal(false)}
-      />
     </div>
   );
 }
