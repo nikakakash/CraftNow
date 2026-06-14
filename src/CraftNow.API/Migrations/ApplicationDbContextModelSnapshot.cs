@@ -18,7 +18,7 @@ namespace CraftNow.API.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.16")
+                .HasAnnotation("ProductVersion", "9.0.17")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -825,47 +825,6 @@ namespace CraftNow.API.Migrations
                     b.ToTable("Payments");
                 });
 
-            modelBuilder.Entity("CraftNow.API.Models.Entities.PayoutRequest", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("Amount")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("BankAccount")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<Guid>("CraftsmanId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<string>("Currency")
-                        .IsRequired()
-                        .HasMaxLength(3)
-                        .HasColumnType("character varying(3)");
-
-                    b.Property<string>("Notes")
-                        .HasMaxLength(1000)
-                        .HasColumnType("character varying(1000)");
-
-                    b.Property<DateTime?>("ProcessedAt")
-                        .HasColumnType("timestamp without time zone");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CraftsmanId", "Status");
-
-                    b.ToTable("PayoutRequests");
-                });
-
             modelBuilder.Entity("CraftNow.API.Models.Entities.Quote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1469,17 +1428,6 @@ namespace CraftNow.API.Migrations
                         .IsRequired();
 
                     b.Navigation("Booking");
-                });
-
-            modelBuilder.Entity("CraftNow.API.Models.Entities.PayoutRequest", b =>
-                {
-                    b.HasOne("CraftNow.API.Models.Entities.ApplicationUser", "Craftsman")
-                        .WithMany()
-                        .HasForeignKey("CraftsmanId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Craftsman");
                 });
 
             modelBuilder.Entity("CraftNow.API.Models.Entities.Quote", b =>
