@@ -13,11 +13,11 @@ const nextConfig: NextConfig = {
 
     const csp = [
       `default-src 'self'`,
-      `script-src 'self'${isDev ? " 'unsafe-eval' 'unsafe-inline'" : ""}`,
+      `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://static.cloudflareinsights.com`,
       `style-src 'self' 'unsafe-inline'`,
       `img-src 'self' ${apiOrigin} https://*.craftnow.ge https://images.unsplash.com https://*.tile.openstreetmap.org https://unpkg.com data: blob:`,
       `font-src 'self'`,
-      `connect-src 'self' ${apiOrigin} ${wsOrigin}`,
+      `connect-src 'self' ${apiOrigin} ${wsOrigin} https://static.cloudflareinsights.com`,
       `frame-src https://maps.google.com https://www.google.com`,
       `object-src 'none'`,
       `base-uri 'self'`,
