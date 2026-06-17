@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
       `default-src 'self'`,
       `script-src 'self'${isDev ? " 'unsafe-eval' 'unsafe-inline'" : ""}`,
       `style-src 'self' 'unsafe-inline'`,
-      `img-src 'self' ${apiOrigin} https://images.unsplash.com https://*.tile.openstreetmap.org https://unpkg.com data: blob:`,
+      `img-src 'self' ${apiOrigin} https://*.craftnow.ge https://images.unsplash.com https://*.tile.openstreetmap.org https://unpkg.com data: blob:`,
       `font-src 'self'`,
       `connect-src 'self' ${apiOrigin} ${wsOrigin}`,
       `frame-src https://maps.google.com https://www.google.com`,
@@ -58,9 +58,10 @@ const nextConfig: NextConfig = {
         pathname: "/uploads/**",
       },
       {
+        // R2 (cdn.craftnow.ge) serves uploads at {folder}/{guid}.ext — not under /uploads.
         protocol: "https",
         hostname: "*.craftnow.ge",
-        pathname: "/uploads/**",
+        pathname: "/**",
       },
       {
         protocol: "https",
