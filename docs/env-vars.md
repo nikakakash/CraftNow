@@ -107,10 +107,23 @@ Allowed headers: Authorization, Content-Type, Accept, X-Requested-With, X-Signal
 
 | Env Var | Config Key | Required | Default | Description |
 |---------|-----------|----------|---------|-------------|
-| `FileStorage__Provider` | `FileStorage:Provider` | No | `Local` | `Local` (writes to `wwwroot/uploads/`) or `AzureBlob` |
-| `FileStorage__AzureBlob__ConnectionString` | `FileStorage:AzureBlob:ConnectionString` | If AzureBlob | *(none)* | Azure Storage connection string |
-| `FileStorage__AzureBlob__ContainerName` | `FileStorage:AzureBlob:ContainerName` | If AzureBlob | `craftnow-uploads` | Blob container name |
-| `FileStorage__AzureBlob__PublicBaseUrl` | `FileStorage:AzureBlob:PublicBaseUrl` | If AzureBlob | *(none)* | Public URL prefix for uploaded files |
+| `FileStorage__Provider` | `FileStorage:Provider` | No | `Local` | `Local` (writes to `wwwroot/uploads/`) or `R2` (Cloudflare R2, S3-compatible). Use `R2` in production |
+| `FileStorage__R2__AccountId` | `FileStorage:R2:AccountId` | If R2 | *(in appsettings.json)* | Cloudflare account id (hex string from the dashboard URL) |
+| `FileStorage__R2__Bucket` | `FileStorage:R2:Bucket` | If R2 | `craftnow-uploads` | R2 bucket name |
+| `FileStorage__R2__PublicBaseUrl` | `FileStorage:R2:PublicBaseUrl` | If R2 | *(in appsettings.json)* | Public URL prefix files are served from — the R2 custom domain (`https://cdn.craftnow.ge`) or the bucket's r2.dev URL |
+| `FileStorage__R2__AccessKeyId` | `FileStorage:R2:AccessKeyId` | If R2 | *(none)* | **Secret.** R2 API token Access Key ID |
+| `FileStorage__R2__SecretAccessKey` | `FileStorage:R2:SecretAccessKey` | If R2 | *(none)* | **Secret.** R2 API token Secret Access Key |
+
+The non-secret R2 values (AccountId, Bucket, PublicBaseUrl) ship in `appsettings.json`,
+so for production you typically only need `FileStorage__Provider=R2` plus the two secret keys.
+
+**R2 checksum compatibility:** recent AWS SDK versions attach CRC checksums that R2
+rejects with a 400. Set these two env vars in production to keep uploads working:
+
+```env
+AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+```
 
 When using `Local` provider with Docker, mount a volume to persist uploads across
 container restarts: `-v /data/craftnow/uploads:/app/wwwroot/uploads`
@@ -180,7 +193,8 @@ entirely, omit `Admin__InitialPassword` — the seeder will log a message and ex
 | `Email__Smtp__Password` | SMTP credentials |
 | `Payments__BogIPay__ClientSecret` | Payment gateway credentials |
 | `Payments__TbcPay__ApiKey` | Payment gateway credentials |
-| `FileStorage__AzureBlob__ConnectionString` | Azure Storage credentials |
+| `FileStorage__R2__AccessKeyId` | R2 API token — write access to your bucket |
+| `FileStorage__R2__SecretAccessKey` | R2 API token secret |
 
 ### Safe to commit (non-secret)
 
@@ -191,6 +205,7 @@ entirely, omit `Admin__InitialPassword` — the seeder will log a message and ex
 | `Cors__AllowedOrigins__*` | Public domain names |
 | `Email__FromAddress`, `Email__FromName` | Public sender info |
 | `Email__Smtp__Host`, `Email__Smtp__Port` | Public SMTP endpoint info |
+| `FileStorage__R2__AccountId`, `FileStorage__R2__Bucket`, `FileStorage__R2__PublicBaseUrl` | Non-secret bucket coordinates / public URL |
 | `NEXT_PUBLIC_*` | Embedded in client JS — public by definition |
 
 ---
