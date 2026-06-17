@@ -1,0 +1,32 @@
+# .dockerignore — applies to the API image build (build context = repo root,
+# per src/CraftNow.API/Dockerfile which does `COPY . .`).
+#
+# The web app builds from its own context (src/web), so excluding it here only
+# slims the API image; it does NOT affect the frontend build.
+
+# Frontend — not part of the API image
+src/web/
+
+# Tests — not needed to publish the API
+tests/
+
+# Build artifacts (the image restores/builds fresh inside the container)
+**/bin/
+**/obj/
+**/node_modules/
+
+# Local env / secret files — never bake these into an image
+.env
+.env.*
+**/appsettings.Development.json
+**/appsettings.Local.json
+
+# Tooling, VCS, docs, ops — irrelevant to the runtime image
+.git/
+.github/
+.claude/
+.superpowers/
+docs/
+deploy/
+docker-compose*.yml
+*.md
