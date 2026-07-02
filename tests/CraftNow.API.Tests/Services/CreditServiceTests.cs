@@ -390,6 +390,75 @@ public class CreditServiceTests
         balance.Balance.Should().Be(5); // NOT 10 — no double-grant
     }
 
+    // ── Purchase receipt email ───────────────────────────────────────────
+
+    [Fact]
+    public async Task HandleWebhook_SendsReceiptEmail_WhenPaid()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = craftsman.Id,
+            Pack = CreditPackType.Standard,
+            CreditsGranted = 45,
+            AmountGel = 55m,
+            ExternalPaymentId = "flitt-paid-1",
+            Status = CreditPurchaseStatus.Pending,
+        };
+        db.CreditPurchases.Add(purchase);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 0 });
+        await db.SaveChangesAsync();
+
+        var notifMock = new Mock<INotificationService>();
+        notifMock.Setup(x => x.NotifyAsync(
+            It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<object?>(), It.IsAny<bool>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CraftNow.API.Models.Entities.Notification());
+
+        var sut = CreateSut(db, notifications: notifMock.Object);
+        await sut.HandleCreditPurchaseWebhookAsync("flitt-paid-1", "success");
+
+        // Receipt email: type credit.purchase, alsoEmail=true, Georgian subject + coins in text body.
+        notifMock.Verify(x => x.NotifyAsync(
+            craftsman.Id, "credit.purchase", It.IsAny<string>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<object?>(), true,
+            It.Is<string?>(s => s != null && s.Contains("დადასტურდა")),
+            It.Is<string?>(h => h != null && h.Contains("45 მონეტა")),
+            It.Is<string?>(t => t != null && t.Contains("45 მონეტა")),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleWebhook_DoesNotSendReceiptEmail_WhenFailed()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = craftsman.Id,
+            Pack = CreditPackType.Standard,
+            CreditsGranted = 45,
+            AmountGel = 55m,
+            ExternalPaymentId = "flitt-failed-1",
+            Status = CreditPurchaseStatus.Pending,
+        };
+        db.CreditPurchases.Add(purchase);
+        await db.SaveChangesAsync();
+
+        var notifMock = new Mock<INotificationService>();
+        var sut = CreateSut(db, notifications: notifMock.Object);
+        await sut.HandleCreditPurchaseWebhookAsync("flitt-failed-1", "failed");
+
+        notifMock.Verify(x => x.NotifyAsync(
+            It.IsAny<Guid>(), "credit.purchase", It.IsAny<string>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<object?>(), It.IsAny<bool>(), It.IsAny<string?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     // ── Reconcile on return ──────────────────────────────────────────────
 
     [Fact]

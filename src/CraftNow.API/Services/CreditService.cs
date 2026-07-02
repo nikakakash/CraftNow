@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using CraftNow.API.Data;
 using CraftNow.API.Infrastructure.Payments;
 using CraftNow.API.Models;
@@ -326,6 +327,7 @@ public class CreditService : ICreditService
         var normalizedStatus = status.ToLowerInvariant();
         if (normalizedStatus is "success" or "paid" or "captured")
         {
+            var newBalance = 0;
             var useTransaction = _db.Database.IsRelational();
             var tx = useTransaction
                 ? await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
@@ -338,6 +340,7 @@ public class CreditService : ICreditService
                 var balance = await GetOrCreateBalanceAsync(purchase.CraftsmanId, ct);
                 balance.Balance += purchase.CreditsGranted;
                 balance.UpdatedAt = DateTime.UtcNow;
+                newBalance = balance.Balance;
 
                 _db.CreditTransactions.Add(new CreditTransaction
                 {
@@ -360,6 +363,10 @@ public class CreditService : ICreditService
             {
                 if (tx is not null) await tx.DisposeAsync();
             }
+
+            // Receipt email (best-effort — NotifyAsync swallows email errors). Sent once
+            // because the Pending→Paid transition above only runs on the first webhook.
+            await SendPurchaseReceiptAsync(purchase, newBalance, ct);
         }
         else if (normalizedStatus is "error" or "failed")
         {
@@ -686,6 +693,99 @@ public class CreditService : ICreditService
         {
             if (tx is not null) await tx.DisposeAsync();
         }
+    }
+
+    // ── Purchase receipt email ───────────────────────────────────────────
+
+    /// <summary>Sends the Georgian "payment confirmed" receipt (in-app + email) after a paid purchase.</summary>
+    private async Task SendPurchaseReceiptAsync(CreditPurchase purchase, int newBalance, CancellationToken ct)
+    {
+        const string support = "craftnowteam@gmail.com";
+        const string subject = "CraftNow — გადახდა დადასტურდა";
+
+        var name = await _db.Users
+            .Where(u => u.Id == purchase.CraftsmanId)
+            .Select(u => u.FullName)
+            .FirstOrDefaultAsync(ct) ?? "";
+
+        var packName = LocalizePack(purchase.Pack);
+        var credits = purchase.CreditsGranted;
+        var amount = purchase.AmountGel.ToString("0.##", CultureInfo.InvariantCulture);
+        var orderRef = purchase.Id.ToString("N")[..8].ToUpperInvariant();
+        // Tbilisi is UTC+4 (no DST) — show the receipt time in local time.
+        var date = (purchase.PaidAt ?? DateTime.UtcNow).AddHours(4)
+            .ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        var text =
+            $"გამარჯობა, {name}!\n\n" +
+            "თქვენი გადახდა წარმატებით განხორციელდა და მონეტები უკვე დაემატა თქვენს ბალანსს.\n\n" +
+            "ქვითარი\n" +
+            "──────────────────────────\n" +
+            $"პაკეტი:              {packName}\n" +
+            $"დამატებული მონეტები:  {credits} მონეტა\n" +
+            $"გადახდილი თანხა:      {amount} ₾\n" +
+            $"მიმდინარე ბალანსი:    {newBalance} მონეტა\n" +
+            $"ტრანზაქციის ნომერი:   {orderRef}\n" +
+            $"თარიღი:              {date}\n" +
+            "──────────────────────────\n\n" +
+            "მადლობა, რომ სარგებლობთ CraftNow-ით. მონეტების გამოყენება შეგიძლიათ ახალი შეკვეთების მისაღებად.\n\n" +
+            $"კითხვების შემთხვევაში დაგვიკავშირდით: {support}\n\n" +
+            "პატივისცემით,\nCraftNow-ის გუნდი";
+
+        var html = BuildReceiptHtml(name, packName, credits, amount, newBalance, orderRef, date, support);
+
+        await _notifications.NotifyAsync(
+            userId: purchase.CraftsmanId,
+            type: "credit.purchase",
+            title: "გადახდა დადასტურდა",
+            body: $"დაგემატათ {credits} მონეტა. მიმდინარე ბალანსი: {newBalance}.",
+            link: "/dashboard?tab=credits",
+            alsoEmail: true,
+            emailSubject: subject,
+            emailHtmlBody: html,
+            emailTextBody: text,
+            ct: ct);
+    }
+
+    private static string LocalizePack(CreditPackType pack) => pack switch
+    {
+        CreditPackType.Starter => "სტარტერი",
+        CreditPackType.Standard => "სტანდარტი",
+        CreditPackType.Pro => "პრო",
+        _ => pack.ToString(),
+    };
+
+    private static string BuildReceiptHtml(
+        string name, string packName, int credits, string amount, int balance, string orderRef, string date, string support)
+    {
+        var safeName = System.Net.WebUtility.HtmlEncode(name);
+        string Row(string label, string value, bool mono = false) =>
+            $"<tr><td style=\"padding:9px 0;color:#6b6b6b;border-top:1px solid #f0ece2;\">{label}</td>" +
+            $"<td align=\"right\" style=\"padding:9px 0;font-weight:600;border-top:1px solid #f0ece2;{(mono ? "font-family:monospace;color:#6b6b6b;font-weight:400;" : "")}\">{value}</td></tr>";
+
+        return
+            "<div style=\"background:#FFFDF7;padding:32px 0;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;\">" +
+            "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\"><tr><td align=\"center\">" +
+            "<table role=\"presentation\" width=\"480\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:480px;max-width:92%;background:#ffffff;border:1px solid #e7e2d6;border-radius:14px;overflow:hidden;\">" +
+            "<tr><td style=\"padding:28px 32px 4px;\">" +
+            "<div style=\"font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#f59e0b;font-weight:700;\">CraftNow</div>" +
+            "<h1 style=\"margin:12px 0 4px;font-size:22px;font-weight:600;\">გადახდა დადასტურდა</h1>" +
+            $"<p style=\"margin:0;color:#6b6b6b;font-size:14px;\">გამარჯობა, {safeName}! მონეტები დაგემატათ ბალანსზე.</p>" +
+            "</td></tr>" +
+            "<tr><td style=\"padding:16px 32px;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"font-size:14px;\">" +
+            $"<tr><td style=\"padding:9px 0;color:#6b6b6b;\">პაკეტი</td><td align=\"right\" style=\"padding:9px 0;font-weight:600;\">{packName}</td></tr>" +
+            Row("დამატებული მონეტები", $"{credits} მონეტა") +
+            Row("გადახდილი თანხა", $"{amount} ₾") +
+            Row("მიმდინარე ბალანსი", $"{balance} მონეტა") +
+            Row("ტრანზაქციის ნომერი", orderRef, mono: true) +
+            Row("თარიღი", date) +
+            "</table></td></tr>" +
+            "<tr><td style=\"padding:4px 32px 28px;\">" +
+            "<p style=\"margin:0 0 14px;color:#6b6b6b;font-size:13px;line-height:1.6;\">მადლობა, რომ სარგებლობთ CraftNow-ით. მონეტების გამოყენება შეგიძლიათ ახალი შეკვეთების მისაღებად.</p>" +
+            $"<p style=\"margin:0;color:#9a9a9a;font-size:12px;\">კითხვების შემთხვევაში დაგვიკავშირდით: <a href=\"mailto:{support}\" style=\"color:#f59e0b;text-decoration:none;\">{support}</a></p>" +
+            "</td></tr></table>" +
+            "<p style=\"margin:16px 0 0;color:#b0a89a;font-size:11px;\">© CraftNow</p>" +
+            "</td></tr></table></div>";
     }
 
     // ── Private helpers ──────────────────────────────────────────────────
