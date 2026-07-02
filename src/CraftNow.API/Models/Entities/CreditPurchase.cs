@@ -3,8 +3,8 @@ using CraftNow.API.Models.Enums;
 namespace CraftNow.API.Models.Entities;
 
 /// <summary>
-/// Ties a credit pack purchase to a BOG iPay checkout.
-/// Status transitions: Pending → Paid (on webhook) or Pending → Failed.
+/// Ties a credit pack purchase to a payment-gateway checkout.
+/// Status transitions: Pending → Paid (on webhook/reconcile) or Pending → Failed.
 /// </summary>
 public class CreditPurchase
 {
@@ -15,7 +15,7 @@ public class CreditPurchase
     public decimal AmountGel { get; set; }
     public string Currency { get; set; } = "GEL";
 
-    /// <summary>BOG iPay order_id — used to match webhooks.</summary>
+    /// <summary>Gateway order_id (for Flitt, equals this purchase's Id) — used to match webhooks.</summary>
     public string? ExternalPaymentId { get; set; }
 
     public CreditPurchaseStatus Status { get; set; } = CreditPurchaseStatus.Pending;

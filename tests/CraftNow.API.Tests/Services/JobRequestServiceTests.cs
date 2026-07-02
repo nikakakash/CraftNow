@@ -752,7 +752,8 @@ public class JobRequestServiceTests
         db.Bids.AddRange(bid1, bid2);
         db.CreditBalances.Add(new CreditBalance { CraftsmanId = c1.Id, Balance = 10 });
         await db.SaveChangesAsync();
-        // Real credit service so the 4-coin charge + JobUnlock actually happen.
+        // Real credit service so the budget-scaled charge + JobUnlock actually happen.
+        // The seeded job has Budget = 100 → the 100–300 tier → 3 coins.
         var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.RealCreditService(db), TestDoubles.TestConfig());
 
         await sut.SendOfferAsync(job.Id, bid1.Id, customer.Id);
@@ -761,7 +762,7 @@ public class JobRequestServiceTests
         result.Status.Should().Be(JobRequestStatus.InProgress);
         (await db.Bids.FindAsync(bid1.Id))!.Status.Should().Be(BidStatus.Accepted);
         (await db.Bids.FindAsync(bid2.Id))!.Status.Should().Be(BidStatus.Rejected);
-        (await db.CreditBalances.FirstAsync(b => b.CraftsmanId == c1.Id)).Balance.Should().Be(6);
+        (await db.CreditBalances.FirstAsync(b => b.CraftsmanId == c1.Id)).Balance.Should().Be(7); // 10 − 3
         (await db.JobUnlocks.AnyAsync(u => u.CraftsmanId == c1.Id && u.JobRequestId == job.Id)).Should().BeTrue();
     }
 
@@ -803,7 +804,7 @@ public class JobRequestServiceTests
         db.JobRequests.Add(job);
         var bid = TestDataSeeder.CreateBid(job.Id, craftsman.Id);
         db.Bids.Add(bid);
-        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 2 }); // < 4
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 2 }); // < 3 (Budget 100 tier)
         await db.SaveChangesAsync();
         var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.RealCreditService(db), TestDoubles.TestConfig());
 

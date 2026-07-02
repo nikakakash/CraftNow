@@ -26,9 +26,9 @@ export function CreditPurchaseModal({
   const [error, setError] = useState("");
 
   const defaultPacks: CreditPackInfoDto[] = [
-    { pack: CreditPackType.Starter, name: "Starter", priceGel: 15, credits: 5, perCredit: 3.0 },
-    { pack: CreditPackType.Standard, name: "Standard", priceGel: 35, credits: 15, perCredit: 2.33 },
-    { pack: CreditPackType.Pro, name: "Pro", priceGel: 60, credits: 30, perCredit: 2.0 },
+    { pack: CreditPackType.Starter, name: "Starter", priceGel: 20, credits: 15, perCredit: 1.33 },
+    { pack: CreditPackType.Standard, name: "Standard", priceGel: 55, credits: 45, perCredit: 1.22 },
+    { pack: CreditPackType.Pro, name: "Pro", priceGel: 110, credits: 100, perCredit: 1.1 },
   ];
 
   const packs = propPacks ?? defaultPacks;

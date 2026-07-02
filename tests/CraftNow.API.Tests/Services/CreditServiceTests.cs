@@ -64,7 +64,7 @@ public class CreditServiceTests
     // ── Signup grant + offer-accept charge (offer model) ─────────────────
 
     [Fact]
-    public async Task GrantSignupCreditsAsync_GrantsTenCoins()
+    public async Task GrantSignupCreditsAsync_GrantsSevenCoins()
     {
         using var db = TestDbContextFactory.Create();
         var craftsman = TestDataSeeder.CreateCraftsman();
@@ -74,8 +74,8 @@ public class CreditServiceTests
 
         var result = await sut.GrantSignupCreditsAsync(craftsman.Id);
 
-        result.Balance.Should().Be(10);
-        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(10);
+        result.Balance.Should().Be(7);
+        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(7);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class CreditServiceTests
         await sut.GrantSignupCreditsAsync(craftsman.Id);
         await sut.GrantSignupCreditsAsync(craftsman.Id); // second call must not top up
 
-        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(10);
+        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(7);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class CreditServiceTests
     {
         // Scenario: craftsman viewed the Credits tab while pending, which created
         // a CreditBalance row with Balance=0 via GetOrCreateBalanceAsync. The
-        // signup grant must still add the 10 coins.
+        // signup grant must still add the free coins.
         using var db = TestDbContextFactory.Create();
         var craftsman = TestDataSeeder.CreateCraftsman();
         db.Users.Add(craftsman);
@@ -108,25 +108,61 @@ public class CreditServiceTests
 
         var result = await sut.GrantSignupCreditsAsync(craftsman.Id);
 
-        result.Balance.Should().Be(10);
-        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(10);
+        result.Balance.Should().Be(7);
+        (await sut.GetBalanceAsync(craftsman.Id)).Balance.Should().Be(7);
     }
 
     [Fact]
-    public async Task ChargeOfferAcceptAsync_DeductsCostAndUnlocksContact()
+    public async Task ChargeOfferAcceptAsync_DeductsBudgetScaledCostAndUnlocksContact()
     {
         using var db = TestDbContextFactory.Create();
         var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.Add(craftsman);
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.AddRange(craftsman, customer);
+        var job = new JobRequest
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            TradeType = TradeType.Plumber,
+            Description = "Mid-budget job",
+            Budget = 200m, // 100–300 tier → 3 coins
+            Status = JobRequestStatus.Open,
+        };
+        db.JobRequests.Add(job);
         db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 10 });
         await db.SaveChangesAsync();
         var sut = CreateSut(db);
-        var jobId = Guid.NewGuid();
 
-        var remaining = await sut.ChargeOfferAcceptAsync(craftsman.Id, jobId);
+        var remaining = await sut.ChargeOfferAcceptAsync(craftsman.Id, job.Id);
 
-        remaining.Should().Be(6); // 10 - 4
-        (await sut.IsJobUnlockedAsync(craftsman.Id, jobId)).Should().BeTrue();
+        remaining.Should().Be(7); // 10 - 3
+        (await sut.IsJobUnlockedAsync(craftsman.Id, job.Id)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task ChargeOfferAcceptAsync_NoBudgetJob_ChargesBaseTier()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.AddRange(craftsman, customer);
+        var job = new JobRequest
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            TradeType = TradeType.Plumber,
+            Description = "No budget given",
+            Budget = null, // base tier → 2 coins
+            Status = JobRequestStatus.Open,
+        };
+        db.JobRequests.Add(job);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 10 });
+        await db.SaveChangesAsync();
+        var sut = CreateSut(db);
+
+        var remaining = await sut.ChargeOfferAcceptAsync(craftsman.Id, job.Id);
+
+        remaining.Should().Be(8); // 10 - 2
     }
 
     [Fact]
@@ -134,12 +170,23 @@ public class CreditServiceTests
     {
         using var db = TestDbContextFactory.Create();
         var craftsman = TestDataSeeder.CreateCraftsman();
-        db.Users.Add(craftsman);
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.AddRange(craftsman, customer);
+        var job = new JobRequest
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = customer.Id,
+            TradeType = TradeType.Plumber,
+            Description = "Big job",
+            Budget = 1000m, // 800+ tier → 6 coins
+            Status = JobRequestStatus.Open,
+        };
+        db.JobRequests.Add(job);
         db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 2 });
         await db.SaveChangesAsync();
         var sut = CreateSut(db);
 
-        var act = () => sut.ChargeOfferAcceptAsync(craftsman.Id, Guid.NewGuid());
+        var act = () => sut.ChargeOfferAcceptAsync(craftsman.Id, job.Id);
 
         await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Insufficient coins*");
     }
@@ -147,18 +194,18 @@ public class CreditServiceTests
     // ── Unlock cost ──────────────────────────────────────────────────────
 
     [Theory]
-    [InlineData(null, 1)]
-    [InlineData(0.0, 1)]
-    [InlineData(50.0, 1)]
-    [InlineData(99.99, 1)]
-    [InlineData(100.0, 2)]
-    [InlineData(200.0, 2)]
-    [InlineData(299.99, 2)]
-    [InlineData(300.0, 3)]
-    [InlineData(500.0, 3)]
-    [InlineData(799.99, 3)]
-    [InlineData(800.0, 5)]
-    [InlineData(5000.0, 5)]
+    [InlineData(null, 2)]
+    [InlineData(0.0, 2)]
+    [InlineData(50.0, 2)]
+    [InlineData(99.99, 2)]
+    [InlineData(100.0, 3)]
+    [InlineData(200.0, 3)]
+    [InlineData(299.99, 3)]
+    [InlineData(300.0, 4)]
+    [InlineData(500.0, 4)]
+    [InlineData(799.99, 4)]
+    [InlineData(800.0, 6)]
+    [InlineData(5000.0, 6)]
     public void CalculateUnlockCost_CorrectForEachBudgetRange(double? budgetDouble, int expectedCost)
     {
         decimal? budget = budgetDouble.HasValue ? (decimal)budgetDouble.Value : null;
@@ -182,7 +229,7 @@ public class CreditServiceTests
             CustomerId = customer.Id,
             TradeType = TradeType.Plumber,
             Description = "Test job",
-            Budget = 200m, // 2 credits
+            Budget = 200m, // 100–300 tier → 3 credits
             Status = JobRequestStatus.Open,
         };
         db.JobRequests.Add(job);
@@ -194,8 +241,8 @@ public class CreditServiceTests
         var result = await sut.UnlockJobAsync(craftsman.Id, job.Id);
 
         result.AlreadyUnlocked.Should().BeFalse();
-        result.CreditsSpent.Should().Be(2);
-        result.RemainingBalance.Should().Be(8);
+        result.CreditsSpent.Should().Be(3);
+        result.RemainingBalance.Should().Be(7);
         result.Job.Should().NotBeNull();
         result.Job!.IsUnlocked.Should().BeTrue();
     }
@@ -343,6 +390,123 @@ public class CreditServiceTests
         balance.Balance.Should().Be(5); // NOT 10 — no double-grant
     }
 
+    // ── Reconcile on return ──────────────────────────────────────────────
+
+    [Fact]
+    public async Task ReconcilePurchase_CreditsCoins_WhenGatewayReportsApproved()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = craftsman.Id,
+            Pack = CreditPackType.Starter,
+            CreditsGranted = 15,
+            AmountGel = 20m,
+            ExternalPaymentId = "flitt-order-xyz",
+            Status = CreditPurchaseStatus.Pending,
+        };
+        db.CreditPurchases.Add(purchase);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 1 });
+        await db.SaveChangesAsync();
+
+        var gwMock = new Mock<IPaymentGateway>();
+        gwMock.Setup(g => g.GetStatusAsync(purchase.Id.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentWebhookEvent("flitt.status", purchase.Id.ToString(), 20m, "success",
+                new Dictionary<string, string>()));
+
+        var sut = CreateSut(db, gateway: gwMock.Object);
+        var result = await sut.ReconcilePurchaseAsync(craftsman.Id, purchase.Id);
+
+        result.Status.Should().Be("paid");
+        result.Balance.Should().Be(16); // 1 + 15
+        result.CreditsGranted.Should().Be(15);
+    }
+
+    [Fact]
+    public async Task ReconcilePurchase_IsIdempotent_WhenAlreadyPaid()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = craftsman.Id,
+            Pack = CreditPackType.Starter,
+            CreditsGranted = 15,
+            AmountGel = 20m,
+            ExternalPaymentId = "flitt-order-abc",
+            Status = CreditPurchaseStatus.Paid,
+            PaidAt = DateTime.UtcNow.AddMinutes(-1),
+        };
+        db.CreditPurchases.Add(purchase);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 15 });
+        await db.SaveChangesAsync();
+
+        var gwMock = new Mock<IPaymentGateway>();
+        var sut = CreateSut(db, gateway: gwMock.Object);
+        var result = await sut.ReconcilePurchaseAsync(craftsman.Id, purchase.Id);
+
+        result.Status.Should().Be("paid");
+        result.Balance.Should().Be(15); // unchanged — no double credit
+        gwMock.Verify(g => g.GetStatusAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ReconcilePurchase_StaysPending_WhenGatewayReportsProcessing()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = craftsman.Id,
+            Pack = CreditPackType.Starter,
+            CreditsGranted = 15,
+            AmountGel = 20m,
+            ExternalPaymentId = "flitt-order-pending",
+            Status = CreditPurchaseStatus.Pending,
+        };
+        db.CreditPurchases.Add(purchase);
+        db.CreditBalances.Add(new CreditBalance { CraftsmanId = craftsman.Id, Balance = 1 });
+        await db.SaveChangesAsync();
+
+        var gwMock = new Mock<IPaymentGateway>();
+        gwMock.Setup(g => g.GetStatusAsync(purchase.Id.ToString(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PaymentWebhookEvent("flitt.status", purchase.Id.ToString(), 20m, "processing",
+                new Dictionary<string, string>()));
+
+        var sut = CreateSut(db, gateway: gwMock.Object);
+        var result = await sut.ReconcilePurchaseAsync(craftsman.Id, purchase.Id);
+
+        result.Status.Should().Be("pending");
+        result.Balance.Should().Be(1); // no credit yet
+    }
+
+    [Fact]
+    public async Task ReconcilePurchase_OtherCraftsman_Throws()
+    {
+        using var db = TestDbContextFactory.Create();
+        var owner = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(owner);
+        var purchase = new CreditPurchase
+        {
+            CraftsmanId = owner.Id,
+            Pack = CreditPackType.Starter,
+            CreditsGranted = 15,
+            AmountGel = 20m,
+            Status = CreditPurchaseStatus.Pending,
+        };
+        db.CreditPurchases.Add(purchase);
+        await db.SaveChangesAsync();
+
+        var sut = CreateSut(db);
+        var act = () => sut.ReconcilePurchaseAsync(Guid.NewGuid(), purchase.Id);
+
+        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+    }
+
     // ── Admin grant ──────────────────────────────────────────────────────
 
     [Fact]
@@ -372,9 +536,9 @@ public class CreditServiceTests
         var packs = sut.GetAvailablePacks();
 
         packs.Should().HaveCount(3);
-        packs.Should().Contain(p => p.Pack == CreditPackType.Starter && p.Credits == 5);
-        packs.Should().Contain(p => p.Pack == CreditPackType.Standard && p.Credits == 15);
-        packs.Should().Contain(p => p.Pack == CreditPackType.Pro && p.Credits == 30);
+        packs.Should().Contain(p => p.Pack == CreditPackType.Starter && p.Credits == 15);
+        packs.Should().Contain(p => p.Pack == CreditPackType.Standard && p.Credits == 45);
+        packs.Should().Contain(p => p.Pack == CreditPackType.Pro && p.Credits == 100);
     }
 
     // ── IsJobUnlocked / GetUnlockedJobIds ────────────────────────────────

@@ -119,12 +119,14 @@ function PaymentResultContent() {
   // We use shop_order_id (our bookingId) to look up the payment status.
   const shopOrderId = searchParams.get('shop_order_id');
   const bogOrderId = searchParams.get('order_id');
+  // Flitt coin-pack purchases return with ?purchase=<creditPurchaseId>.
+  const purchaseId = searchParams.get('purchase');
 
   useEffect(() => {
     if (authLoading) return;
 
-    // If there's no booking ID from the redirect, we can't look anything up
-    if (!shopOrderId && !bogOrderId) {
+    // If there's no id of any kind from the redirect, we can't look anything up
+    if (!shopOrderId && !bogOrderId && !purchaseId) {
       setStatus('not-found');
       return;
     }
@@ -134,6 +136,24 @@ function PaymentResultContent() {
       router.push(
         `/auth/login?redirect=${encodeURIComponent(`/payments/result?${searchParams.toString()}`)}`,
       );
+      return;
+    }
+
+    // Coin-pack purchase (Flitt): reconcile against the gateway, which credits coins if paid.
+    if (purchaseId) {
+      api.credits
+        .reconcile(purchaseId)
+        .then((res) => {
+          if (res.status === 'paid') {
+            window.dispatchEvent(new Event('credits-updated'));
+            setStatus('success');
+          } else if (res.status === 'failed') {
+            setStatus('failed');
+          } else {
+            setStatus('pending');
+          }
+        })
+        .catch(() => setStatus('not-found'));
       return;
     }
 
@@ -173,7 +193,7 @@ function PaymentResultContent() {
       // The webhook will update the payment status asynchronously
       setStatus('pending');
     }
-  }, [user, authLoading, shopOrderId, bogOrderId, router, searchParams]);
+  }, [user, authLoading, shopOrderId, bogOrderId, purchaseId, router, searchParams]);
 
   const [hover, setHover] = useState(false);
 
