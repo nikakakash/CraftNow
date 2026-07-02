@@ -38,6 +38,14 @@ public interface ICreditService
     Task<List<CreditTransactionDto>> GetTransactionsAsync(Guid craftsmanId, int page, int pageSize, CancellationToken ct = default);
     Task<PurchaseCreditsResponse> PurchaseCreditsAsync(Guid craftsmanId, PurchaseCreditsRequest request, CancellationToken ct = default);
     Task<bool> HandleCreditPurchaseWebhookAsync(string externalPaymentId, string status, CancellationToken ct = default);
+
+    /// <summary>
+    /// Reconciles a pending credit purchase by asking the payment gateway for its current status,
+    /// crediting coins if it has been paid. Idempotent (delegates to the webhook handler). Used when
+    /// the craftsman returns to the site, so payment completes even if the server callback was missed
+    /// (or, in dev, never fires because the gateway can't reach localhost). The caller must own the purchase.
+    /// </summary>
+    Task<ReconcilePurchaseResponse> ReconcilePurchaseAsync(Guid craftsmanId, Guid purchaseId, CancellationToken ct = default);
     Task<UnlockJobResponse> UnlockJobAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default);
     Task<bool> IsJobUnlockedAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default);
     Task<List<Guid>> GetUnlockedJobIdsAsync(Guid craftsmanId, IEnumerable<Guid> jobRequestIds, CancellationToken ct = default);

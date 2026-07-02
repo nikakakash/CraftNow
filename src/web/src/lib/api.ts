@@ -44,6 +44,7 @@ import type {
   CreditTransactionDto,
   CreditPackInfoDto,
   PurchaseCreditsResponse,
+  ReconcilePurchaseResponse,
   CreditPackType,
 } from "./types";
 
@@ -759,6 +760,10 @@ export const api = {
       apiFetch<PurchaseCreditsResponse>('/credits/purchase', {
         method: 'POST',
         body: JSON.stringify({ pack }),
+      }),
+    reconcile: (purchaseId: string) =>
+      apiFetch<ReconcilePurchaseResponse>(`/credits/purchase/${purchaseId}/reconcile`, {
+        method: 'POST',
       }),
   },
 

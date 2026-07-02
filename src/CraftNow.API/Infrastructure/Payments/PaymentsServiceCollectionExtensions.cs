@@ -4,7 +4,7 @@ public static class PaymentsServiceCollectionExtensions
 {
     /// <summary>
     /// Binds <see cref="IPaymentGateway"/> based on <c>Payments:Provider</c> config:
-    /// "NoOp" (default), "BogIPay", or "TbcPay". Credentials for the selected provider are bound from config.
+    /// "NoOp" (default), "Flitt", "BogIPay", or "TbcPay". Credentials for the selected provider are bound from config.
     /// </summary>
     public static IServiceCollection AddPaymentGateway(
         this IServiceCollection services,
@@ -14,6 +14,16 @@ public static class PaymentsServiceCollectionExtensions
 
         switch (provider)
         {
+            case "Flitt":
+                var flittOpts = new FlittOptions();
+                configuration.GetSection("Payments:Flitt").Bind(flittOpts);
+                services.AddSingleton(flittOpts);
+                services.AddHttpClient<IPaymentGateway, FlittGateway>(client =>
+                {
+                    client.Timeout = TimeSpan.FromSeconds(30);
+                });
+                break;
+
             case "BogIPay":
                 var bogOpts = new BogIPayOptions();
                 configuration.GetSection("Payments:BogIPay").Bind(bogOpts);

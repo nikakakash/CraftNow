@@ -39,6 +39,14 @@ export interface PurchaseCreditsResponse {
   requiresPayment: boolean;
 }
 
+export interface ReconcilePurchaseResponse {
+  purchaseId: string;
+  /** "paid" | "pending" | "failed" */
+  status: string;
+  balance: number;
+  creditsGranted: number;
+}
+
 export interface UnlockJobResponse {
   alreadyUnlocked: boolean;
   creditsSpent: number;

@@ -68,6 +68,23 @@ public class CreditsController : ControllerBase
         }
     }
 
+    /// <summary>
+    /// Reconcile a credit purchase against the gateway on return from checkout.
+    /// Credits coins if the payment is confirmed. Idempotent and safe to call repeatedly.
+    /// </summary>
+    [HttpPost("purchase/{id:guid}/reconcile")]
+    [Authorize]
+    public async Task<ActionResult<ReconcilePurchaseResponse>> Reconcile(Guid id, CancellationToken ct)
+    {
+        try
+        {
+            var result = await _credits.ReconcilePurchaseAsync(CurrentUserId, id, ct);
+            return Ok(result);
+        }
+        catch (KeyNotFoundException ex) { return NotFound(new { error = ex.Message }); }
+        catch (UnauthorizedAccessException) { return Forbid(); }
+    }
+
     // Note: jobs are no longer "unlocked" by spending coins up-front. In the offer
     // model, applying is free and coins are charged when a craftsman accepts a
     // client's offer (see JobRequestsController .../respond). The legacy unlock

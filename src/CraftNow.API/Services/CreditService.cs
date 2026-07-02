@@ -33,7 +33,7 @@ public class CreditService : ICreditService
         _notifications = notifications;
         _logger = logger;
         _freeStage = configuration.GetValue<bool>("Credits:FreeStage");
-        _initialGrant = configuration.GetValue<int?>("Credits:InitialGrant") ?? 10;
+        _initialGrant = configuration.GetValue<int?>("Credits:InitialGrant") ?? 7;
         _offerAcceptCost = configuration.GetValue<int?>("Credits:OfferAcceptCost") ?? 4;
 
         var packConfigs = configuration.GetSection("Credits:Packs").Get<List<CreditPackConfig>>();
@@ -51,9 +51,9 @@ public class CreditService : ICreditService
 
     private static List<CreditPackInfoDto> DefaultPacks() =>
     [
-        new() { Pack = CreditPackType.Starter,  Name = "Starter",  PriceGel = 15, Credits = 5,  PerCredit = 3.00m },
-        new() { Pack = CreditPackType.Standard, Name = "Standard", PriceGel = 35, Credits = 15, PerCredit = 2.33m },
-        new() { Pack = CreditPackType.Pro,      Name = "Pro",      PriceGel = 60, Credits = 30, PerCredit = 2.00m },
+        new() { Pack = CreditPackType.Starter,  Name = "Starter",  PriceGel = 20,  Credits = 15,  PerCredit = 1.33m },
+        new() { Pack = CreditPackType.Standard, Name = "Standard", PriceGel = 55,  Credits = 45,  PerCredit = 1.22m },
+        new() { Pack = CreditPackType.Pro,      Name = "Pro",      PriceGel = 110, Credits = 100, PerCredit = 1.10m },
     ];
 
     private sealed class CreditPackConfig
@@ -112,7 +112,12 @@ public class CreditService : ICreditService
     /// <inheritdoc />
     public async Task<int> ChargeOfferAcceptAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
     {
-        var cost = OfferAcceptCost; // 0 in free stage
+        // Value-scaled: the cost depends on the job's budget (0 in free stage).
+        var budget = await _db.JobRequests
+            .Where(j => j.Id == jobRequestId)
+            .Select(j => j.Budget)
+            .FirstOrDefaultAsync(ct);
+        var cost = CalculateUnlockCost(budget);
 
         // Idempotent: deal already sealed (JobUnlock exists) — return current balance, no re-charge.
         var alreadyUnlocked = await _db.JobUnlocks
@@ -179,7 +184,8 @@ public class CreditService : ICreditService
     /// <inheritdoc />
     public async Task<int> ChargeBookingAcceptAsync(Guid craftsmanId, Guid bookingId, CancellationToken ct = default)
     {
-        var cost = OfferAcceptCost; // 0 in free stage
+        // Direct bookings carry no stated budget, so they fall into the base tier (0 in free stage).
+        var cost = CalculateUnlockCost(null);
 
         var useTransaction = _db.Database.IsRelational();
         var tx = useTransaction
@@ -366,6 +372,43 @@ public class CreditService : ICreditService
         return true;
     }
 
+    // ── Reconcile on return ──────────────────────────────────────────────
+
+    public async Task<ReconcilePurchaseResponse> ReconcilePurchaseAsync(Guid craftsmanId, Guid purchaseId, CancellationToken ct = default)
+    {
+        var purchase = await _db.CreditPurchases.FirstOrDefaultAsync(p => p.Id == purchaseId, ct)
+            ?? throw new KeyNotFoundException("Purchase not found.");
+
+        if (purchase.CraftsmanId != craftsmanId)
+            throw new UnauthorizedAccessException("This purchase belongs to another craftsman.");
+
+        // Not yet resolved — ask the gateway for the live status and let the (idempotent)
+        // webhook handler credit coins if it has been approved.
+        if (purchase.Status == CreditPurchaseStatus.Pending)
+        {
+            var evt = await _gateway.GetStatusAsync(purchase.Id.ToString(), ct);
+            if (evt is not null && evt.Status is "success" or "failed")
+            {
+                await HandleCreditPurchaseWebhookAsync(
+                    purchase.ExternalPaymentId ?? purchase.Id.ToString(), evt.Status, ct);
+            }
+        }
+
+        var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
+        return new ReconcilePurchaseResponse
+        {
+            PurchaseId = purchase.Id,
+            Status = purchase.Status switch
+            {
+                CreditPurchaseStatus.Paid => "paid",
+                CreditPurchaseStatus.Failed => "failed",
+                _ => "pending",
+            },
+            Balance = balance.Balance,
+            CreditsGranted = purchase.Status == CreditPurchaseStatus.Paid ? purchase.CreditsGranted : 0,
+        };
+    }
+
     // ── Unlock job ───────────────────────────────────────────────────────
 
     public async Task<UnlockJobResponse> UnlockJobAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default)
@@ -514,10 +557,12 @@ public class CreditService : ICreditService
     public int CalculateUnlockCost(decimal? budget)
     {
         if (_freeStage) return 0;
-        if (budget is null or < 100) return 1;
-        if (budget < 300) return 2;
-        if (budget < 800) return 3;
-        return 5;
+        // Value-scaled accept cost. A null budget (e.g. a direct booking with no stated
+        // budget) falls into the base tier. Tiers are tuned in tandem with coin pack pricing.
+        if (budget is null or < 100) return 2;
+        if (budget < 300) return 3;
+        if (budget < 800) return 4;
+        return 6;
     }
 
     // ── Admin: grant credits ─────────────────────────────────────────────

@@ -39,6 +39,17 @@ public interface IPaymentGateway
         string payload,
         string signature,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Query the provider for the current status of a transaction by its provider transaction id
+    /// (for us, the merchant order_id). Used to reconcile a payment when the customer returns to the
+    /// site, independently of the server callback (the callback can't reach localhost in dev, and can
+    /// be missed in prod). Gateways without a status API return <c>null</c>.
+    /// </summary>
+    Task<PaymentWebhookEvent?> GetStatusAsync(
+        string providerTransactionId,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult<PaymentWebhookEvent?>(null);
 }
 
 public sealed record PaymentCheckoutResult(
