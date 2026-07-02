@@ -132,7 +132,12 @@ container restarts: `-v /data/craftnow/uploads:/app/wwwroot/uploads`
 
 | Env Var | Config Key | Required | Default | Description |
 |---------|-----------|----------|---------|-------------|
-| `Payments__Provider` | `Payments:Provider` | No | `NoOp` | `NoOp` (disabled), `BogIPay`, or `TbcPay` |
+| `Payments__Provider` | `Payments:Provider` | No | `NoOp` | `NoOp` (disabled), `Flitt`, `BogIPay`, or `TbcPay` |
+| `Payments__Flitt__MerchantId` | `Payments:Flitt:MerchantId` | If Flitt | *(none)* | Flitt merchant id (sandbox **or** live — this is what switches test vs. production) |
+| `Payments__Flitt__PaymentKey` | `Payments:Flitt:PaymentKey` | If Flitt | *(none)* | **Secret.** Flitt payment key — signs requests, verifies callbacks |
+| `Payments__Flitt__BaseUrl` | `Payments:Flitt:BaseUrl` | No | `https://pay.flitt.com` | Flitt API base (same host for sandbox and live) |
+| `Payments__Flitt__ResponseUrl` | `Payments:Flitt:ResponseUrl` | If Flitt | `http://localhost:3000/payments/result` | **Frontend** page the payer returns to. Prod: `https://craftnow.ge/payments/result` |
+| `Payments__Flitt__CallbackUrl` | `Payments:Flitt:CallbackUrl` | If Flitt | *(empty)* | Public **API** webhook. Prod: `https://craftnow-production.up.railway.app/api/v1/payments/webhook`. Leave empty in dev (localhost is unreachable — the result page reconciles instead) |
 | `Payments__BogIPay__ClientId` | `Payments:BogIPay:ClientId` | If BogIPay | *(none)* | BOG iPay client ID |
 | `Payments__BogIPay__ClientSecret` | `Payments:BogIPay:ClientSecret` | If BogIPay | *(none)* | BOG iPay client secret |
 | `Payments__BogIPay__BaseUrl` | `Payments:BogIPay:BaseUrl` | No | `https://ipay.ge/opay/api/v1` | BOG iPay API base URL |
@@ -142,6 +147,13 @@ container restarts: `-v /data/craftnow/uploads:/app/wwwroot/uploads`
 | `Payments__TbcPay__MerchantId` | `Payments:TbcPay:MerchantId` | If TbcPay | *(none)* | TBC merchant identifier |
 | `Payments__TbcPay__BaseUrl` | `Payments:TbcPay:BaseUrl` | No | `https://ipay.tbcbank.ge/v1` | TBC Pay API base URL |
 | `Payments__TbcPay__WebhookSecret` | `Payments:TbcPay:WebhookSecret` | If TbcPay | *(none)* | Webhook signature verification secret |
+
+**Flitt (active provider — coin purchases):** the code and API host are identical for
+test and production; **the credentials decide which mode you're in.** Use your sandbox
+`MerchantId` + `PaymentKey` to test, then swap in the live pair (activated in the Flitt
+merchant portal) to take real money — no code change, just restart. To enable:
+`Payments__Provider=Flitt` plus the four `Payments__Flitt__*` vars above. To disable, set
+`Payments__Provider=NoOp`. The Flitt *Credit private key* (payouts) is **not** used yet.
 
 ### Frontend (Next.js)
 

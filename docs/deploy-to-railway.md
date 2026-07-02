@@ -100,7 +100,20 @@ Email__Smtp__Password=<brevo smtp key>
 Email__Smtp__UseStartTls=true
 ```
 
-Payments stay `NoOp` until you have a BOG iPay / TBC Pay merchant account.
+Payments (Flitt — coin purchases). Leave `Payments__Provider=NoOp` to keep payments
+off. To turn them on, add the block below and restart the API service. Start with your
+**sandbox** credentials to test on prod; swap in the **live** `MerchantId` + `PaymentKey`
+(from the Flitt merchant portal) when you're ready for real money — no code change.
+```
+Payments__Provider=Flitt
+Payments__Flitt__MerchantId=<merchant id>
+Payments__Flitt__PaymentKey=<payment key — secret>
+Payments__Flitt__ResponseUrl=https://craftnow.ge/payments/result
+Payments__Flitt__CallbackUrl=https://craftnow-production.up.railway.app/api/v1/payments/webhook
+```
+`CallbackUrl` must be the **public API** host (Flitt calls it server-to-server).
+`ResponseUrl` is the **frontend** page the payer returns to. Update both to your live
+custom domains if/when you attach `api.craftnow.ge`.
 
 Full reference: `docs/env-vars.md`.
 
