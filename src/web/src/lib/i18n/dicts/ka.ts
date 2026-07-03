@@ -152,7 +152,7 @@ const ka: TranslationDict = {
       phone: '\u10E2\u10D4\u10DA\u10D4\u10E4\u10DD\u10DC\u10D8',
       email: '\u10D4\u10DA. \u10E4\u10DD\u10E1\u10E2\u10D0',
       password: '\u10DE\u10D0\u10E0\u10DD\u10DA\u10D8',
-      passwordPlaceholder: '\u10DB\u10D8\u10DC\u10D8\u10DB\u10E3\u10DB 8 \u10E1\u10D8\u10DB\u10D1\u10DD\u10DA\u10DD',
+      passwordPlaceholder: 'მინიმუმ 8 სიმბოლო, ასო და ციფრი',
       specialty: '\u10E1\u10DE\u10D4\u10EA\u10D8\u10D0\u10DA\u10DD\u10D1\u10D0',
       bioOptional: '\u10D1\u10D8\u10DD (\u10D0\u10E0\u10D0\u10E1\u10D0\u10D5\u10D0\u10DA\u10D3\u10D4\u10D1\u10E3\u10DA\u10DD)',
       bioPlaceholder: '\u10DB\u10DD\u10D9\u10DA\u10D4\u10D3 \u10D7\u10E5\u10D5\u10D4\u10DC\u10D8 \u10D2\u10D0\u10DB\u10DD\u10EA\u10D3\u10D8\u10DA\u10D4\u10D1\u10D8\u10E1 \u10E8\u10D4\u10E1\u10D0\u10EE\u10D4\u10D1...',
@@ -162,6 +162,11 @@ const ka: TranslationDict = {
       hasAccount: '\u10E3\u10D9\u10D5\u10D4 \u10D2\u10D0\u10E5\u10D5\u10D7 \u10D0\u10DC\u10D2\u10D0\u10E0\u10D8\u10E8\u10D8?',
       registerFailed: '\u10E0\u10D4\u10D2\u10D8\u10E1\u10E2\u10E0\u10D0\u10EA\u10D8\u10D0 \u10D5\u10D4\u10E0 \u10DB\u10DD\u10EE\u10D4\u10E0\u10EE\u10D3\u10D0',
       invalidEmail: '\u10D2\u10D7\u10EE\u10DD\u10D5\u10D7 \u10E8\u10D4\u10D8\u10E7\u10D5\u10D0\u10DC\u10DD\u10D7 \u10E1\u10EC\u10DD\u10E0\u10D8 \u10D4\u10DA. \u10E4\u10DD\u10E1\u10E2\u10D8\u10E1 \u10DB\u10D8\u10E1\u10D0\u10DB\u10D0\u10E0\u10D7\u10D8.',
+      invalidPassword: 'პაროლი უნდა შეიცავდეს მინიმუმ 8 სიმბოლოს, სულ მცირე ერთ ასოსა და ერთ ციფრს.',
+      invalidPhone: 'გთხოვთ, შეიყვანოთ სწორი 9-ნიშნა ტელეფონის ნომერი.',
+      invalidBio: 'ბიოგრაფია არ უნდა აღემატებოდეს 1000 სიმბოლოს.',
+      pendingTitle: 'ანგარიში შეიქმნა',
+      pendingBody: 'თქვენი ანგარიში განიხილება ჩვენი გუნდის მიერ. დამტკიცებისთანავე მიიღებთ შეტყობინებას.',
     },
 
     // ===== CRAFTSMEN LIST =====
@@ -326,6 +331,8 @@ const ka: TranslationDict = {
 
     // ===== BIDS =====
     bids: {
+      invalidPrice: 'გთხოვთ, შეიყვანოთ სწორი ფასი.',
+      pastDate: 'შემოთავაზებული თარიღი არ შეიძლება იყოს წარსულში.',
       sendBid: '\u10E8\u10D4\u10D7\u10D0\u10D5\u10D0\u10D6\u10D4\u10D1\u10D8\u10E1 \u10D2\u10D0\u10D2\u10D6\u10D0\u10D5\u10DC\u10D0',
       price: '\u10E4\u10D0\u10E1\u10D8 (\u20BE)',
       message: '\u10E8\u10D4\u10E2\u10E7\u10DD\u10D1\u10D8\u10DC\u10D4\u10D1\u10D0',
@@ -714,6 +721,8 @@ const ka: TranslationDict = {
       cancel: '\u10D2\u10D0\u10E3\u10E5\u10DB\u10D4\u10D1\u10D0',
       save: '\u10E8\u10D4\u10DC\u10D0\u10EE\u10D5\u10D0',
       loading: '\u10D8\u10E2\u10D5\u10D8\u10E0\u10D7\u10D4\u10D1\u10D0...',
+      saving: 'ინახება…',
+      sending: 'იგზავნება…',
       error: '\u10E8\u10D4\u10EA\u10D3\u10DD\u10DB\u10D0',
       errorOccurred: '\u10E8\u10D4\u10EA\u10D3\u10DD\u10DB\u10D0 \u10DB\u10DD\u10EE\u10D3\u10D0',
       success: '\u10EC\u10D0\u10E0\u10DB\u10D0\u10E2\u10D4\u10D1\u10D0',

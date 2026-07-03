@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useLanguage } from '@/lib/i18n';
+import { useToast } from '@/components/ui/Toast';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -19,6 +20,7 @@ function RegisterContent() {
   const searchParams = useSearchParams();
   const { register } = useAuth();
   const { t } = useLanguage();
+  const { showToast } = useToast();
 
   const TRADE_OPTIONS = ALL_TRADES.map(trade => ({
     value: trade,
@@ -59,7 +61,14 @@ function RegisterContent() {
     // Georgian mobile: exactly 9 digits (input already strips non-digits and
     // caps at 9). The +995 prefix is prepended at submit time.
     const phoneOk = phoneNumber.length === 9;
-    const passwordOk = password.length >= 8 && password.length <= 100;
+    // Mirror the server policy (AddCraftNowAuth.cs): length 8–100, at least one
+    // letter and one digit. Checking here means the user gets the clear localized
+    // message instead of a raw Identity error string from the API.
+    const passwordOk =
+      password.length >= 8 &&
+      password.length <= 100 &&
+      /[A-Za-z]/.test(password) &&
+      /\d/.test(password);
     const bioOk = !bio || bio.length <= 1000;
 
     if (!firstName.trim() || !lastName.trim()) {
@@ -95,6 +104,19 @@ function RegisterContent() {
         trades: role === UserRole.Craftsman ? trades : undefined,
         bio: role === UserRole.Craftsman && bio ? bio : undefined,
       });
+
+      // New craftsmen land as VerificationStatus.Pending (see AuthService).
+      // Surface that immediately — mobile has no visible bell at signup, so a
+      // toast tells them the account is under review and persists onto the
+      // landing page (ToastProvider lives in the root layout).
+      if (role === UserRole.Craftsman) {
+        showToast({
+          title: t('register.pendingTitle'),
+          body: t('register.pendingBody'),
+          variant: 'success',
+          duration: 9000,
+        });
+      }
 
       // Upload portfolio photos AFTER registration (now authenticated).
       // Best-effort: a failed upload shouldn't block the registration.

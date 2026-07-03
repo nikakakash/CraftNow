@@ -143,7 +143,7 @@ const en: TranslationDict = {
       phone: 'Phone',
       email: 'Email',
       password: 'Password',
-      passwordPlaceholder: 'Minimum 8 characters',
+      passwordPlaceholder: 'At least 8 characters, with a letter and a number',
       specialty: 'Specialty',
       bioOptional: 'Bio (optional)',
       bioPlaceholder: 'Briefly describe your experience...',
@@ -153,6 +153,11 @@ const en: TranslationDict = {
       hasAccount: 'Already have an account?',
       registerFailed: 'Registration failed',
       invalidEmail: 'Please enter a valid email address.',
+      invalidPassword: 'Password must be at least 8 characters and include at least one letter and one number.',
+      invalidPhone: 'Please enter a valid 9-digit phone number.',
+      invalidBio: 'Your bio can\'t be longer than 1000 characters.',
+      pendingTitle: 'Account created',
+      pendingBody: 'Your account is under review by our team. You\'ll get a notification as soon as it\'s approved.',
     },
 
     craftsmen: {
@@ -314,6 +319,8 @@ const en: TranslationDict = {
     },
 
     bids: {
+      invalidPrice: 'Please enter a valid price.',
+      pastDate: 'The proposed date can\'t be in the past.',
       sendBid: 'Submit a Bid',
       price: 'Price (GEL)',
       message: 'Message',
@@ -694,6 +701,8 @@ const en: TranslationDict = {
       cancel: 'Cancel',
       save: 'Save',
       loading: 'Loading...',
+      saving: 'Saving…',
+      sending: 'Sending…',
       error: 'Error',
       errorOccurred: 'An error occurred',
       success: 'Success',

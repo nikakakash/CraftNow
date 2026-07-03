@@ -85,7 +85,7 @@ export function NotificationBell() {
   };
 
   return (
-    <div className="relative hidden md:inline-flex" ref={panelRef}>
+    <div className="relative inline-flex" ref={panelRef}>
       <button
         onClick={toggle}
         className="relative p-2 text-stone-400 hover:text-white transition-colors"

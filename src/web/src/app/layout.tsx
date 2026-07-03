@@ -11,6 +11,7 @@ import { ChatProvider } from "@/lib/chat-context";
 import { PresenceProvider } from "@/lib/presence-context";
 import { LanguageProvider } from "@/lib/i18n";
 import { ThemeProvider } from "@/lib/theme-context";
+import { ToastProvider } from "@/components/ui/Toast";
 import { Navbar } from "@/components/layout/Navbar";
 import { FooterCn } from "@/components/layout/FooterCn";
 import { GlobalErrorListeners } from "@/components/layout/GlobalErrorListeners";
@@ -141,10 +142,11 @@ export default function RootLayout({
       <body className="min-h-screen flex flex-col">
         <ThemeProvider>
           <LanguageProvider>
-            <AuthProvider>
-              <ChatProvider>
-                <PresenceProvider>
-                  <Navbar />
+            <ToastProvider>
+              <AuthProvider>
+                <ChatProvider>
+                  <PresenceProvider>
+                    <Navbar />
                   <main className="flex-1 pt-16">{children}</main>
                   <FooterCn />
                   <ServiceWorkerRegistrar />
@@ -157,9 +159,10 @@ export default function RootLayout({
                       No-ops for new signups and for unauthenticated visitors. */}
                   <EmailCaptureGate />
                   <CookieConsent />
-                </PresenceProvider>
-              </ChatProvider>
-            </AuthProvider>
+                  </PresenceProvider>
+                </ChatProvider>
+              </AuthProvider>
+            </ToastProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>
