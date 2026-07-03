@@ -4,7 +4,7 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { safeRedirect } from '@/lib/utils';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
@@ -15,6 +15,7 @@ function LoginForm() {
   const searchParams = useSearchParams();
   const { login } = useAuth();
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
 
   const [phoneOrEmail, setPhoneOrEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -33,7 +34,7 @@ function LoginForm() {
       const redirect = safeRedirect(searchParams.get('redirect'), '/dashboard');
       router.push(redirect);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('login.loginFailed'));
+      setError(errMsg(err));
     } finally {
       setLoading(false);
     }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/lib/auth-context';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import {
   setCachedPresenceMode,
 } from '@/lib/craftsman-presence-cache';
@@ -36,6 +36,7 @@ type PresenceMode = 'Off' | 'Static' | 'Live';
 export function ServiceLocationSection() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
 
   const [presenceMode, setPresenceMode] = useState<PresenceMode>('Off');
   const [hasServiceCoord, setHasServiceCoord] = useState(false);
@@ -90,7 +91,7 @@ export function ServiceLocationSection() {
       if (user) setCachedPresenceMode(user.userId, next);
       flashStatus('ok', t('settings.mapPresence.saved'));
     } catch (err) {
-      flashStatus('err', err instanceof Error ? err.message : t('common.errorOccurred'));
+      flashStatus('err', errMsg(err));
     } finally {
       setModeSaving(false);
     }
@@ -106,7 +107,7 @@ export function ServiceLocationSection() {
       setHasServiceCoord(true);
       flashStatus('ok', t('settings.serviceLocationSaved'));
     } catch (err) {
-      flashStatus('err', err instanceof Error ? err.message : t('common.errorOccurred'));
+      flashStatus('err', errMsg(err));
     } finally {
       setLocSaving(false);
     }
@@ -122,7 +123,7 @@ export function ServiceLocationSection() {
       // on the map. Nudge them to switch to Off or re-set a location.
       flashStatus('ok', t('settings.serviceLocationCleared'));
     } catch (err) {
-      flashStatus('err', err instanceof Error ? err.message : t('common.errorOccurred'));
+      flashStatus('err', errMsg(err));
     } finally {
       setClearing(false);
     }

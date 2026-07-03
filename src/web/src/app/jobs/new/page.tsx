@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import { dateToIso, imageUrl } from '@/lib/utils';
 import { TradeType, UserRole, UrgencyLevel } from '@/lib/types';
@@ -19,6 +19,7 @@ export default function NewJobPage() {
   const router = useRouter();
   const { user, isLoading: authLoading } = useAuth();
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
 
   const URGENCY_OPTIONS: { value: UrgencyLevel; labelKey: string; color: string }[] = [
     {
@@ -119,11 +120,7 @@ export default function NewJobPage() {
         router.push('/jobs');
       }, 2000);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t('jobNew.postFailed')
-      );
+      setError(errMsg(err));
     } finally {
       setLoading(false);
     }

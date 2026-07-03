@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/auth-context';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { api, attemptRefresh } from '@/lib/api';
 import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/Button';
 export function EmailCaptureGate() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
 
   const [value, setValue] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -69,11 +70,7 @@ export function EmailCaptureGate() {
       await attemptRefresh();
       setJustSaved(true);
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t('emailGate.failed') || 'Failed to save. Try again.',
-      );
+      setError(errMsg(err));
     } finally {
       setSubmitting(false);
     }

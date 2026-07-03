@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { api } from '@/lib/api';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { GlassCard } from '@/components/ui/GlassCard';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 
 export function PasswordSection() {
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -31,7 +32,7 @@ export function PasswordSection() {
       setCurrent(''); setNext(''); setConfirm('');
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.errorOccurred'));
+      setError(errMsg(err));
     } finally {
       setLoading(false);
     }

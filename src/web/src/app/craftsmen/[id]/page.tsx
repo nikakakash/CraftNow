@@ -7,7 +7,7 @@ import { AvailableSlot, CraftsmanProfile, ReviewDto, UserRole } from '@/lib/type
 import { api } from '@/lib/api';
 import { imageUrl, timeAgo } from '@/lib/utils';
 import { useAuth } from '@/lib/auth-context';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { TRADE_KEYS } from '@/lib/constants';
 import { Button } from '@/components/ui/Button';
 import { Spinner } from '@/components/ui/Spinner';
@@ -31,6 +31,7 @@ export default function CraftsmanProfilePage() {
   const params = useParams<{ id: string }>();
   const { user } = useAuth();
   const { t, locale } = useLanguage();
+  const errMsg = useErrorMessage();
 
   const [craftsman, setCraftsman] = useState<CraftsmanProfile | null>(null);
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
@@ -151,7 +152,7 @@ export default function CraftsmanProfilePage() {
       setCraftsman(updated);
       fetchReviews();
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : t('craftsmanProfile.reviewFailed'));
+      setReviewError(errMsg(err));
     } finally {
       setReviewLoading(false);
     }

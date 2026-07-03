@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { api } from '@/lib/api';
-import { useLanguage } from '@/lib/i18n';
+import { useLanguage, useErrorMessage } from '@/lib/i18n';
 import { UserRole, TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
 import type { AuthUser } from '@/lib/auth-context';
@@ -41,6 +41,7 @@ export function ProfileSection({
   user, onPhotoUpdated, onUserUpdated, craftsmanHydration, portfolioUrls,
 }: ProfileSectionProps) {
   const { t } = useLanguage();
+  const errMsg = useErrorMessage();
   const isCraftsman = user.role === UserRole.Craftsman;
 
   const [firstName, setFirstName] = useState(() => user.fullName.split(' ')[0] ?? '');
@@ -119,7 +120,7 @@ export function ProfileSection({
       setSuccess(t('settings.profileUpdated'));
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('common.errorOccurred'));
+      setError(errMsg(err));
     } finally {
       setLoading(false);
     }
