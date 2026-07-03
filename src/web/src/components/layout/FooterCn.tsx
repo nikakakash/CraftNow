@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
+import { PaymentMarks } from '@/components/editorial/PaymentMarks';
 
 /**
  * Editorial footer. Four-column layout (logo + tagline / services / info /
@@ -77,6 +78,7 @@ export function FooterCn() {
             </div>
             {[
               { href: '/about', label: t('footer.aboutUs') },
+              { href: '/pricing', label: t('pricing.kicker') },
               { href: '/faq', label: t('footer.faq') },
               { href: '/contact', label: t('footer.contact') },
             ].map((l) => (
@@ -118,11 +120,19 @@ export function FooterCn() {
           </div>
         </div>
 
-        {/* Bottom meta — hairline separated, mono, half-opacity */}
+        {/* Accepted payments */}
         <div
-          className="mt-[60px] pt-7 flex justify-between flex-wrap gap-3 font-mono text-[11px] opacity-50"
+          className="mt-[52px] pt-7 flex items-center gap-3 flex-wrap"
           style={{ borderTop: '1px solid var(--line-soft)' }}
         >
+          <span className="font-mono text-[11px] uppercase tracking-[0.08em] opacity-55">
+            {t('pricing.accepted')}
+          </span>
+          <PaymentMarks />
+        </div>
+
+        {/* Bottom meta — mono, half-opacity */}
+        <div className="mt-7 flex justify-between flex-wrap gap-3 font-mono text-[11px] opacity-50">
           <span>© 2026 CRAFTNOW · {t('footer.location').toUpperCase()}</span>
           <span>MADE IN TBILISI — 41.7°N, 44.8°E</span>
         </div>

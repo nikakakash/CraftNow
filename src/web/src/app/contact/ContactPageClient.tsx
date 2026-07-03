@@ -5,6 +5,7 @@ import { useLanguage } from '@/lib/i18n';
 import { useErrorMessage } from '@/lib/i18n';
 import { Button } from '@/components/ui/Button';
 import { api } from '@/lib/api';
+import { COMPANY } from '@/lib/company';
 import { MapPin, Mail, Phone, Clock } from 'lucide-react';
 
 export default function ContactPageClient() {
@@ -12,13 +13,15 @@ export default function ContactPageClient() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ name: '', email: '', message: '' });
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const errMsg = useErrorMessage();
+
+  const legalName = locale === 'ka' ? COMPANY.legalNameKa : COMPANY.legalNameEn;
 
   const CONTACT_INFO = [
     { icon: MapPin, label: t('contact.addressLabel'), value: t('contact.addressValue') },
-    { icon: Mail, label: t('contact.emailLabel'), value: 'info@craftnow.ge' },
-    { icon: Phone, label: t('contact.phoneLabel'), value: '+995 557 00 00 00' },
+    { icon: Mail, label: t('contact.emailLabel'), value: COMPANY.email },
+    { icon: Phone, label: t('contact.phoneLabel'), value: COMPANY.phone },
     { icon: Clock, label: t('contact.hoursLabel'), value: t('contact.hoursValue') },
   ];
 
@@ -128,6 +131,15 @@ export default function ContactPageClient() {
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* Legal identity (merchant details) */}
+            <div className="mt-6 pt-6 border-t border-[#e8e2d6] dark:border-stone-800">
+              <p className="text-stone-500 dark:text-stone-400 text-sm mb-1">{t('terms.merchantTitle')}</p>
+              <p className="text-stone-900 dark:text-stone-100 font-medium">{legalName}</p>
+              <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">
+                {t('terms.idCodeLabel')}: {COMPANY.idCode}
+              </p>
             </div>
           </div>
         </div>

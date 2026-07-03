@@ -1,9 +1,12 @@
 'use client';
 
 import { useLanguage } from '@/lib/i18n';
+import { COMPANY } from '@/lib/company';
 
 export default function PrivacyPageClient() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+
+  const legalName = locale === 'ka' ? COMPANY.legalNameKa : COMPANY.legalNameEn;
 
   const SECTIONS = [
     { titleKey: 'privacy.section1Title', contentKey: 'privacy.section1Content' },
@@ -22,6 +25,18 @@ export default function PrivacyPageClient() {
             {t('privacy.title')}
           </h1>
         </section>
+
+        {/* Data controller */}
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6 mb-6">
+          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-3">
+            {t('terms.merchantTitle')}
+          </h2>
+          <p className="text-stone-900 dark:text-stone-100 font-medium">{legalName}</p>
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">
+            {t('terms.idCodeLabel')}: {COMPANY.idCode}
+          </p>
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">{COMPANY.email}</p>
+        </div>
 
         <div className="space-y-6">
           {SECTIONS.map((section, idx) => (

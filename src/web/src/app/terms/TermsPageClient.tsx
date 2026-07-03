@@ -1,17 +1,25 @@
 'use client';
 
 import { useLanguage } from '@/lib/i18n';
+import { COMPANY } from '@/lib/company';
 
 export default function TermsPageClient() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
 
-  const SECTIONS = [
-    { titleKey: 'terms.section1Title', contentKey: 'terms.section1Content' },
-    { titleKey: 'terms.section2Title', contentKey: 'terms.section2Content' },
-    { titleKey: 'terms.section3Title', contentKey: 'terms.section3Content' },
-    { titleKey: 'terms.section4Title', contentKey: 'terms.section4Content' },
-    { titleKey: 'terms.section5Title', contentKey: 'terms.section5Content' },
-    { titleKey: 'terms.section6Title', contentKey: 'terms.section6Content' },
+  const legalName = locale === 'ka' ? COMPANY.legalNameKa : COMPANY.legalNameEn;
+  const city = locale === 'ka' ? COMPANY.cityKa : COMPANY.cityEn;
+
+  const SECTIONS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({
+    titleKey: `terms.section${i}Title`,
+    contentKey: `terms.section${i}Content`,
+  }));
+
+  const merchantRows = [
+    { label: t('terms.merchantNameLabel'), value: legalName },
+    { label: t('terms.idCodeLabel'), value: COMPANY.idCode },
+    { label: t('terms.cityLabel'), value: city },
+    { label: t('terms.emailLabel'), value: COMPANY.email },
+    { label: t('terms.phoneLabel'), value: COMPANY.phone },
   ];
 
   return (
@@ -25,6 +33,21 @@ export default function TermsPageClient() {
             {t('terms.lastUpdated')}
           </p>
         </section>
+
+        {/* Merchant details */}
+        <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none p-6 mb-6">
+          <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100 mb-4">
+            {t('terms.merchantTitle')}
+          </h2>
+          <dl className="space-y-2.5">
+            {merchantRows.map((row) => (
+              <div key={row.label} className="flex justify-between gap-4 text-sm">
+                <dt className="text-stone-500 dark:text-stone-400">{row.label}</dt>
+                <dd className="text-stone-900 dark:text-stone-100 font-medium text-right">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
 
         <div className="space-y-6">
           {SECTIONS.map((section, idx) => (
