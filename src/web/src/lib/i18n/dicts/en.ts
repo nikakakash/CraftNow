@@ -1191,7 +1191,7 @@ const en: TranslationDict = {
       freeStageDesc: 'All jobs are currently free to apply to. No coins needed — just browse, apply, and get to work.',
       coinsTitle: 'Coins',
       coinsIntro: 'Coins are how craftsmen connect with clients on CraftNow.',
-      coinsBullet1: 'You start with 10 free coins when you sign up.',
+      coinsBullet1: 'You start with 7 free coins when you sign up.',
       coinsBullet2: 'Browsing jobs and applying is always free — coins are never spent to apply.',
       coinsBullet3: 'When a client offers you a job and you accept, {coins} coins are deducted and the client’s contact details unlock.',
       coinsBullet4: 'Declining an offer costs nothing. Running low? Buy more anytime.',
