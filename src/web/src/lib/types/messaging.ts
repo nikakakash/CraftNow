@@ -34,6 +34,8 @@ export interface NotificationDto {
   title: string;
   body?: string | null;
   link?: string | null;
+  /** Feature-specific payload used with `type` to render localized copy. */
+  metadata?: { credits?: number; balance?: number } | null;
   isRead: boolean;
   createdAt: string;
 }

@@ -694,6 +694,16 @@ const en: TranslationDict = {
       title: 'Notifications',
       empty: 'No notifications yet',
       markAllRead: 'Mark all as read',
+      creditPurchase: {
+        title: 'Payment confirmed',
+        body: '{credits} coins added. Current balance: {balance}.',
+      },
+      creditGrant: {
+        title: 'You received {credits} coins!',
+      },
+      creditDeduct: {
+        title: '{credits} coins were deducted',
+      },
     },
 
     common: {

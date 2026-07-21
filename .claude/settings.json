@@ -24,6 +24,15 @@
       "Bash(cd src/web && npm run build)",
       "Bash(ls *)",
       "Bash(mkdir *)"
+    ],
+    "deny": [
+      "Read(**/appsettings.Development.json)",
+      "Read(**/appsettings.Local.json)",
+      "Read(**/appsettings.*.Local.json)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.pfx)"
     ]
   },
   "hooks": {
@@ -33,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "powershell -NoProfile -Command \"$f = $env:CLAUDE_FILE; if ($f -and $f -match '\\.cs$' -and $f -match 'CraftNow\\.API') { Write-Host '[hook] Backend change - remember to update tests/' }\"",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \".claude/hooks/backend-test-reminder.ps1\"",
             "timeout": 5
           }
         ]

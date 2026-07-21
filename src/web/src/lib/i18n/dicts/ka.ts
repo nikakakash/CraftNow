@@ -713,6 +713,16 @@ const ka: TranslationDict = {
       title: 'შეტყობინებები',
       empty: 'შეტყობინებები არ არის',
       markAllRead: 'ყველას წაკითხულად მონიშვნა',
+      creditPurchase: {
+        title: 'გადახდა დადასტურდა',
+        body: 'დაგემატათ {credits} მონეტა. მიმდინარე ბალანსი: {balance}.',
+      },
+      creditGrant: {
+        title: 'მიიღეთ {credits} მონეტა!',
+      },
+      creditDeduct: {
+        title: 'ჩამოგეჭრათ {credits} მონეტა',
+      },
     },
 
     // ===== COMMON =====

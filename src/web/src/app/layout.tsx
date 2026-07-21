@@ -14,6 +14,7 @@ import { ThemeProvider } from "@/lib/theme-context";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Navbar } from "@/components/layout/Navbar";
 import { FooterCn } from "@/components/layout/FooterCn";
+import { NotificationToaster } from "@/components/layout/NotificationToaster";
 import { GlobalErrorListeners } from "@/components/layout/GlobalErrorListeners";
 import { ServiceWorkerRegistrar } from "@/components/layout/ServiceWorkerRegistrar";
 import { EmailCaptureGate } from "@/components/auth/EmailCaptureGate";
@@ -147,6 +148,7 @@ export default function RootLayout({
                 <ChatProvider>
                   <PresenceProvider>
                     <Navbar />
+                  <NotificationToaster />
                   <main className="flex-1 pt-16">{children}</main>
                   <FooterCn />
                   <ServiceWorkerRegistrar />

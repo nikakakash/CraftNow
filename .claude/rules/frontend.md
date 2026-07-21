@@ -17,7 +17,7 @@ description: "Next.js frontend coding conventions"
 ## i18n
 - `const { t } = useLanguage();` -- use `t('key.path')` for ALL UI text.
 - NEVER hardcode Georgian or Russian strings in JSX.
-- Add keys to BOTH `lib/i18n/dicts/ka.ts` and `lib/i18n/dicts/en.ts`. Russian is optional (falls through to en).
+- **Any UI text you add MUST have a corresponding translation in every language.** When you add or change a key, update ALL THREE dicts in the same change: `lib/i18n/dicts/ka.ts`, `en.ts`, AND `ru.ts` — never leave Russian to fall through to English. A key that exists in one dict but not the others is an incomplete change.
 - Editorial redesign copy goes under `cn.*` namespace.
 - `t()` returns the key itself as fallback for missing keys -- don't rely on `t('x') !== 'x'` checks.
 

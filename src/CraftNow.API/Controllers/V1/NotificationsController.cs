@@ -33,6 +33,7 @@ public class NotificationsController : ControllerBase
             Title = n.Title,
             Body = n.Body,
             Link = n.Link,
+            Metadata = NotificationDto.ParseMetadata(n.MetadataJson),
             IsRead = n.IsRead,
             CreatedAt = n.CreatedAt
         }).ToList());

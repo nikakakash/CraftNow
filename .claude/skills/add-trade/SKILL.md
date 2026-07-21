@@ -43,7 +43,7 @@ Ask the user for:
 
 6. **Trade icon:** `src/web/src/components/ui/TradeIcon.tsx` -- import the Lucide icon and add to `TRADE_LUCIDE_ICONS` map.
 
-7. **Translations:** `src/web/src/lib/i18n/dicts/ka.ts` AND `dicts/en.ts` -- add entries in:
+7. **Translations:** `src/web/src/lib/i18n/dicts/ka.ts`, `dicts/en.ts`, AND `dicts/ru.ts` (all three required) -- add entries in:
    - `trades` (trade name)
    - `tradeDescriptions` (one-liner description)
    - `subDescriptions` (per subcategory)

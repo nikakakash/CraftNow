@@ -65,6 +65,7 @@ public class NotificationService : INotificationService
                 title = entity.Title,
                 body = entity.Body,
                 link = entity.Link,
+                metadata = Models.DTOs.Notification.NotificationDto.ParseMetadata(entity.MetadataJson),
                 createdAt = entity.CreatedAt,
                 isRead = entity.IsRead
             }, ct);

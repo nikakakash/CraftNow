@@ -617,6 +617,7 @@ public class CreditService : ICreditService
                 title: $"You received {request.Credits} coins!",
                 body: request.Reason ?? "Admin credit grant",
                 link: "/dashboard?tab=credits",
+                metadata: new { credits = request.Credits },
                 alsoEmail: true,
                 ct: ct);
 
@@ -680,6 +681,7 @@ public class CreditService : ICreditService
                 title: $"{request.Credits} coins were deducted from your account",
                 body: request.Reason ?? "Admin credit deduction",
                 link: "/dashboard?tab=credits",
+                metadata: new { credits = request.Credits },
                 alsoEmail: true,
                 ct: ct);
 
@@ -740,6 +742,7 @@ public class CreditService : ICreditService
             title: "გადახდა დადასტურდა",
             body: $"დაგემატათ {credits} მონეტა. მიმდინარე ბალანსი: {newBalance}.",
             link: "/dashboard?tab=credits",
+            metadata: new { credits, balance = newBalance },
             alsoEmail: true,
             emailSubject: subject,
             emailHtmlBody: html,

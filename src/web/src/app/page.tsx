@@ -45,13 +45,27 @@ export default function Home() {
         overflow: 'hidden',
       }}
     >
-      {/* Hero background image */}
+      {/* Hero background image — tablet / desktop (>= md) */}
       <div
         aria-hidden
+        className="hidden md:block"
         style={{
           position: 'absolute',
           inset: 0,
           backgroundImage: 'url(/hero-bg.png)',
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+      />
+      {/* Hero background image — mobile only (< md): portrait Tbilisi shot */}
+      <div
+        aria-hidden
+        className="block md:hidden"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          backgroundImage: 'url(/hero-bg-mobile.jpg)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',

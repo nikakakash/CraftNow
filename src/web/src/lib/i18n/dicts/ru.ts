@@ -656,6 +656,16 @@ const ru: TranslationDict = {
       title: 'Уведомления',
       empty: 'Пока нет уведомлений',
       markAllRead: 'Отметить все прочитанным',
+      creditPurchase: {
+        title: 'Оплата подтверждена',
+        body: 'Начислено {credits} монет. Текущий баланс: {balance}.',
+      },
+      creditGrant: {
+        title: 'Вы получили {credits} монет!',
+      },
+      creditDeduct: {
+        title: 'Списано {credits} монет',
+      },
     },
 
     common: {

@@ -13,6 +13,16 @@ namespace CraftNow.API.Tests.Services;
 
 public class CreditServiceTests
 {
+    /// <summary>
+    /// True if the notification metadata object serializes to JSON containing
+    /// <c>"prop":value</c>. Kept as a plain method (not an inline lambda) because
+    /// expression trees can't call <c>JsonSerializer.Serialize</c> with its
+    /// omitted optional argument (CS0854).
+    /// </summary>
+    private static bool MetaHas(object? metadata, string prop, int value) =>
+        metadata != null
+        && System.Text.Json.JsonSerializer.Serialize(metadata).Contains($"\"{prop}\":{value}");
+
     private static CreditService CreateSut(
         CraftNow.API.Data.ApplicationDbContext db,
         IPaymentGateway? gateway = null,
@@ -424,7 +434,9 @@ public class CreditServiceTests
         // Receipt email: type credit.purchase, alsoEmail=true, Georgian subject + coins in text body.
         notifMock.Verify(x => x.NotifyAsync(
             craftsman.Id, "credit.purchase", It.IsAny<string>(), It.IsAny<string?>(),
-            It.IsAny<string?>(), It.IsAny<object?>(), true,
+            It.IsAny<string?>(),
+            It.Is<object?>(m => MetaHas(m, "credits", 45) && MetaHas(m, "balance", 45)),
+            true,
             It.Is<string?>(s => s != null && s.Contains("დადასტურდა")),
             It.Is<string?>(h => h != null && h.Contains("45 მონეტა")),
             It.Is<string?>(t => t != null && t.Contains("45 მონეტა")),
@@ -797,7 +809,8 @@ public class CreditServiceTests
 
         notifMock.Verify(x => x.NotifyAsync(
             craftsman.Id, "credit.grant", It.Is<string>(s => s.Contains("10")),
-            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(),
+            It.Is<object?>(m => MetaHas(m, "credits", 10)),
             true, It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -836,7 +849,8 @@ public class CreditServiceTests
         // Verify notification was sent
         notifMock.Verify(x => x.NotifyAsync(
             craftsman.Id, "credit.deduct", It.Is<string>(s => s.Contains("7")),
-            It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<object?>(),
+            It.IsAny<string?>(), It.IsAny<string?>(),
+            It.Is<object?>(m => MetaHas(m, "credits", 7)),
             true, It.IsAny<string?>(), It.IsAny<string?>(),
             It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
     }

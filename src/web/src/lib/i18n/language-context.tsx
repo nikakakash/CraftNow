@@ -4,9 +4,12 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 import { translations, type Locale } from './translations';
 import { ApiError } from '../api';
 
+/** Optional interpolation values; `{name}` placeholders in copy are replaced. */
+export type TParams = Record<string, string | number>;
+
 interface LanguageContextType {
   locale: Locale;
-  t: (key: string) => string;
+  t: (key: string, params?: TParams) => string;
   toggleLocale: () => void;
   setLocale: (locale: Locale) => void;
 }
@@ -22,13 +25,21 @@ function lookup(locale: Locale, keys: string[]): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-function getTranslation(locale: Locale, key: string): string {
+/** Replace `{name}` placeholders with values from `params` (leaves unknown ones intact). */
+function interpolate(str: string, params?: TParams): string {
+  if (!params) return str;
+  return str.replace(/\{(\w+)\}/g, (match, name) =>
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match,
+  );
+}
+
+function getTranslation(locale: Locale, key: string, params?: TParams): string {
   const keys = key.split('.');
   const primary = lookup(locale, keys);
-  if (primary !== undefined) return primary;
+  if (primary !== undefined) return interpolate(primary, params);
   if (locale === 'ru') {
     const fallback = lookup('en', keys);
-    if (fallback !== undefined) return fallback;
+    if (fallback !== undefined) return interpolate(fallback, params);
   }
   return key;
 }
@@ -59,13 +70,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [locale, setLocale]);
 
   const t = useCallback(
-    (key: string): string => getTranslation(locale, key),
+    (key: string, params?: TParams): string => getTranslation(locale, key, params),
     [locale],
   );
 
   // Prevent hydration mismatch - render with default locale until mounted
   if (!mounted) {
-    const defaultT = (key: string): string => getTranslation('ka', key);
+    const defaultT = (key: string, params?: TParams): string => getTranslation('ka', key, params);
     return (
       <LanguageContext.Provider
         value={{ locale: 'ka', t: defaultT, toggleLocale: () => {}, setLocale: () => {} }}

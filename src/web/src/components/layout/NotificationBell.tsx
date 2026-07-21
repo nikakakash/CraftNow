@@ -6,6 +6,7 @@ import { Bell } from 'lucide-react';
 import { api, AUTH_LOGOUT_EVENT } from '@/lib/api';
 import { useChat } from '@/lib/chat-context';
 import { useLanguage } from '@/lib/i18n';
+import { localizeNotification } from '@/lib/i18n/notification-copy';
 import { timeAgo } from '@/lib/utils';
 import type { NotificationDto } from '@/lib/types';
 
@@ -127,6 +128,7 @@ export function NotificationBell() {
               </div>
             )}
             {!loading && items.map((n) => {
+              const { title, body } = localizeNotification(n, t);
               const inner = (
                 <div
                   className={`px-4 py-3 border-b border-stone-100 dark:border-stone-800 hover:bg-stone-50 dark:hover:bg-stone-800/60 transition-colors cursor-pointer ${
@@ -139,11 +141,11 @@ export function NotificationBell() {
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-medium text-stone-900 dark:text-stone-100 truncate">
-                        {n.title}
+                        {title}
                       </p>
-                      {n.body && (
+                      {body && (
                         <p className="text-xs text-stone-600 dark:text-stone-400 line-clamp-2 mt-0.5">
-                          {n.body}
+                          {body}
                         </p>
                       )}
                       <p className="text-[11px] text-stone-400 mt-1">
