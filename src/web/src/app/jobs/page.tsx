@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import JobsPageClient from './JobsPageClient';
 
 export const metadata: Metadata = {
-  title: 'Browse Jobs',
+  title: 'ღია სამუშაოები თბილისში',
   description:
-    'Open job requests from customers in Tbilisi. Bid on plumbing, electrical, carpentry and handyman jobs.',
+    'თბილისელი კლიენტების ღია განცხადებები ხელოსნებისთვის. მიიღე სანტექნიკის, ელექტრობის, დურგლობისა და სახლის მოვლის სამუშაოები.',
   openGraph: {
-    title: 'Browse Jobs | CraftNow',
+    title: 'ღია სამუშაოები თბილისში | CraftNow',
     description:
-      'Open job requests from customers in Tbilisi. Bid and win work.',
+      'თბილისელი კლიენტების ღია განცხადებები — იპოვე და მიიღე სამუშაო.',
   },
 };
 

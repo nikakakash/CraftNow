@@ -95,7 +95,7 @@ POSTGRES_PASSWORD=<generate: openssl rand -hex 32>
 JWT_KEY=<generate: openssl rand -base64 64>
 
 # Admin bootstrap (first deploy only)
-ADMIN_EMAIL=admin@craftnow.ge
+ADMIN_EMAIL=craftnowteam@gmail.com
 ADMIN_PASSWORD=<strong random password>
 ADMIN_PHONE=+995XXXXXXXXX
 

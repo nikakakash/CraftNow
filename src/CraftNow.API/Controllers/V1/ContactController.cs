@@ -34,7 +34,7 @@ public class ContactController : ControllerBase
 
         await _emailSender.SendAsync(new EmailMessage
         {
-            ToAddress = "info@craftnow.ge",
+            ToAddress = "craftnowteam@gmail.com",
             ToName = "CraftNow Support",
             Subject = $"[CraftNow Contact] from {request.Name.Replace("\r", "").Replace("\n", "")}",
             HtmlBody = $"""

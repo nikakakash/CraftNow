@@ -1,9 +1,10 @@
 # CraftNow — Operations Runbook
 
 Every emergency / operational procedure for CraftNow. Lives with the code so
-it stays in sync. All Azure-specific commands use placeholder names
-(`craftnow-api`, `craftnow-db`) — substitute the actual resource names once
-you have them provisioned.
+it stays in sync.
+
+**Stack:** API + Next.js on **Railway**, **Railway managed Postgres**, file
+storage on **Cloudflare R2**, email via **Brevo** (SMTP), payments via **Flitt**.
 
 Severity levels used below:
 
@@ -22,7 +23,7 @@ Before touching anything:
 | API liveness | `GET /healthz` | `200 Healthy` |
 | API readiness | `GET /readyz` | `200 Healthy` (DB reachable) |
 | Swagger | `GET /swagger` (dev only) | Page renders |
-| Logs | `stdout` (Azure Log Stream) or `logs/craftnow-*.log` | One JSON line per request, no repeating `Fatal` |
+| Logs | Railway → service → **Deploy logs / Observability**, or `logs/craftnow-*.log` locally | One JSON line per request, no repeating `Fatal` |
 | Frontend | `GET /` | SSR renders, no 5xx |
 
 If `/readyz` fails but `/healthz` succeeds → database problem, jump to §5.
@@ -32,8 +33,8 @@ If `/readyz` fails but `/healthz` succeeds → database problem, jump to §5.
 ## 2. Rotate the JWT signing key
 
 Never reuse a leaked key. Rotating invalidates every existing access token
-(users need to sign in again) but **not** refresh tokens — those are
-cryptographically independent.
+(users need a token refresh) but **not** refresh tokens — those are random,
+cryptographically independent strings.
 
 1. Generate a new 64-byte key:
 
@@ -41,25 +42,17 @@ cryptographically independent.
    openssl rand -base64 64
    ```
 
-2. Update the secret in Azure App Service (or wherever the API runs):
+2. Update `Jwt__Key` in the Railway **api** service → **Variables**, then
+   redeploy/restart the service.
 
-   ```bash
-   az webapp config appsettings set \
-     --resource-group craftnow-rg \
-     --name craftnow-api \
-     --settings Jwt__Key="<new-key>"
-   ```
+3. Clients holding old access tokens get 401 on the next request and silently
+   refresh via `/auth/refresh` (access token lifetime is 15 min).
 
-3. Restart the API. Clients holding old access tokens will get 401 on
-   the next request and silently refresh via `/auth/refresh`.
-
-4. **If the key was leaked**, also run:
+4. **If the key was leaked**, also force every user to re-login:
 
    ```sql
    UPDATE "RefreshTokens" SET "RevokedAt" = now() WHERE "RevokedAt" IS NULL;
    ```
-
-   to force every user to re-login.
 
 ---
 
@@ -106,9 +99,9 @@ WHERE r."UserId" = (SELECT "Id" FROM "AspNetUsers" WHERE "Email" = 'badactor@exa
   AND r."RevokedAt" IS NULL;
 ```
 
-The `BanEnforcementMiddleware` caches ban status for 30 seconds — expect up to
-a 30s grace period before API calls start returning 401. To make it immediate,
-bounce the API.
+Ban status (and the `ssv` SecurityStamp check) is cached for 30 seconds — expect
+up to a 30s grace period before API calls start returning 401. To make it
+immediate, restart the API.
 
 ---
 
@@ -119,18 +112,18 @@ bounce the API.
 - `/readyz` returns `503`.
 - Logs full of `Npgsql.PostgresException` or connection-refused errors.
 
-### Postgres container / server down
+### Postgres down
 
 ```bash
 # Local / Docker
 docker compose ps
 docker compose up -d db          # restart DB only
 docker compose logs -f db        # tail
-
-# Azure Database for PostgreSQL
-az postgres flexible-server list -o table
-az postgres flexible-server restart --resource-group craftnow-rg --name craftnow-db
 ```
+
+For **Railway Postgres**: check the plugin's status in the Railway dashboard,
+its metrics, and recent deploy events. Railway restarts the managed instance;
+there is no `az`/CLI server to bounce yourself.
 
 ### Applying migrations safely in prod
 
@@ -170,101 +163,106 @@ recent backup — there is no magic way back.
 
 ---
 
-## 6. Storage — swap local → Azure Blob
+## 6. Storage (Cloudflare R2)
 
-When you are ready:
+Production file storage is **Cloudflare R2** (`R2FileStorage`), served from the
+`cdn.craftnow.ge` custom domain. `FileStorage__Provider = R2` in prod; `Local`
+(which writes to the container's ephemeral disk) is dev-only.
 
-1. Provision a Storage Account + private container named `uploads`.
-2. In Azure App Service config:
+If uploads start failing:
 
-   ```
-   FileStorage__Provider            = AzureBlob
-   FileStorage__AzureConnectionString = <connection string>
-   FileStorage__AzureContainerName    = uploads
-   ```
+- [ ] Check `FileStorage__R2__AccessKeyId` / `SecretAccessKey` are set and the
+      token still has read/write on the `craftnow-uploads` bucket.
+- [ ] Confirm the bucket and the `cdn.craftnow.ge` binding still exist in the
+      Cloudflare R2 dashboard.
+- [ ] Verify `FileStorage__R2__PublicBaseUrl` matches the public URL that image
+      links are generated against.
 
-3. Finish the `TODO(azure)` method bodies in
-   [`AzureBlobFileStorage.cs`](../src/CraftNow.API/Infrastructure/Storage/AzureBlobFileStorage.cs).
-4. Deploy. Old links to `wwwroot/uploads/*` on the previous host will 404 —
-   migrate existing files separately with `azcopy sync`.
-
----
-
-## 7. Email — swap console → SMTP
-
-1. Pick a provider (Azure Communication Services, Brevo, SendGrid — all have
-   SMTP endpoints that match the existing `SmtpEmailSender` stub).
-2. Set:
-
-   ```
-   Email__Provider = Smtp
-   Email__SmtpHost = smtp.brevo.com
-   Email__SmtpPort = 587
-   Email__SmtpUser = ...
-   Email__SmtpPassword = ...
-   Email__FromAddress = no-reply@craftnow.ge
-   Email__FromName    = CraftNow
-   ```
-
-3. Finish the `TODO(smtp)` body in
-   [`SmtpEmailSender.cs`](../src/CraftNow.API/Infrastructure/Email/SmtpEmailSender.cs).
-4. Send a test email via the "forgot password" flow with a real inbox before
-   switching DNS / SPF / DKIM.
+To rotate the R2 credentials: create a new R2 API token, update the two Railway
+variables, redeploy. Old objects keep their URLs (the bucket is unchanged).
 
 ---
 
-## 8. Payments — activate BOG / TBC
+## 7. Email (Brevo SMTP)
 
-Both `BogIPayGateway` and `TbcPayGateway` are skeletal with TODO markers.
+Transactional email goes through **Brevo** via `SmtpEmailSender`. Config:
+
+```
+Email__Provider        = Smtp
+Email__Smtp__Host      = smtp-relay.brevo.com
+Email__Smtp__Port      = 587
+Email__Smtp__Username  = ...
+Email__Smtp__Password  = ...
+Email__Smtp__UseStartTls = true
+Email__FromAddress     = craftnowteam@gmail.com
+Email__FromName        = CraftNow
+```
+
+If mail stops arriving:
+
+- [ ] Check the Brevo dashboard for send failures / suspended account.
+- [ ] Confirm SPF / DKIM DNS records for the sending domain are still valid.
+- [ ] Send a test via the "forgot password" flow to a real inbox.
+- [ ] In dev, `Email__Provider = Console` prints the message to the log instead.
+
+---
+
+## 8. Payments (Flitt)
+
 The live gateway is selected via `Payments:Provider`; default is `NoOp`
-(bookings are "pay in person").
+(pre-launch, coins can't be bought). Production uses **Flitt**.
 
-Pre-flight before flipping a real provider on:
+Pre-flight before flipping Flitt on:
 
-- [ ] Merchant contract signed with the bank.
-- [ ] Webhook signing secret stored in Key Vault, NOT appsettings.
-- [ ] `/api/v1/payments/webhook/*` endpoints reachable from the bank's IP
-      range (whitelist in WAF).
-- [ ] Test purchases done in the bank's sandbox URL first.
-- [ ] Refund flow tested on at least one sandbox booking.
+- [ ] Flitt merchant contract approved; MerchantId + Payment Key obtained.
+- [ ] Payment Key / secrets set as Railway variables, NOT in appsettings.
+- [ ] `Payments__Flitt__CallbackUrl` reachable from Flitt's servers (the
+      server-to-server callback that credits coins).
+- [ ] Test purchase done with Flitt's test card first; confirm the callback
+      credits the balance and `/payments/result` shows success.
+- [ ] Refund/credit path (see Terms §9 "Coins & Lead Access") tested once.
 
-Once green:
+Config:
 
 ```
-Payments__Provider = BogIPay    # or TbcPay
-Payments__MerchantId = ...
-Payments__ApiKey = ...
-Payments__WebhookSecret = ...
+Payments__Provider           = Flitt
+Payments__Flitt__MerchantId  = ...
+Payments__Flitt__PaymentKey  = ...
+Payments__Flitt__ResponseUrl = https://craftnow.ge/payments/result
+Payments__Flitt__CallbackUrl = https://api.craftnow.ge/api/v1/payments/webhook
 ```
+
+(`BogIPay` config remains in appsettings as a dormant alternative but is not the
+active provider.)
 
 ---
 
 ## 9. File retention / cleanup
 
-The API writes to `wwwroot/uploads/{profiles|jobs|portfolio|verifications}`.
+Uploads live in R2 under `{profiles|jobs|portfolio|verifications}/` prefixes.
 There is no automated GC yet. Manual purge once per quarter:
 
 ```bash
-# Orphaned profile images (no matching user with that URL)
+# List referenced portfolio URLs from the DB
 psql "$PROD_CONN" -c "SELECT unnest(regexp_split_to_array(\"PortfolioUrls\", ',')) FROM \"AspNetUsers\""
-# Compare against filesystem, delete anything unreferenced.
+# Compare against the R2 bucket listing, delete anything unreferenced.
 ```
 
-When migrated to Azure Blob, set a Lifecycle Management rule on the
-container to auto-move blobs older than 180 days to Cool tier.
+Optionally set an R2 **lifecycle rule** to expire objects under a temp prefix
+after N days.
 
 ---
 
 ## 10. Bounce the API
 
 ```bash
-# Azure App Service
-az webapp restart --resource-group craftnow-rg --name craftnow-api
+# Railway: Restart the `api` service from the dashboard (⋯ → Restart),
+# or redeploy the latest deployment.
 
-# Docker
+# Docker (local)
 docker compose restart api
 
-# Systemd
+# Systemd (self-host)
 sudo systemctl restart craftnow-api
 ```
 
@@ -276,15 +274,17 @@ After restart, confirm `/healthz` and `/readyz` are `200`, then spot-check
 ## 11. Backups
 
 - **Local dev**: `docker compose down -v` is destructive — never run in prod.
-- **Azure Postgres Flexible**: automatic backups with 7-day point-in-time
-  recovery; configure 35-day retention once you go live.
+- **Railway Postgres**: managed backups per the plugin's settings — confirm the
+  retention/point-in-time window in the Railway dashboard and set it as high as
+  the plan allows before go-live.
 - **Manual dump** (ad-hoc before risky migration):
 
   ```bash
   pg_dump "$PROD_CONN" --format=custom --file=backup-$(date +%Y%m%d-%H%M).dump
   ```
 
-- Store dumps in a separate Azure Storage Account with soft-delete enabled.
+- Store dumps off-platform (e.g. an R2 bucket with versioning, or local
+  encrypted storage).
 
 ---
 
@@ -293,12 +293,15 @@ After restart, confirm `/healthz` and `/readyz` are `200`, then spot-check
 | Thing | Owner |
 |-------|-------|
 | Everything | Nika Kakashvili |
-| Payments contract | Bank of Georgia / TBC merchant rep (TBD) |
-| Domain / DNS | registrar console |
-| TLS certs | Azure App Service managed cert (auto-renew) |
+| Payments | Flitt merchant support |
+| Domain / DNS | registrar + Cloudflare console |
+| Hosting / TLS | Railway (managed certs, auto-renew) |
+| File storage | Cloudflare R2 dashboard |
 
 ---
 
 ## Changelog
 
 - 2026-04 — initial runbook.
+- 2026-07 — updated for the Railway + Cloudflare R2 + Brevo + Flitt stack
+  (was Azure App Service + Azure Blob + BogIPay).

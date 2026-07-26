@@ -39,7 +39,7 @@ public static class CraftNowServicesExtensions
         services.AddHttpClient<IGeocoder, NominatimGeocoder>(client =>
         {
             client.BaseAddress = new Uri("https://nominatim.openstreetmap.org/");
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("CraftNow/1.0 (+mailto:craftnow.api@gmail.com)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("CraftNow/1.0 (+mailto:craftnowteam@gmail.com)");
             client.Timeout = TimeSpan.FromSeconds(5);
         });
 

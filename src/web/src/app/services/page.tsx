@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import ServicesPageClient from './ServicesPageClient';
 
 export const metadata: Metadata = {
-  title: 'Home Services',
+  title: 'სერვისები და ხელობები',
   description:
-    'Request plumbing, electrical, carpentry, drain cleaning, HVAC, finishing and handyman services in Tbilisi. Get quotes from verified craftsmen.',
+    'სანტექნიკა, ელექტრობა, დურგლობა, საკანალიზაციო სამუშაოები, გათბობა-გაგრილება, მოსაპირკეთებელი და სახლის მოვლის სერვისები თბილისში. მიიღე შეთავაზებები გადამოწმებული ოსტატებისგან.',
   openGraph: {
-    title: 'Home Services | CraftNow',
+    title: 'სერვისები და ხელობები | CraftNow',
     description:
-      'Request home services in Tbilisi. Get quotes from verified craftsmen.',
+      'იპოვე სახლის სერვისები თბილისში და მიიღე შეთავაზებები გადამოწმებული ოსტატებისგან.',
   },
 };
 

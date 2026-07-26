@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import TermsPageClient from './TermsPageClient';
 
 export const metadata: Metadata = {
-  title: 'Terms of Service',
+  title: 'მომსახურების პირობები',
   description:
-    'Terms of Service for CraftNow — the craftsman booking platform in Georgia.',
+    'CraftNow-ის მომსახურების პირობები — ხელოსნების დაჯავშნის პლატფორმა საქართველოში.',
 };
 
 export default function TermsPage() {

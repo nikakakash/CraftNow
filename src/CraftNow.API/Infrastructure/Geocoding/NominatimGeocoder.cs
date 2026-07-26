@@ -11,7 +11,7 @@ namespace CraftNow.API.Infrastructure.Geocoding;
 /// when a craftsman saves their service location.
 /// <para>
 /// Per Nominatim's policy we send a <c>User-Agent</c> identifying the application
-/// and a contact email (<c>craftnow.api@gmail.com</c>) so their maintainers can
+/// and a contact email (<c>craftnowteam@gmail.com</c>) so their maintainers can
 /// reach us before banning on abuse. Coordinates are cached forever on the owning
 /// row (a geocoded address doesn't move), so we never re-query the same input.
 /// </para>

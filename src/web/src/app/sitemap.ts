@@ -16,8 +16,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/contact",
     "/privacy",
     "/terms",
-    "/auth/login",
-    "/auth/register",
   ].map((p) => ({
     url: `${SITE_URL}${p}`,
     lastModified: now,
@@ -34,5 +32,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  return [...staticRoutes, ...serviceRoutes];
+  // Per-trade craftsman landing pages (audit finding #12).
+  const craftsmenTradeRoutes: MetadataRoute.Sitemap = Object.keys(TRADE_SLUGS).map(
+    (slug) => ({
+      url: `${SITE_URL}/craftsmen/trade/${slug}`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.8,
+    }),
+  );
+
+  return [...staticRoutes, ...serviceRoutes, ...craftsmenTradeRoutes];
 }

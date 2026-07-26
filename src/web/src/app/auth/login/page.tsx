@@ -22,6 +22,11 @@ function LoginForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  // Contextual subtitle: when the post-login destination is the credits tab
+  // (e.g. arriving from the pricing page's "buy coins" CTA), tell the user why
+  // they're being asked to sign in.
+  const coinsIntent = (searchParams.get('redirect') ?? '').includes('tab=credits');
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -44,7 +49,9 @@ function LoginForm() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <GlassCard className="max-w-md w-full p-8">
         <h1 className="text-3xl font-extrabold text-stone-900 dark:text-stone-100 mb-2">{t('login.title')}</h1>
-        <p className="text-stone-500 dark:text-stone-400 mb-6">{t('login.subtitle')}</p>
+        <p className="text-stone-500 dark:text-stone-400 mb-6">
+          {coinsIntent ? t('login.coinsPrompt') : t('login.subtitle')}
+        </p>
 
         {error && (
           <div role="alert" className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-600 dark:text-red-400 text-sm">

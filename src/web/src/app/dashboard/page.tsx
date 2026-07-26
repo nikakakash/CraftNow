@@ -218,8 +218,15 @@ function DashboardContent() {
   const highlightId = searchParams.get('highlight') ?? null;
 
   useEffect(() => {
-    if (!authLoading && !user) router.push('/auth/login?redirect=/dashboard');
-  }, [user, authLoading, router]);
+    if (!authLoading && !user) {
+      // Preserve the requested tab (and any other query) so that, after login,
+      // the user lands exactly where they were headed — e.g. the pricing page's
+      // "buy coins" CTA points here with ?tab=credits.
+      const qs = searchParams.toString();
+      const target = `/dashboard${qs ? `?${qs}` : ''}`;
+      router.push(`/auth/login?redirect=${encodeURIComponent(target)}`);
+    }
+  }, [user, authLoading, router, searchParams]);
 
   useEffect(() => {
     if (!user || activeTab) return;

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
-import { SUBCATEGORIES, TRADE_TO_SLUG } from '@/lib/subcategories';
+import { SUBCATEGORIES, TRADE_TO_SLUG, tradeFromPrice } from '@/lib/subcategories';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { imageUrl } from '@/lib/utils';
@@ -15,7 +15,6 @@ import { SectionHead } from '@/components/editorial/SectionHead';
 import { Reveal } from '@/components/editorial/Reveal';
 import { Photo } from '@/components/editorial/Photo';
 import { Ornament } from '@/components/editorial/Ornament';
-import { LiveTicker } from '@/components/editorial/LiveTicker';
 import { SearchInput } from '@/components/editorial/SearchInput';
 import { CraftsmanCard as CraftsmanCardEditorial } from '@/components/editorial/CraftsmanCard';
 
@@ -25,31 +24,34 @@ import { CraftsmanCard as CraftsmanCardEditorial } from '@/components/editorial/
 // ===========================================================================
 
 /**
- * Per-trade curated Unsplash URLs + warm tint. Same images as the /services
- * hero thumbnails so the two pages feel of-a-piece. Deliberately hand-picked
- * (not user uploads) — they set the brand mood for the home page.
+ * Per-trade curated photo + warm tint. Self-hosted in /public/cn-stock (see
+ * download note at file end) so the home page never depends on a third-party
+ * image host. Deliberately hand-picked (not user uploads) — they set the brand
+ * mood for the home page.
  */
 const TRADE_VISUAL: Record<TradeType, { img: string; tint: string }> = {
-  1: { img: 'https://images.unsplash.com/photo-1607472586893-edb57bdc0e39?w=1600&q=75', tint: '#B45E3A' }, // Plumber
-  2: { img: 'https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1600&q=75', tint: '#C89838' }, // Electrician
-  3: { img: 'https://images.unsplash.com/photo-1497219055242-93359eeed651?w=1600&q=75', tint: '#8B5A3C' }, // Carpenter
-  4: { img: 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?w=1600&q=75', tint: '#4C6B7B' }, // DrainCleaning
-  5: { img: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=1600&q=75', tint: '#6B6354' }, // Handyman
-  6: { img: 'https://images.unsplash.com/photo-1757219525975-03b5984bc6e8?w=1600&q=75', tint: '#5B7B8C' }, // HVAC
-  7: { img: 'https://images.unsplash.com/photo-1615529182904-14819c35db37?w=1600&q=75', tint: '#A8553E' }, // Finisher
+  1: { img: '/cn-stock/trade-plumber.jpg', tint: '#B45E3A' }, // Plumber
+  2: { img: '/cn-stock/trade-electrician.jpg', tint: '#C89838' }, // Electrician
+  3: { img: '/cn-stock/trade-carpenter.jpg', tint: '#8B5A3C' }, // Carpenter
+  4: { img: '/cn-stock/trade-drain.jpg', tint: '#4C6B7B' }, // DrainCleaning
+  5: { img: '/cn-stock/trade-handyman.jpg', tint: '#6B6354' }, // Handyman
+  6: { img: '/cn-stock/trade-hvac.jpg', tint: '#5B7B8C' }, // HVAC
+  7: { img: '/cn-stock/trade-finisher.jpg', tint: '#A8553E' }, // Finisher
 };
 
 // How-it-works step photography. One per step, 4:3 frame. Kept here rather
 // than in an asset manifest because they're purely editorial and rarely change.
 const HOW_IMAGES = [
-  'https://images.unsplash.com/photo-1512428559087-560fa5ceab42?w=1200&q=75',
-  'https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=1200&q=75',
-  'https://images.unsplash.com/photo-1556909114-f6e7ad7d3136?w=1200&q=75',
+  '/cn-stock/how-1.jpg',
+  '/cn-stock/how-2.jpg',
+  '/cn-stock/how-3.jpg',
 ];
 
-// Editorial section + CTA portrait — single master-at-workshop shot.
-const EDITORIAL_IMG = 'https://images.unsplash.com/photo-1565043589221-1a6fd9ae45c7?w=1200&q=75';
-const CTA_IMG = 'https://images.unsplash.com/photo-1609205807107-e8ec2120f9de?w=800&q=75';
+// Editorial section portrait + CTA portrait. Self-hosted in /public/cn-stock so
+// the page never depends on a third-party host that can 404 (the previous CTA
+// Unsplash URL did exactly that).
+const EDITORIAL_IMG = '/cn-stock/editorial.jpg';
+const CTA_IMG = '/cn-stock/cta.jpg';
 
 export default function Home() {
   const { t, locale } = useLanguage();
@@ -84,27 +86,18 @@ export default function Home() {
 
   const featured = useMemo(() => craftsmen.slice(0, 8), [craftsmen]);
 
-  // Rotating ticker — static brand voice copy. The reference calls this "Live"
-  // but it's just flavor; wiring real notifications would create a fidgety UI.
-  const tickerFeed = useMemo(
-    () => [
-      { text: t('cn.ticker.booking') || 'A plumber accepted a booking in Vake', time: '2m' },
-      { text: t('cn.ticker.review') || 'New 5★ review in Mtatsminda', time: '5m' },
-      { text: t('cn.ticker.verified') || 'Master carpenter just verified', time: '9m' },
-      { text: t('cn.ticker.posted') || 'Job posted in Saburtalo', time: '14m' },
-      { text: t('cn.ticker.online') || '12 craftsmen online now', time: 'now' },
-    ],
-    [t],
-  );
-
-  // Stats strip — static marketing numbers. Copy only (not real platform stats).
+  // Value strip — honest, launch-appropriate statements that are true regardless
+  // of inventory. Deliberately NOT activity numbers: with a brand-new marketplace
+  // any real count reads as "0", and fabricated counts (the old 1,247 / 28,900+)
+  // contradicted the per-category tiles below. Swap back to real counts once the
+  // platform has genuine volume.
   const stats = useMemo(
     () => [
-      { num: '1,247', label: t('cn.stats.verified') || 'verified craftsmen' },
-      { num: '28,900+', label: t('cn.stats.jobs') || 'jobs completed' },
-      { num: '4.91', label: t('cn.stats.avgRating') || 'avg. rating' },
-      { num: '14 min', label: t('cn.stats.response') || 'avg. response' },
-      { num: '12', label: t('cn.stats.districts') || 'Tbilisi districts' },
+      { num: t('cn.stats.n1'), label: t('cn.stats.l1') },
+      { num: t('cn.stats.n2'), label: t('cn.stats.l2') },
+      { num: t('cn.stats.n3'), label: t('cn.stats.l3') },
+      { num: t('cn.stats.n4'), label: t('cn.stats.l4') },
+      { num: t('cn.stats.n5'), label: t('cn.stats.l5') },
     ],
     [t],
   );
@@ -133,7 +126,8 @@ export default function Home() {
   // Fallback strings cover the common case where `cn.home.*` keys don't exist yet
   // (Phase 8 will formalize them).
   const heroKicker = t('cn.home.heroKicker') || (locale === 'ka' ? 'თბილისი · 2026 წლიდან' : 'Tbilisi · Est. 2026');
-  const liveNowLabel = t('cn.home.liveNow') || (locale === 'ka' ? 'ლაივი' : 'Live');
+  const liveNowLabel = t('cn.home.liveNow') || (locale === 'ka' ? 'ახალი' : 'New');
+  const onboardingLabel = t('cn.home.onboarding');
   const heroTitleA = t('cn.home.heroTitleA') || (locale === 'ka' ? 'შენი ოსტატი —' : 'Your trade,');
   const heroTitleB = t('cn.home.heroTitleB') || (locale === 'ka' ? 'ნაპოვნი.' : 'found.');
   const heroTitleC = t('cn.home.heroTitleC') || (locale === 'ka' ? 'ახლო მეზობლის მიერ.' : 'By your neighbors.');
@@ -177,17 +171,31 @@ export default function Home() {
             <Kicker>{heroKicker}</Kicker>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Kicker>{liveNowLabel}</Kicker>
+              {/* Honest founding badge — a single static statement about the
+                  launch, not a fabricated stream of live bookings/reviews. */}
               <div
                 className="ticker-pill"
                 style={{
-                  width: 260,
                   maxWidth: '100%',
                   background: 'rgba(14,14,14,0.05)',
                   padding: '8px 14px',
                   borderRadius: 999,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
                 }}
               >
-                <LiveTicker feed={tickerFeed} />
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: 999,
+                    background: 'var(--accent)',
+                    flexShrink: 0,
+                  }}
+                  aria-hidden
+                />
+                <span className="text-xs tracking-[-0.005em]">{onboardingLabel}</span>
               </div>
             </div>
           </div>
@@ -265,6 +273,8 @@ export default function Home() {
           >
             <SearchInput
               placeholder={searchPlaceholder}
+              label={t('cn.home.searchLabel')}
+              submitLabel={t('hero.search')}
               onSubmit={handleSearchSubmit}
             />
           </Reveal>
@@ -297,6 +307,10 @@ export default function Home() {
               return [
                 <div
                   key={`${key}-stat`}
+                  // Only the first of the three seamless-loop copies is exposed
+                  // to assistive tech; the visual duplicates are hidden so screen
+                  // readers announce each stat once (audit finding #18).
+                  aria-hidden={rep !== 0}
                   style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexShrink: 0 }}
                 >
                   <span
@@ -362,10 +376,10 @@ export default function Home() {
               const visual = TRADE_VISUAL[trade];
               const count = countsByTrade[trade] ?? 0;
               const subs = SUBCATEGORIES[trade];
-              const fromPrice = subs.reduce(
-                (min, s) => (s.priceRange && s.priceRange.min < min ? s.priceRange.min : min),
-                Infinity,
-              );
+              // Honest "from" price: lowest fixed-price start, or per-unit (with
+              // unit) for trades priced entirely per m². Avoids the old
+              // misleading "from ₾3" that was actually a per-metre rate.
+              const from = tradeFromPrice(subs);
               return (
                 <Reveal key={trade} delay={i * 60}>
                   <Link
@@ -434,7 +448,9 @@ export default function Home() {
                       }}
                     >
                       <span className="mono" style={{ letterSpacing: '0.04em' }}>
-                        {count} {(t('cn.home.pros') || 'pros').toLowerCase()}
+                        {count > 0
+                          ? `${count} ${(t('cn.home.pros') || 'pros').toLowerCase()}`
+                          : t('cn.home.joining')}
                       </span>
                     </div>
                     <div
@@ -471,7 +487,7 @@ export default function Home() {
                           className="mono"
                           style={{ fontSize: 11, opacity: 0.8, letterSpacing: '0.04em' }}
                         >
-                          {(t('cn.home.from') || 'from').toLowerCase()} ₾{Number.isFinite(fromPrice) ? fromPrice : '—'}
+                          {(t('cn.home.from') || 'from').toLowerCase()} {from ? `₾${from.value}${from.unit ? `/${from.unit}` : ''}` : '—'}
                         </span>
                         <span
                           style={{
@@ -632,7 +648,7 @@ export default function Home() {
               right={
                 <div style={{ display: 'flex', gap: 8 }}>
                   <button
-                    aria-label="prev"
+                    aria-label={t('cn.home.prevCraftsman')}
                     onClick={() =>
                       featRowRef.current?.scrollBy({ left: -360, behavior: 'smooth' })
                     }
@@ -641,7 +657,7 @@ export default function Home() {
                     ←
                   </button>
                   <button
-                    aria-label="next"
+                    aria-label={t('cn.home.nextCraftsman')}
                     onClick={() =>
                       featRowRef.current?.scrollBy({ left: 360, behavior: 'smooth' })
                     }
@@ -701,7 +717,9 @@ export default function Home() {
           <div className="edit-grid">
             <Reveal>
               <Photo
-                label="master · old town"
+                /* Decorative mood portrait — the adjacent philosophy copy carries
+                   the meaning, so it takes empty alt text (audit finding #19). */
+                label=""
                 aspect="3/4"
                 tint="#6B4A2E"
                 src={EDITORIAL_IMG}
@@ -854,7 +872,7 @@ export default function Home() {
                         ? 'შეუერთდი CraftNow-ს და დაიწყე კლიენტების მიღება უკვე დღეს.'
                         : 'Join CraftNow and start receiving clients today.')}
                   </p>
-                  <Link href="/auth/register">
+                  <Link href="/auth/register?role=craftsman">
                     <button
                       className="btn"
                       style={{
@@ -872,7 +890,8 @@ export default function Home() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'center' }}>
                   <Photo
-                    label="craftsman · workshop"
+                    /* Decorative CTA portrait — empty alt (audit finding #19). */
+                    label=""
                     aspect="1/1"
                     tint="#7A3420"
                     src={CTA_IMG}
@@ -930,8 +949,13 @@ function scrollBtn(): React.CSSProperties {
   };
 }
 
-// Note: the `imageUrl` import is retained for parity with the other redesigned
-// pages even though the hero/CTA images are Unsplash (absolute) URLs. If we
-// move these to /public/cn-stock/*.jpg later, wrapping them in imageUrl() will
-// keep API_ORIGIN prefixing clean.
+// Note: the home-page hero/category/CTA imagery is self-hosted under
+// /public/cn-stock/*.jpg (same-origin, relative paths) — NOT user uploads — so
+// it is passed to <Photo> directly and does NOT go through imageUrl() (which is
+// for API-hosted upload URLs). The import is retained for parity with the other
+// redesigned pages.
+//
+// To refresh these assets, re-download into public/cn-stock with matching names:
+//   trade-{plumber,electrician,carpenter,drain,handyman,hvac,finisher}.jpg,
+//   how-{1,2,3}.jpg, editorial.jpg, cta.jpg
 void imageUrl;

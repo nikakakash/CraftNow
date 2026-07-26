@@ -9,11 +9,11 @@ namespace CraftNow.API.Infrastructure.Email;
 ///
 /// Activate with config (user-secrets or env vars):
 ///   Email__Provider=Smtp
-///   Email__FromAddress=craftnow.api@gmail.com
+///   Email__FromAddress=craftnowteam@gmail.com
 ///   Email__FromName=CraftNow
 ///   Email__Smtp__Host=smtp-relay.brevo.com
 ///   Email__Smtp__Port=587
-///   Email__Smtp__Username=craftnow.api@gmail.com
+///   Email__Smtp__Username=craftnowteam@gmail.com
 ///   Email__Smtp__Password=xsmtpsib-...
 ///   Email__Smtp__UseStartTls=true
 /// </summary>

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/lib/i18n';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
+import { TRADE_TO_SLUG } from '@/lib/subcategories';
 import { PaymentMarks } from '@/components/editorial/PaymentMarks';
 
 /**
@@ -21,9 +22,10 @@ export function FooterCn() {
 
   if (pathname.startsWith('/admin') || pathname.startsWith('/messages')) return null;
 
-  // Only the first 5 trades go in the Services column — fits the reference layout
-  // cleanly without making the column taller than its neighbors.
-  const servicesColumn = ALL_TRADES.slice(0, 5);
+  // All seven trades — the footer must mirror the full catalog, not a subset
+  // (audit finding #23 flagged the two missing categories). Driven off
+  // ALL_TRADES so a new trade appears here automatically.
+  const servicesColumn = ALL_TRADES;
 
   return (
     <footer
@@ -38,7 +40,7 @@ export function FooterCn() {
         <div className="grid grid-cols-2 md:grid-cols-[2fr_1fr_1fr_1fr] gap-10">
           {/* Logo + tagline */}
           <div className="col-span-2 md:col-span-1">
-            <div className="flex items-baseline gap-1 mb-4">
+            <div className="flex items-baseline mb-4" role="img" aria-label="CraftNow">
               <span className="serif italic" style={{ fontSize: 32 }}>Craft</span>
               <span className="font-semibold" style={{ fontSize: 16 }}>Now</span>
               <span
@@ -59,7 +61,7 @@ export function FooterCn() {
             {servicesColumn.map((trade) => (
               <Link
                 key={trade}
-                href={`/craftsmen?trade=${trade}`}
+                href={`/craftsmen/trade/${TRADE_TO_SLUG[trade]}`}
                 className="marker-link text-[13px] mb-2"
                 // Inline `display: block` beats `.marker-link { display: inline-block }`
                 // in globals.css. Without it, every column's links collapse onto

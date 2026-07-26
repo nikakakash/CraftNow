@@ -91,7 +91,7 @@ AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 Email (Brevo SMTP):
 ```
 Email__Provider=Smtp
-Email__FromAddress=no-reply@craftnow.ge
+Email__FromAddress=craftnowteam@gmail.com
 Email__FromName=CraftNow
 Email__Smtp__Host=smtp-relay.brevo.com
 Email__Smtp__Port=587

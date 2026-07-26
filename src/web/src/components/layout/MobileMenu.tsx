@@ -30,6 +30,12 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
 
   return (
     <div
+      // When closed, the panel is only slid off-screen (translate-x-full), so
+      // without `inert` its language toggle and links stay keyboard-focusable and
+      // exposed to screen readers — a phantom duplicate of the navbar controls
+      // (audit finding #22). `inert` removes the whole closed subtree from both
+      // the tab order and the accessibility tree.
+      inert={!isOpen}
       className={`fixed inset-0 z-50 ${isOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
     >
       {/* Backdrop */}

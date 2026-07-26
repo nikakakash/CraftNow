@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import FaqPageClient from './FaqPageClient';
 
 export const metadata: Metadata = {
-  title: 'FAQ',
+  title: 'ხშირად დასმული კითხვები',
   description:
-    'Frequently asked questions about CraftNow — how to book craftsmen, post jobs, leave reviews, and more.',
+    'ხშირად დასმული კითხვები CraftNow-ის შესახებ — როგორ დაჯავშნო ხელოსანი, განათავსო სამუშაო, დატოვო შეფასება და სხვა.',
   openGraph: {
-    title: 'FAQ | CraftNow',
+    title: 'ხშირად დასმული კითხვები | CraftNow',
     description:
-      'Answers to common questions about booking craftsmen on CraftNow.',
+      'პასუხები CraftNow-ზე ხელოსნების დაჯავშნის ხშირ კითხვებზე.',
   },
 };
 

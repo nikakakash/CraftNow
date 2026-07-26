@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { CraftsmanProfile, TradeType } from '@/lib/types';
-import { ALL_TRADES } from '@/lib/constants';
+import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
 import { TradeFilter } from '@/components/craftsmen/TradeFilter';
@@ -35,17 +35,21 @@ type SortOption = 'rating' | 'name' | 'reviews';
 // trade/rating/rate readable at a glance. Map stays as the spatial view.
 type ViewMode = 'list' | 'map';
 
-function CraftsmenContent() {
+function CraftsmenContent({ lockedTrade }: { lockedTrade?: TradeType }) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { t } = useLanguage();
 
   const tradeParam = searchParams.get('trade');
   const searchParam = searchParams.get('search') || '';
-  const initialTrade = (() => {
+  // On a readable trade route the trade is fixed by the path; otherwise read it
+  // from ?trade=.
+  const initialTrade = lockedTrade ?? (() => {
     const raw = Number(tradeParam);
     return ALL_TRADES.includes(raw as TradeType) ? (raw as TradeType) : null;
   })();
+  // Heading names the specific trade on a locked landing route.
+  const headingLabel = lockedTrade ? t(`trades.${TRADE_KEYS[lockedTrade]}`) : t('craftsmen.title');
 
   const [selectedTrade, setSelectedTrade] = useState<TradeType | null>(initialTrade);
   const [searchQuery, setSearchQuery] = useState(searchParam);
@@ -86,15 +90,24 @@ function CraftsmenContent() {
   // bookmarked and back-nav works.
   const updateUrl = useCallback(
     (trade: TradeType | null, search: string) => {
+      // On a readable trade route we must not rewrite the URL to /craftsmen?...
+      // (that would bounce the user off the canonical /craftsmen/trade/[slug]).
+      if (lockedTrade) return;
       const params = new URLSearchParams();
       if (trade) params.set('trade', String(trade));
       if (search.trim()) params.set('search', search.trim());
       router.replace(`/craftsmen${params.toString() ? `?${params}` : ''}`, { scroll: false });
     },
-    [router],
+    [router, lockedTrade],
   );
 
   const handleTradeSelect = (trade: TradeType | null) => {
+    // Changing the trade on a locked landing route leaves it for the interactive
+    // base page rather than desyncing the path from the shown results.
+    if (lockedTrade && trade !== lockedTrade) {
+      router.push(`/craftsmen${trade ? `?trade=${trade}` : ''}`);
+      return;
+    }
     setSelectedTrade(trade);
     updateUrl(trade, debouncedSearch);
   };
@@ -151,7 +164,7 @@ function CraftsmenContent() {
           <div className="flex justify-between items-end gap-8 flex-wrap">
             <div>
               <Kicker className="mb-4">
-                {t('craftsmen.title')} · {t('footer.location')}
+                {headingLabel} · {t('footer.location')}
               </Kicker>
               <h1
                 className="serif m-0 font-normal"
@@ -161,7 +174,7 @@ function CraftsmenContent() {
                   letterSpacing: '-0.025em',
                 }}
               >
-                {t('craftsmen.title')}{' '}
+                {headingLabel}{' '}
                 <em style={{ color: 'var(--accent)' }}>
                   {t('footer.location').split(',')[0]}
                 </em>
@@ -335,20 +348,66 @@ function CraftsmenContent() {
   );
 }
 
-export default function CraftsmenPageClient() {
+/**
+ * Static, server-renderable header for the craftsmen index. Uses only `t()`
+ * (no `useSearchParams`), so it renders into the statically prerendered HTML —
+ * giving crawlers, link previews and no-JS users a real <h1> + intro instead of
+ * the empty placeholder the interactive content (behind Suspense) leaves behind.
+ */
+function CraftsmenHeaderStatic({ trade }: { trade?: TradeType }) {
+  const { t } = useLanguage();
+  // On a trade landing route (/craftsmen/trade/[slug]) the heading names the
+  // specific trade so crawlers and users see e.g. "Electricians · Tbilisi".
+  const heading = trade ? t(`trades.${TRADE_KEYS[trade]}`) : t('craftsmen.title');
+  return (
+    <section style={{ paddingTop: 56, paddingBottom: 32 }}>
+      <div className="container">
+        <Kicker className="mb-4">
+          {heading} · {t('footer.location')}
+        </Kicker>
+        <h1
+          className="serif m-0 font-normal"
+          style={{
+            fontSize: 'clamp(40px, 6vw, 88px)',
+            lineHeight: 1.02,
+            letterSpacing: '-0.025em',
+          }}
+        >
+          {heading}{' '}
+          <em style={{ color: 'var(--accent)' }}>
+            {t('footer.location').split(',')[0]}
+          </em>
+        </h1>
+        <p className="text-[15px] opacity-70 m-0 mt-5" style={{ maxWidth: 560 }}>
+          {t('craftsmen.subtitle')}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+export default function CraftsmenPageClient({ trade }: { trade?: TradeType } = {}) {
   return (
     <div style={{ paddingTop: 88, color: 'var(--ink)' }} className="page">
       <Suspense
         fallback={
-          <div className="container py-20">
-            <div
-              className="h-20 rounded-[14px] animate-pulse"
-              style={{ background: 'var(--paper-warm)' }}
-            />
-          </div>
+          <>
+            <CraftsmenHeaderStatic trade={trade} />
+            <div className="container pb-20">
+              <div className="flex flex-col gap-3">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="h-24 rounded-[14px] animate-pulse"
+                    style={{ background: 'var(--paper-warm)' }}
+                  />
+                ))}
+              </div>
+            </div>
+          </>
         }
       >
-        <CraftsmenContent />
+        <CraftsmenContent lockedTrade={trade} />
       </Suspense>
     </div>
   );

@@ -44,6 +44,7 @@ export default function FaqPageClient() {
       items: [
         { q: t('faq.q8'), a: t('faq.a8') },
         { q: t('faq.q9'), a: t('faq.a9') },
+        { q: t('faq.q10'), a: t('faq.a10') },
       ],
     },
   ];
@@ -88,7 +89,7 @@ export default function FaqPageClient() {
                         </button>
                         <div
                           className={`overflow-hidden transition-all duration-300 ${
-                            isOpen ? 'max-h-40 opacity-100' : 'max-h-0 opacity-0'
+                            isOpen ? 'max-h-[640px] opacity-100' : 'max-h-0 opacity-0'
                           }`}
                         >
                           <p className="px-6 pb-4 text-stone-500 dark:text-stone-400 text-sm leading-relaxed">
