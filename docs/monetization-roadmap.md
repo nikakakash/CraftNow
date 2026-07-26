@@ -117,15 +117,17 @@ Assumptions: 150 craftsmen, 30% purchase credits monthly, average ₾35/purchase
 
 ### Payment Integration
 
-Two Georgian payment providers are pre-integrated (code exists, credentials needed):
-- **BOG iPay** — Bank of Georgia, most popular
-- **TBC Pay** — TBC Bank, second largest
+**Flitt** is the go-live payment provider (code + go-live site requirements
+done; merchant credentials needed). **BOG iPay** and **TBC Pay** remain in the
+codebase as dormant alternatives (`IPaymentGateway` implementations selectable
+via `Payments:Provider`).
 
-Currently using `NoOp` gateway (no real payments). Activate by:
-1. Register merchant accounts with BOG and/or TBC
-2. Fill in API credentials in `appsettings.json`
-3. Set `Payments:Provider` to `BogIPay` or `TbcPay`
-4. Configure webhook URLs for payment confirmations
+Currently defaulting to the `NoOp` gateway (no real payments). Activate Flitt by:
+1. Complete the Flitt merchant onboarding; obtain MerchantId + Payment Key.
+2. Set the Flitt secrets as Railway variables (never in `appsettings.json`).
+3. Set `Payments:Provider` to `Flitt`.
+4. Point `Payments:Flitt:CallbackUrl` at `/api/v1/payments/webhook` and
+   `Payments:Flitt:ResponseUrl` at `/payments/result` (see `docs/env-vars.md`).
 
 ---
 

@@ -5,6 +5,10 @@ import { cn } from '@/lib/utils';
 
 interface SearchInputProps {
   placeholder?: string;
+  /** Accessible name for the field — placeholders alone aren't a label. */
+  label?: string;
+  /** Accessible name for the submit button (defaults to English "Search"). */
+  submitLabel?: string;
   size?: 'sm' | 'lg';
   defaultValue?: string;
   /** Invoked on form submit (Enter or arrow-click). */
@@ -18,7 +22,7 @@ interface SearchInputProps {
  * the ink-bordered pill is the visual anchor.
  */
 export function SearchInput({
-  placeholder, size = 'lg', defaultValue = '', onSubmit, className,
+  placeholder, label, submitLabel = 'Search', size = 'lg', defaultValue = '', onSubmit, className,
 }: SearchInputProps) {
   const [value, setValue] = useState(defaultValue);
 
@@ -50,6 +54,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder={placeholder}
+        aria-label={label ?? placeholder}
         // M21: cap input to 100 chars so a pasted blob can't be submitted to
         // the search API. Nothing on the backend needs more than a short phrase.
         maxLength={100}
@@ -67,7 +72,7 @@ export function SearchInput({
           padding: size === 'lg' ? '12px 22px' : '8px 16px',
           fontSize: size === 'lg' ? 14 : 12,
         }}
-        aria-label="Search"
+        aria-label={submitLabel}
       >
         →
       </button>

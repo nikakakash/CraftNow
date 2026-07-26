@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
-import { SUBCATEGORIES, type SubCategory } from '@/lib/subcategories';
+import { SUBCATEGORIES, formatSubPrice, tradeFromPrice, type SubCategory } from '@/lib/subcategories';
 import { useLanguage } from '@/lib/i18n';
 import { api } from '@/lib/api';
 import type { TradeType } from '@/lib/types';
@@ -91,10 +91,16 @@ export default function ServicesPageClient() {
     return () => { cancelled = true; };
   }, []);
 
-  const renderPriceRange = (sub: SubCategory): string => {
-    if (!sub.priceRange) return '';
-    const { min, max, unit } = sub.priceRange;
-    return `₾${min}–${max}${unit ? ` ${unit}` : '/h'}`;
+  const renderPriceRange = (sub: SubCategory): string => formatSubPrice(sub.priceRange);
+
+  // The category rows open a details modal, so they are disclosure controls, not
+  // links. They contain an <h2>, which isn't valid inside <button>, so we expose
+  // them as role="button" with keyboard activation instead (audit finding #11).
+  const openTradeOnKey = (trade: TradeType) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setOpenTrade(trade);
+    }
   };
 
   return (
@@ -137,7 +143,7 @@ export default function ServicesPageClient() {
               {[
                 { n: ALL_TRADES.reduce((s, t) => s + SUBCATEGORIES[t].length, 0).toString(), k: t('nav.services') },
                 { n: '₾30', k: t('common.price') },
-                { n: '14′', k: t('jobs.subtitle') /* subtitle-like label "response" is good enough for placeholder */ },
+                { n: ALL_TRADES.length.toString(), k: t('cn.stats.l2') },
               ].map((s, i) => (
                 <div key={i}>
                   <div
@@ -191,21 +197,26 @@ export default function ServicesPageClient() {
             const subs = SUBCATEGORIES[trade];
             const availableCount = counts[trade] ?? 0;
             const avg = ratings[trade] ?? 0;
-            // `from` price — use the lowest min across the trade's subcategories.
-            const fromPrice = subs.reduce(
-              (min, s) => (s.priceRange && s.priceRange.min < min ? s.priceRange.min : min),
-              Infinity,
-            );
-            const fromPriceStr = Number.isFinite(fromPrice) ? `₾${fromPrice}` : '—';
+            // `from` price — lowest fixed-price start (falls back to per-unit,
+            // with the unit shown, for trades priced entirely per m²).
+            const from = tradeFromPrice(subs);
+            const fromPriceStr = from
+              ? `₾${from.value}${from.unit ? `/${from.unit}` : ''}`
+              : '—';
 
             return (
               <Reveal key={trade} delay={i * 40}>
                 {/* Desktop: 6-column grid */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-haspopup="dialog"
+                  aria-label={t(`trades.${TRADE_KEYS[trade]}`)}
+                  onKeyDown={openTradeOnKey(trade)}
                   onMouseEnter={() => setHoverIdx(i)}
                   onMouseLeave={() => setHoverIdx(null)}
                   onClick={() => setOpenTrade(trade)}
-                  className="hidden md:grid items-center cursor-pointer relative overflow-hidden transition-all"
+                  className="hidden md:grid items-center cursor-pointer relative overflow-hidden transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   style={{
                     gridTemplateColumns: '60px 1fr 120px 120px 120px 60px',
                     padding: '26px 0',
@@ -276,8 +287,13 @@ export default function ServicesPageClient() {
 
                 {/* Mobile: simplified row */}
                 <div
+                  role="button"
+                  tabIndex={0}
+                  aria-haspopup="dialog"
+                  aria-label={t(`trades.${TRADE_KEYS[trade]}`)}
+                  onKeyDown={openTradeOnKey(trade)}
                   onClick={() => setOpenTrade(trade)}
-                  className="flex md:hidden items-center gap-4 cursor-pointer relative overflow-hidden"
+                  className="flex md:hidden items-center gap-4 cursor-pointer relative overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                   style={{
                     padding: '18px 0',
                     borderTop: '1px solid var(--line-soft)',
@@ -328,8 +344,8 @@ export default function ServicesPageClient() {
         <div className="container">
           <SectionHead
             kicker={`02 — ${t('hero.popularServices')}`}
-            title={t('jobs.subtitle')}
-            em={t('services.nServices')}
+            title={t('services.featuredTitle')}
+            em={t('services.featuredEm')}
           />
 
           <div
@@ -483,7 +499,7 @@ export default function ServicesPageClient() {
                         className="marker-link font-mono uppercase text-[11px] mt-4 tracking-[0.08em] pb-[3px] cursor-pointer bg-transparent border-0 p-0"
                         style={{ color: 'var(--accent)' }}
                       >
-                        + {subs.length - 5} {t('settings.verificationNone') !== 'settings.verificationNone' ? 'more' : 'more'}
+                        {t('services.moreServices', { count: subs.length - 5 })}
                       </button>
                     )}
                   </div>
@@ -510,7 +526,7 @@ export default function ServicesPageClient() {
                 marginBottom: 32,
               }}
             >
-              {t('jobs.subtitle')}{' '}
+              {t('services.ctaLead')}{' '}
               <em style={{ color: 'var(--accent)' }}>
                 {t('jobs.postJob')}
               </em>
@@ -540,6 +556,9 @@ export default function ServicesPageClient() {
           onClick={() => setOpenTrade(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={t(`trades.${TRADE_KEYS[openTrade]}`)}
             onClick={(e) => e.stopPropagation()}
             className="absolute top-0 right-0 bottom-0 overflow-y-auto"
             style={{

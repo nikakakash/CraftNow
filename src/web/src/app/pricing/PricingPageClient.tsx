@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/lib/i18n';
+import { useAuth } from '@/lib/auth-context';
 import { api } from '@/lib/api';
 import { formatGEL } from '@/lib/utils';
 import { CreditPackType } from '@/lib/types';
@@ -20,7 +21,16 @@ const FALLBACK_PACKS: CreditPackInfoDto[] = [
 
 export default function PricingPageClient() {
   const { t } = useLanguage();
+  const { user } = useAuth();
   const [packs, setPacks] = useState<CreditPackInfoDto[]>(FALLBACK_PACKS);
+
+  // Coins live on the craftsman dashboard's credits tab. Logged-out visitors go
+  // through login first — with the credits tab preserved in `redirect` so they
+  // land on it afterwards, and so login can show the "sign in to buy coins" copy.
+  const creditsTarget = '/dashboard?tab=credits';
+  const ctaHref = user
+    ? creditsTarget
+    : `/auth/login?redirect=${encodeURIComponent(creditsTarget)}`;
 
   useEffect(() => {
     api.credits
@@ -89,7 +99,7 @@ export default function PricingPageClient() {
         {/* CTA */}
         <div className="text-center mb-14">
           <Link
-            href="/dashboard?tab=credits"
+            href={ctaHref}
             className="inline-flex items-center justify-center rounded-xl px-8 py-3.5 text-[15px] font-medium transition-colors"
             style={{ background: 'var(--ink)', color: 'var(--paper)' }}
           >

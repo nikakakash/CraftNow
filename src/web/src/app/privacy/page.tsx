@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import PrivacyPageClient from './PrivacyPageClient';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy',
+  title: 'კონფიდენციალურობის პოლიტიკა',
   description:
-    'How CraftNow collects, uses, and protects your personal data. Your privacy matters to us.',
+    'როგორ აგროვებს, იყენებს და იცავს CraftNow თქვენს პერსონალურ მონაცემებს. თქვენი კონფიდენციალურობა ჩვენთვის მნიშვნელოვანია.',
 };
 
 export default function PrivacyPage() {

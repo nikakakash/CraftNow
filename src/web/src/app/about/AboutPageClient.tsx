@@ -76,13 +76,13 @@ export default function AboutPageClient() {
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
-                href="/auth/register"
+                href="/auth/register?role=customer"
                 className="px-7 py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold rounded-xl hover:shadow-lg hover:shadow-amber-500/25 hover:scale-[1.02] transition-all duration-300"
               >
                 {t('about.registerAsCustomer')}
               </Link>
               <Link
-                href="/auth/register"
+                href="/auth/register?role=craftsman"
                 className="px-7 py-3.5 bg-white dark:bg-stone-800 border border-[#e8e2d6] dark:border-stone-700 text-stone-700 dark:text-stone-300 hover:border-amber-500/30 rounded-xl font-medium transition-all duration-300"
               >
                 {t('about.registerAsCraftsman')}

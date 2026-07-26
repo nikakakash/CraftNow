@@ -38,7 +38,7 @@ Cors__AllowedOrigins__0=https://craftnow.ge
 Cors__AllowedOrigins__1=https://www.craftnow.ge
 
 Email__Provider=Smtp
-Email__FromAddress=no-reply@craftnow.ge
+Email__FromAddress=craftnowteam@gmail.com
 Email__FromName=CraftNow
 Email__Smtp__Host=smtp-relay.brevo.com
 Email__Smtp__Port=587
@@ -74,7 +74,7 @@ NEXT_PUBLIC_SITE_URL=https://craftnow.ge
 
 | Env Var | Config Key | Required | Default | Description |
 |---------|-----------|----------|---------|-------------|
-| `Admin__Email` | `Admin:Email` | No | `admin@craftnow.ge` | Admin login email |
+| `Admin__Email` | `Admin:Email` | No | `craftnowteam@gmail.com` | Admin login email |
 | `Admin__InitialPassword` | `Admin:InitialPassword` | **Yes** (first deploy) | *(none)* | Initial admin password. Startup rejects weak values (`Admin123!`, `changeme`, etc.) in non-Development. Omit to skip admin seeding |
 | `Admin__PhoneNumber` | `Admin:PhoneNumber` | No | `+995500000000` | Admin phone number |
 
@@ -95,7 +95,7 @@ Allowed headers: Authorization, Content-Type, Accept, X-Requested-With, X-Signal
 | Env Var | Config Key | Required | Default | Description |
 |---------|-----------|----------|---------|-------------|
 | `Email__Provider` | `Email:Provider` | No | `Console` | `Console` (logs to stdout) or `Smtp` (sends real email via MailKit) |
-| `Email__FromAddress` | `Email:FromAddress` | No | `no-reply@craftnow.ge` | Sender address shown to recipients |
+| `Email__FromAddress` | `Email:FromAddress` | No | `craftnowteam@gmail.com` | Sender address shown to recipients |
 | `Email__FromName` | `Email:FromName` | No | `CraftNow` | Sender display name |
 | `Email__Smtp__Host` | `Email:Smtp:Host` | If Smtp | *(none)* | SMTP server hostname (e.g., `smtp-relay.brevo.com`) |
 | `Email__Smtp__Port` | `Email:Smtp:Port` | If Smtp | `587` | SMTP port |
@@ -162,7 +162,7 @@ merchant portal) to take real money — no code change, just restart. To enable:
 | `NEXT_PUBLIC_API_URL` | **Yes** | `http://localhost:5000/api/v1` | Backend API URL including `/api/v1` suffix |
 | `NEXT_PUBLIC_SITE_URL` | No | `https://craftnow.ge` | Public site URL for SEO metadata, sitemap, and robots.txt |
 
-Set these in `.env.local` (dev) or in your hosting platform's env var UI (Vercel, Railway, etc.).
+Set these in `.env.local` (dev) or in the Railway service's **Variables** tab (prod).
 
 ### Docker / Runtime
 

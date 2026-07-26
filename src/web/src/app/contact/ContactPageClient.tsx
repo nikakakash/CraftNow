@@ -19,10 +19,10 @@ export default function ContactPageClient() {
   const legalName = locale === 'ka' ? COMPANY.legalNameKa : COMPANY.legalNameEn;
 
   const CONTACT_INFO = [
-    { icon: MapPin, label: t('contact.addressLabel'), value: t('contact.addressValue') },
-    { icon: Mail, label: t('contact.emailLabel'), value: COMPANY.email },
-    { icon: Phone, label: t('contact.phoneLabel'), value: COMPANY.phone },
-    { icon: Clock, label: t('contact.hoursLabel'), value: t('contact.hoursValue') },
+    { icon: MapPin, label: t('contact.addressLabel'), value: t('contact.addressValue'), href: undefined as string | undefined },
+    { icon: Mail, label: t('contact.emailLabel'), value: COMPANY.email, href: `mailto:${COMPANY.email}` },
+    { icon: Phone, label: t('contact.phoneLabel'), value: COMPANY.phone, href: `tel:${COMPANY.phoneHref}` },
+    { icon: Clock, label: t('contact.hoursLabel'), value: t('contact.hoursValue'), href: undefined as string | undefined },
   ];
 
   const handleSubmit = async (e: FormEvent) => {
@@ -127,7 +127,16 @@ export default function ContactPageClient() {
                   <info.icon className="w-5 h-5 mt-0.5" style={{ color: 'var(--accent)' }} />
                   <div>
                     <p className="text-stone-500 dark:text-stone-400 text-sm">{info.label}</p>
-                    <p className="text-stone-900 dark:text-stone-100 font-medium">{info.value}</p>
+                    {info.href ? (
+                      <a
+                        href={info.href}
+                        className="text-stone-900 dark:text-stone-100 font-medium hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
+                      >
+                        {info.value}
+                      </a>
+                    ) : (
+                      <p className="text-stone-900 dark:text-stone-100 font-medium">{info.value}</p>
+                    )}
                   </div>
                 </div>
               ))}

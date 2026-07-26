@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import CraftsmenPageClient from './CraftsmenPageClient';
 
 export const metadata: Metadata = {
-  title: 'Find Craftsmen in Tbilisi',
+  title: 'ხელოსნები თბილისში',
   description:
-    'Browse verified plumbers, electricians, carpenters and more in Tbilisi. Read reviews, compare prices, and book directly.',
+    'დაათვალიერე თბილისის გადამოწმებული სანტექნიკოსები, ელექტრიკოსები, დურგლები და სხვა ოსტატები. წაიკითხე შეფასებები, შეადარე ფასები და დაჯავშნე პირდაპირ.',
   openGraph: {
-    title: 'Find Craftsmen in Tbilisi | CraftNow',
+    title: 'ხელოსნები თბილისში | CraftNow',
     description:
-      'Browse verified plumbers, electricians, carpenters and more in Tbilisi.',
+      'დაათვალიერე თბილისის გადამოწმებული ხელოსნები — სანტექნიკოსები, ელექტრიკოსები, დურგლები და სხვა.',
   },
 };
 

@@ -646,15 +646,44 @@ function EditorialJobCard({
   );
 }
 
+/**
+ * Static, server-renderable hero for the jobs index. Uses only `t()` (no
+ * `useSearchParams`, no auth), so it lands in the statically prerendered HTML.
+ * Renders the logged-out (customer) copy, which is what crawlers/link previews
+ * see; the interactive, role-aware content behind Suspense replaces it on hydration.
+ */
+function JobsHeroStatic() {
+  const { t } = useLanguage();
+  return (
+    <div className="min-h-screen" style={{ background: 'var(--paper)' }}>
+      <section
+        className="max-w-[1320px] mx-auto px-7"
+        style={{ paddingTop: 48, paddingBottom: 40, borderBottom: '1px solid var(--line-soft)' }}
+      >
+        <Kicker className="mb-5">{t('jobs.heroKickerCustomer')}</Kicker>
+        <h1
+          className="serif font-normal m-0"
+          style={{ fontSize: 'clamp(40px, 6vw, 96px)', lineHeight: 0.95, letterSpacing: '-0.035em' }}
+        >
+          {t('jobs.heroTitle')}{' '}
+          <em className="italic" style={{ color: 'var(--accent)' }}>
+            {t('jobs.heroTitleEm')}
+          </em>
+        </h1>
+        <p className="mt-6 max-w-[580px]" style={{ fontSize: 16, opacity: 0.72, lineHeight: 1.55 }}>
+          {t('jobs.heroSubtitleCustomer')}
+        </p>
+      </section>
+      <div className="max-w-[1320px] mx-auto px-7 py-16 flex justify-center">
+        <Spinner size="lg" />
+      </div>
+    </div>
+  );
+}
+
 export default function JobsPageClient() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center">
-          <Spinner size="lg" />
-        </div>
-      }
-    >
+    <Suspense fallback={<JobsHeroStatic />}>
       <JobsContent />
     </Suspense>
   );

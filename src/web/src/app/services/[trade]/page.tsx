@@ -1,152 +1,77 @@
-'use client';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { TRADE_SLUGS } from '@/lib/subcategories';
+import ServiceTradeClient from './ServiceTradeClient';
 
-import { useState, useRef, useEffect } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import { TradeType } from '@/lib/types';
-import { TRADE_ICONS, TRADE_KEYS } from '@/lib/constants';
-import {
-  SUBCATEGORIES,
-  TRADE_SLUGS,
-  type SubCategory,
-} from '@/lib/subcategories';
-import { useLanguage } from '@/lib/i18n';
-import { GlassCard } from '@/components/ui/GlassCard';
-import { ServiceRequestForm } from '@/components/services/ServiceRequestForm';
+/**
+ * Server wrapper for a trade's service page (e.g. /services/plumber). Exists so
+ * each trade gets its own Georgian <title>/description; the interactive UI
+ * (subcategory picker + request form) lives in the client child, which reads the
+ * slug via useParams. Invalid slugs are handled by the client's 404 view.
+ */
 
-export default function TradeServicesPage() {
-  const params = useParams();
-  const slug = params.trade as string;
-  const tradeType = TRADE_SLUGS[slug];
-  const { t } = useLanguage();
+// Georgian SEO copy per trade slug (primary market). Service/booking-focused,
+// distinct from the craftsman-listing copy at /craftsmen/trade/[slug].
+const TRADE_SEO: Record<string, { title: string; description: string }> = {
+  plumber: {
+    title: 'სანტექნიკის სერვისები თბილისში',
+    description: 'გამოიძახე გადამოწმებული სანტექნიკოსი თბილისში — ონკანები, მილები, კანალიზაცია და სხვა. აირჩიე სერვისი და მიიღე შეთავაზება.',
+  },
+  electrician: {
+    title: 'ელექტრიკის სერვისები თბილისში',
+    description: 'გამოიძახე გადამოწმებული ელექტრიკოსი თბილისში — გაყვანილობა, განათება, ელექტროფარები და სხვა. აირჩიე სერვისი და მიიღე შეთავაზება.',
+  },
+  carpenter: {
+    title: 'დურგლის სერვისები თბილისში',
+    description: 'გამოიძახე გადამოწმებული დურგალი თბილისში — კარები, ავეჯი, პარკეტი და ხის სამუშაოები. აირჩიე სერვისი და მიიღე შეთავაზება.',
+  },
+  'drain-cleaning': {
+    title: 'კანალიზაციის გაწმენდა თბილისში',
+    description: 'გამოიძახე ოსტატი კანალიზაციისა და საკანალიზაციო მილების გასაწმენდად თბილისში. სწრაფი გამოძახება და გამჭვირვალე ფასები.',
+  },
+  handyman: {
+    title: 'სახლის ხელოსნის სერვისები თბილისში',
+    description: 'გამოიძახე ხელოსანი თბილისში სახლის წვრილმანი სამუშაოებისთვის — ავეჯის აწყობა, მონტაჟი, გადაზიდვა და სხვა.',
+  },
+  hvac: {
+    title: 'გათბობა-გაგრილების სერვისები თბილისში',
+    description: 'გამოიძახე ოსტატი კონდიციონერების, გამათბობლებისა და ქვაბების მონტაჟისა და შეკეთებისთვის თბილისში.',
+  },
+  finisher: {
+    title: 'მოსაპირკეთებელი სერვისები თბილისში',
+    description: 'გამოიძახე ოსტატი მოსაპირკეთებელი სამუშაოებისთვის თბილისში — კაფელი, შპალერი, შეღებვა, ლამინატი და სხვა.',
+  },
+};
 
-  const [selectedSub, setSelectedSub] = useState<SubCategory | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const formRef = useRef<HTMLDivElement>(null);
+export function generateStaticParams() {
+  return Object.keys(TRADE_SLUGS).map((trade) => ({ trade }));
+}
 
-  useEffect(() => {
-    if (showForm && formRef.current) {
-      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  }, [showForm, selectedSub]);
-
-  // Invalid slug - show 404
-  if (!tradeType) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-6xl font-extrabold text-stone-900 dark:text-stone-100 mb-4">404</h1>
-          <p className="text-stone-500 dark:text-stone-400 text-lg mb-6">
-            {t('services.serviceNotFound')}
-          </p>
-          <Link
-            href="/services"
-            className="text-amber-600 dark:text-amber-400 hover:text-amber-500 transition-colors"
-          >
-            {t('services.backToServices')}
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  const subcategories = SUBCATEGORIES[tradeType];
-  const tradeName = t(`trades.${TRADE_KEYS[tradeType]}`);
-  const tradeIcon = TRADE_ICONS[tradeType];
-
-  const handleSubSelect = (sub: SubCategory) => {
-    setSelectedSub(sub);
-    setShowForm(true);
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ trade: string }>;
+}): Promise<Metadata> {
+  const { trade } = await params;
+  const seo = TRADE_SEO[trade];
+  if (!seo) return {};
+  return {
+    title: seo.title,
+    description: seo.description,
+    alternates: { canonical: `/services/${trade}` },
+    openGraph: {
+      title: `${seo.title} | CraftNow`,
+      description: seo.description,
+    },
   };
+}
 
-  const handleDeselect = () => {
-    setSelectedSub(null);
-    setShowForm(false);
-  };
-
-  return (
-    <div className="min-h-screen py-8 px-4 max-w-6xl mx-auto">
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-2 text-sm text-stone-500 dark:text-stone-400 mb-6">
-        <Link href="/" className="hover:text-stone-900 dark:hover:text-stone-100 transition-colors">
-          {t('nav.home')}
-        </Link>
-        <span>{'>'}</span>
-        <Link href="/services" className="hover:text-stone-900 dark:hover:text-stone-100 transition-colors">
-          {t('nav.services')}
-        </Link>
-        <span>{'>'}</span>
-        <span className="text-stone-700 dark:text-stone-300">{tradeName}</span>
-      </nav>
-
-      {/* Title + SEO Description */}
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-stone-900 dark:text-stone-100">
-          {tradeIcon} {t(`tradeDescriptions.${TRADE_KEYS[tradeType]}.title`)}
-        </h1>
-        <p className="text-stone-700 dark:text-stone-300 mt-3 max-w-3xl leading-relaxed">
-          {t(`tradeDescriptions.${TRADE_KEYS[tradeType]}.description`)}
-        </p>
-        <p className="text-stone-500 dark:text-stone-400 mt-4 text-sm font-medium">
-          {t('services.selectService')}
-        </p>
-      </div>
-
-      {/* Sub-category grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
-        {subcategories.map((sub) => {
-          const isSelected = selectedSub?.id === sub.id;
-          return (
-            <div
-              key={sub.id}
-              onClick={() => handleSubSelect(sub)}
-              className={`bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-800 rounded-[14px] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-all duration-300 cursor-pointer p-6 text-center hover:scale-[1.02] ${
-                isSelected
-                  ? 'border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.15)]'
-                  : 'hover:border-amber-500/30'
-              }`}
-            >
-              <span className="text-4xl block mb-3">{sub.icon}</span>
-              <span className="text-sm font-medium text-stone-900 dark:text-stone-100 block">{t(sub.nameKey)}</span>
-              <span className="text-xs text-stone-500 dark:text-stone-400 mt-1.5 block leading-relaxed">
-                {t(`subDescriptions.${TRADE_KEYS[tradeType]}.${sub.nameKey.split('.').pop()}`)}
-              </span>
-              {sub.priceRange && (
-                <span className="text-xs text-amber-600 dark:text-amber-400 mt-1.5 block font-semibold">
-                  {sub.priceRange.min}-{sub.priceRange.max} {'\u20BE'}{sub.priceRange.unit ? `/${sub.priceRange.unit}` : ''}
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Form section */}
-      {showForm && selectedSub && (
-        <div ref={formRef} className="mt-10 animate-slide-up">
-          <GlassCard hover={false} className="p-6 md:p-8">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
-                {'📋'} {t(selectedSub.nameKey)}
-              </h2>
-              <button
-                type="button"
-                onClick={handleDeselect}
-                className="text-amber-600 dark:text-amber-400 hover:text-amber-500 text-sm transition-colors"
-              >
-                {t('services.changeService')}
-              </button>
-            </div>
-
-            {/* Form */}
-            <ServiceRequestForm
-              tradeType={tradeType}
-              subCategoryName={t(selectedSub.nameKey)}
-            />
-          </GlassCard>
-        </div>
-      )}
-    </div>
-  );
+export default async function TradeServicesPage({
+  params,
+}: {
+  params: Promise<{ trade: string }>;
+}) {
+  const { trade } = await params;
+  if (!TRADE_SLUGS[trade]) notFound();
+  return <ServiceTradeClient />;
 }

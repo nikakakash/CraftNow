@@ -8,6 +8,36 @@ export interface SubCategory {
   priceRange?: { min: number; max: number; unit?: string };
 }
 
+/**
+ * Formats a subcategory's price range honestly:
+ *   - fixed price (no unit):  "₾50–80"
+ *   - per-unit (unit set):    "₾3–15/მ"  /  "₾25–50/მ²"
+ * Never appends an hourly "/h" — these are per-job or per-unit prices, not
+ * hourly rates (audit finding #6).
+ */
+export function formatSubPrice(pr?: SubCategory['priceRange']): string {
+  if (!pr) return '';
+  return `₾${pr.min}–${pr.max}${pr.unit ? `/${pr.unit}` : ''}`;
+}
+
+/**
+ * Lowest "from" price for a trade's category teaser. Prefers fixed-price
+ * services so the headline reflects a real per-job starting price rather than a
+ * much smaller per-metre/㎡ unit rate (e.g. the old "from ₾3" was electrician
+ * wiring at ₾3/მ, which read as a misleadingly cheap total). Falls back to
+ * per-unit pricing only when a trade has no fixed-price services at all
+ * (Finisher is entirely per-㎡), and then carries the unit so the figure can't
+ * be mistaken for a job total.
+ */
+export function tradeFromPrice(subs: SubCategory[]): { value: number; unit?: string } | null {
+  const priced = subs.filter((s) => s.priceRange);
+  if (priced.length === 0) return null;
+  const fixed = priced.filter((s) => !s.priceRange!.unit);
+  const pool = fixed.length > 0 ? fixed : priced;
+  const best = pool.reduce((lo, s) => (s.priceRange!.min < lo.priceRange!.min ? s : lo));
+  return { value: best.priceRange!.min, unit: best.priceRange!.unit };
+}
+
 export const SUBCATEGORIES: Record<TradeType, SubCategory[]> = {
   [TradeType.Plumber]: [
     { id: 'kanalizacia', nameKey: 'subcategories.plumber.kanalizacia', icon: '🚰', gradient: 'from-blue-600/20 to-cyan-600/20', priceRange: { min: 50, max: 80 } },

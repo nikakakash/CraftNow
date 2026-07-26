@@ -125,7 +125,8 @@ export function Navbar() {
           {/* Logo — serif italic "Craft" + sans "Now" + accent dot */}
           <Link
             href="/"
-            className="flex items-baseline gap-1.5 no-underline"
+            aria-label="CraftNow"
+            className="flex items-baseline no-underline"
             style={{ color: 'var(--ink)' }}
           >
             <span className="serif italic leading-none" style={{ fontSize: 26 }}>

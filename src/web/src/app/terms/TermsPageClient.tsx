@@ -9,7 +9,7 @@ export default function TermsPageClient() {
   const legalName = locale === 'ka' ? COMPANY.legalNameKa : COMPANY.legalNameEn;
   const city = locale === 'ka' ? COMPANY.cityKa : COMPANY.cityEn;
 
-  const SECTIONS = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({
+  const SECTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((i) => ({
     titleKey: `terms.section${i}Title`,
     contentKey: `terms.section${i}Content`,
   }));
@@ -30,7 +30,7 @@ export default function TermsPageClient() {
             {t('terms.title')}
           </h1>
           <p className="text-stone-400 dark:text-stone-500 text-sm">
-            {t('terms.lastUpdated')}
+            {t('terms.lastUpdated')} · {t('terms.version')}
           </p>
         </section>
 

@@ -7,15 +7,14 @@ export default function PrivacyPageClient() {
   const { t, locale } = useLanguage();
 
   const legalName = locale === 'ka' ? COMPANY.legalNameKa : COMPANY.legalNameEn;
+  const city = locale === 'ka' ? COMPANY.cityKa : COMPANY.cityEn;
 
-  const SECTIONS = [
-    { titleKey: 'privacy.section1Title', contentKey: 'privacy.section1Content' },
-    { titleKey: 'privacy.section2Title', contentKey: 'privacy.section2Content' },
-    { titleKey: 'privacy.section3Title', contentKey: 'privacy.section3Content' },
-    { titleKey: 'privacy.section4Title', contentKey: 'privacy.section4Content' },
-    { titleKey: 'privacy.section5Title', contentKey: 'privacy.section5Content' },
-    { titleKey: 'privacy.section6Title', contentKey: 'privacy.section6Content' },
-  ];
+  // Section count is driven by the dict — add a `sectionNTitle`/`sectionNContent`
+  // pair in all three dicts to extend the policy.
+  const SECTIONS = Array.from({ length: 10 }, (_, i) => ({
+    titleKey: `privacy.section${i + 1}Title`,
+    contentKey: `privacy.section${i + 1}Content`,
+  }));
 
   return (
     <main className="min-h-screen pt-24 pb-16 px-4 md:px-8">
@@ -24,6 +23,9 @@ export default function PrivacyPageClient() {
           <h1 className="text-4xl md:text-5xl text-stone-900 dark:text-stone-100 font-extrabold mb-4">
             {t('privacy.title')}
           </h1>
+          <p className="text-stone-500 dark:text-stone-400 text-sm">
+            {t('privacy.lastUpdated')} · {t('privacy.version')}
+          </p>
         </section>
 
         {/* Data controller */}
@@ -35,7 +37,12 @@ export default function PrivacyPageClient() {
           <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">
             {t('terms.idCodeLabel')}: {COMPANY.idCode}
           </p>
-          <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">{COMPANY.email}</p>
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">{city}</p>
+          <p className="text-stone-500 dark:text-stone-400 text-sm mt-0.5">
+            <a href={`mailto:${COMPANY.email}`} className="hover:underline">{COMPANY.email}</a>
+            {' · '}
+            <a href={`tel:${COMPANY.phoneHref}`} className="hover:underline">{COMPANY.phone}</a>
+          </p>
         </div>
 
         <div className="space-y-6">

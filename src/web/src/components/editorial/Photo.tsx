@@ -57,8 +57,20 @@ export function Photo({
           decoding="async"
           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(.2,.6,.2,1)] hover:scale-[1.03]"
           onError={(e) => {
-            // If the CDN image 404s, hide it — the striped fallback shows through.
-            (e.currentTarget as HTMLImageElement).style.display = 'none';
+            // If the image fails to load, hide it and paint the striped
+            // placeholder onto the frame so a broken URL never leaves an empty
+            // or half-transparent box (see audit finding #4). We set the stripe
+            // background on the parent because, when a `src` is present, the
+            // frame only carries a faint 25%-opacity tint.
+            const img = e.currentTarget as HTMLImageElement;
+            img.style.display = 'none';
+            const frame = img.parentElement;
+            if (frame) {
+              const base = tint ?? '#8a7f6f';
+              frame.style.background =
+                `repeating-linear-gradient(135deg, rgba(255,255,255,0.05) 0 2px, transparent 2px 10px), ` +
+                `linear-gradient(155deg, ${base}E6 0%, ${base}99 100%)`;
+            }
           }}
         />
       )}

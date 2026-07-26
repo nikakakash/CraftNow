@@ -2,13 +2,13 @@ import type { Metadata } from 'next';
 import AboutPageClient from './AboutPageClient';
 
 export const metadata: Metadata = {
-  title: 'About Us',
+  title: 'ჩვენ შესახებ',
   description:
-    'CraftNow connects customers with trusted craftsmen in Tbilisi. Learn about our mission, values, and how we make home services accessible.',
+    'CraftNow აკავშირებს მომხმარებლებს თბილისის სანდო ხელოსნებთან. გაიგე ჩვენი მისია, ღირებულებები და როგორ ვხდით სახლის სერვისებს ხელმისაწვდომს.',
   openGraph: {
-    title: 'About Us | CraftNow',
+    title: 'ჩვენ შესახებ | CraftNow',
     description:
-      'Learn about CraftNow — the platform connecting customers with trusted craftsmen in Tbilisi.',
+      'გაიცანი CraftNow — პლატფორმა, რომელიც მომხმარებლებს თბილისის სანდო ხელოსნებთან აკავშირებს.',
   },
 };
 

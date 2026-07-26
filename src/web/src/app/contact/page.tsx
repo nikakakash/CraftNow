@@ -2,12 +2,12 @@ import type { Metadata } from 'next';
 import ContactPageClient from './ContactPageClient';
 
 export const metadata: Metadata = {
-  title: 'Contact',
+  title: 'კონტაქტი',
   description:
-    'Get in touch with the CraftNow team. We are based in Tbilisi, Georgia and happy to help with any questions.',
+    'დაუკავშირდი CraftNow-ის გუნდს. ჩვენ თბილისში ვართ და მოხარული ვიქნებით დაგეხმაროთ ნებისმიერ კითხვაში.',
   openGraph: {
-    title: 'Contact | CraftNow',
-    description: 'Reach the CraftNow team in Tbilisi, Georgia.',
+    title: 'კონტაქტი | CraftNow',
+    description: 'დაუკავშირდი CraftNow-ის გუნდს თბილისში, საქართველო.',
   },
 };
 
