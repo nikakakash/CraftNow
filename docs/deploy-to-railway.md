@@ -47,7 +47,11 @@ These files are committed so Railway builds correctly without manual UI fiddling
 ## Service 3 — Postgres
 
 1. **New → Database → PostgreSQL** (managed; enable backups).
-2. No further config — the API references its variables (below).
+2. **Settings → Networking: leave Public Networking OFF.** The API reaches the database
+   over Railway's private network. Enabling the TCP proxy puts Postgres on the open
+   internet with only its password in front of it. Verify `${{Postgres.PGHOST}}` below
+   resolves to `*.railway.internal` and not `*.proxy.rlwy.net`.
+3. No further config — the API references its variables (below).
 
 ## Service 4 — Redis (later, only when scaling)
 
@@ -71,6 +75,10 @@ ASPNETCORE_ENVIRONMENT=Production
 Jwt__Key=<64-byte base64 — openssl rand -base64 64>
 Jwt__Issuer=CraftNow
 Jwt__Audience=CraftNow
+Jwt__AccessTokenMinutes=15
+Jwt__RefreshTokenDays=30
+Jwt__RefreshTokenAbsoluteDays=90
+Jwt__RefreshTokenGraceSeconds=60
 Admin__Email=craftnowteam@gmail.com
 Admin__InitialPassword=<strong password>
 Admin__PhoneNumber=+995591708749

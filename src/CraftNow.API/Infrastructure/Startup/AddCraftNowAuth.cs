@@ -57,7 +57,13 @@ public static class CraftNowAuthExtensions
                 ValidateIssuerSigningKey = true,
                 ValidIssuer = config["Jwt:Issuer"],
                 ValidAudience = config["Jwt:Audience"],
-                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+
+                // Default is 5 MINUTES, which silently stretched our 15-minute access
+                // token to ~20. 30s is enough slack for ordinary server clock drift
+                // (both ends are NTP-synced) without meaningfully extending the window
+                // an expired token stays usable.
+                ClockSkew = TimeSpan.FromSeconds(30)
             };
             options.Events = new JwtBearerEvents
             {

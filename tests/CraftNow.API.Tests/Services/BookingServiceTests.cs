@@ -187,7 +187,7 @@ public class BookingServiceTests
         var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
-        var result = await sut.GetBookingByIdAsync(booking.Id);
+        var result = await sut.GetBookingByIdAsync(booking.Id, customer.Id);
 
         // Assert
         result.Should().NotBeNull();
@@ -202,10 +202,57 @@ public class BookingServiceTests
         var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
-        var result = await sut.GetBookingByIdAsync(Guid.NewGuid());
+        var result = await sut.GetBookingByIdAsync(Guid.NewGuid(), Guid.NewGuid());
 
         // Assert
         result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetBookingByIdAsync_ViewerIsNeitherParty_ReturnsNull()
+    {
+        // Arrange
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        var stranger = TestDataSeeder.CreateCustomer();
+        db.Users.AddRange(customer, craftsman, stranger);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        // Act
+        var result = await sut.GetBookingByIdAsync(booking.Id, stranger.Id);
+
+        // Assert — null, not an exception: "not yours" must be indistinguishable from
+        // "doesn't exist" so booking ids can't be probed for existence.
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetBookingByIdAsync_ViewerIsCraftsman_ReturnsBooking()
+    {
+        // Arrange
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        var booking = TestDataSeeder.CreateBooking(customer.Id, craftsman.Id);
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+        var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
+
+        // Act — both parties to a booking can read it, not just the customer.
+        var result = await sut.GetBookingByIdAsync(booking.Id, craftsman.Id);
+
+        // Assert
+        result.Should().NotBeNull();
+        result!.Id.Should().Be(booking.Id);
     }
 
     [Fact]
@@ -224,7 +271,7 @@ public class BookingServiceTests
         var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
-        var result = await sut.GetBookingByIdAsync(booking.Id);
+        var result = await sut.GetBookingByIdAsync(booking.Id, customer.Id);
 
         // Assert
         result.Should().NotBeNull();
@@ -248,7 +295,7 @@ public class BookingServiceTests
         var sut = new BookingService(db, TestDoubles.NoOpCreditService(), TestDoubles.NoOpNotifications());
 
         // Act
-        var result = await sut.GetBookingByIdAsync(booking.Id);
+        var result = await sut.GetBookingByIdAsync(booking.Id, customer.Id);
 
         // Assert
         result.Should().NotBeNull();

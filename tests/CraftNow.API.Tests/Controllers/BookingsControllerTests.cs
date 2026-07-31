@@ -101,7 +101,10 @@ public class BookingsControllerTests
         // Arrange
         var bookingId = Guid.NewGuid();
         var bookingDto = new BookingDto { Id = bookingId, Description = "Test booking" };
-        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(bookingDto);
+        // Matched on _userId specifically, not It.IsAny — the controller forwarding the
+        // caller's id is the whole ownership check, so a test that accepts any viewer
+        // would keep passing if that argument were dropped.
+        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId, _userId, It.IsAny<CancellationToken>())).ReturnsAsync(bookingDto);
 
         // Act
         var result = await _controller.GetBooking(bookingId);
@@ -116,7 +119,7 @@ public class BookingsControllerTests
     {
         // Arrange
         var bookingId = Guid.NewGuid();
-        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId, It.IsAny<Guid?>(), It.IsAny<CancellationToken>()))
+        _bookingServiceMock.Setup(s => s.GetBookingByIdAsync(bookingId, It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((BookingDto?)null);
 
         // Act

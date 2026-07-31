@@ -42,7 +42,12 @@ The code maps every secret to a config key like `Section:Key` → env var
 - [ ] `Jwt__Issuer` = `CraftNow`.
 - [ ] `Jwt__Audience` = `CraftNow`.
 - [ ] `Jwt__AccessTokenMinutes` = `15`.
-- [ ] `Jwt__RefreshTokenDays` = `30`.
+- [ ] `Jwt__RefreshTokenDays` = `30` (idle timeout, slides on every rotation).
+- [ ] `Jwt__RefreshTokenAbsoluteDays` = `90` (hard session cap; omit to accept the default).
+- [ ] `Jwt__RefreshTokenGraceSeconds` = `60` (rotation overlap; omit to accept the default).
+- [ ] **Postgres public networking is OFF** — confirm in the Railway dashboard that the
+      Postgres service exposes no TCP proxy and that `PGHOST` resolves to
+      `*.railway.internal`, not `*.proxy.rlwy.net`. See `docs/security-backlog.md`.
 - [ ] `Admin__Email` → the bootstrap admin email.
 - [ ] `Admin__InitialPassword` → strong random; rotate after first login.
 - [ ] `Admin__PhoneNumber` → `+995XXXXXXXXX`.

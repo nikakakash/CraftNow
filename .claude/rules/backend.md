@@ -16,6 +16,29 @@ description: ".NET backend coding conventions"
 - DateTime: `Npgsql.EnableLegacyTimestampBehavior` is set -- handles UTC/Unspecified. For DTOs crossing the wire, prefer `DateTimeOffset` over `DateTime`.
 - File uploads: `POST /api/v1/files/upload?type=` saves to `wwwroot/uploads/{type}/`, returns full URL
 
+## Data Access — ownership scoping
+**There is no database-level backstop.** No Postgres RLS, no global query filters for
+ownership (the `HasQueryFilter` calls in `ApplicationDbContext` are soft-delete only). A
+query that forgets its user scoping returns every user's rows, and nothing will stop it.
+
+So, for any query touching user-owned data (bookings, jobs, quotes, messages, payments,
+notifications, credits), do one of:
+- Scope in the `WHERE`: `.Where(x => x.UserId == userId)` — preferred, cheapest, no leak
+  even by accident. See `MessageService.cs` for the pattern applied consistently.
+- Or load, then check ownership explicitly and throw `UnauthorizedAccessException`.
+
+Rules:
+- **Never give a `viewerId`/`userId` parameter a default value.** If it can be omitted,
+  eventually it will be. `GetBookingByIdAsync` shipped as `Guid? viewerId = null` and made
+  the insecure call the shorter one to write.
+- Return `null`/404 rather than 403 on "not yours" for read-by-id, so ids can't be probed
+  for existence.
+- Admin paths that legitimately read across users get their own explicitly-named method —
+  don't add a "skip the check" flag to a normal one.
+- Every new such method needs a test asserting a non-owner gets nothing.
+
+Background: `docs/security-backlog.md` §1.
+
 ## State Machines
 - Booking and JobRequest status transitions must go through `Infrastructure/StateMachines.cs` via `CanTransition()`. Never set status directly without checking.
 

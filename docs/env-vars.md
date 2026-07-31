@@ -67,8 +67,27 @@ NEXT_PUBLIC_SITE_URL=https://craftnow.ge
 | `Jwt__Key` | `Jwt:Key` | **Yes** | *(none)* | Base64-encoded signing key. Must be >= 64 bytes. Startup refuses any key starting with `DEV-` in non-Development environments |
 | `Jwt__Issuer` | `Jwt:Issuer` | No | `CraftNow` | Token issuer claim |
 | `Jwt__Audience` | `Jwt:Audience` | No | `CraftNow` | Token audience claim |
-| `Jwt__AccessTokenMinutes` | `Jwt:AccessTokenMinutes` | No | `15` | Access token lifetime in minutes. Recommended: 15-180 for production |
-| `Jwt__RefreshTokenDays` | `Jwt:RefreshTokenDays` | No | `30` | Refresh token lifetime in days |
+| `Jwt__AccessTokenMinutes` | `Jwt:AccessTokenMinutes` | No | `15` | Access token lifetime in minutes. Keep short — the SecurityStamp check that kills banned / password-changed sessions is cached 30s, so a long access token is the one credential that outlives a revocation |
+| `Jwt__RefreshTokenDays` | `Jwt:RefreshTokenDays` | No | `30` | **Idle** timeout. Sliding — every rotation pushes it forward, so an active user never trips it. Matches Auth0's default idle lifetime |
+| `Jwt__RefreshTokenAbsoluteDays` | `Jwt:RefreshTokenAbsoluteDays` | No | `90` | **Hard ceiling** on total session age, set at login and never extended by rotation. After this the user must log in again regardless of activity |
+| `Jwt__RefreshTokenGraceSeconds` | `Jwt:RefreshTokenGraceSeconds` | No | `60` | Rotation overlap window. A client that lost its response can retry with the old token inside this window and gets a fresh one; past it, the replay is treated as theft and every session for that user is revoked |
+
+#### On the two refresh clocks
+
+NIST SP 800-63B: *"A definite reauthentication overall timeout SHALL be established, which
+SHOULD be no more than 30 days at AAL1."* The OWASP Session Management Cheat Sheet requires
+an absolute timeout on all sessions. CraftNow is AAL1 (password only, no MFA), and credits
+are bought with real GEL, so a hijacked session has spendable value.
+
+We run **90 days rather than NIST's 30** — a deliberate, documented deviation (ASVS permits
+these when justified). CraftNow users book a craftsman a couple of times a year; a monthly
+forced re-login would be pure friction with little real gain. Lower it by setting this env
+var if that trade-off ever changes; no code change is needed.
+
+The grace window exists because a client on a flaky mobile connection can send a refresh,
+never receive the response, and retry with the token it still holds. That is not an attack.
+Auth0 ships the same mechanism as "Rotation Overlap Period" for exactly this reason. Setting
+it to `0` makes reuse detection maximally strict and will occasionally log out honest users.
 
 ### Admin Seed Account
 
