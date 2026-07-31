@@ -38,8 +38,8 @@ public class RegisterRequest
     [MaxLength(100)] public string? City { get; set; }
     [MaxLength(500), SafeUrl] public string? ProfilePhotoUrl { get; set; }
     [Range(0, 70)] public int? ExperienceYears { get; set; }
-    /// <summary>Up to 20 short skill tags. Longer/extra entries are ignored server-side.</summary>
-    public List<string>? Skills { get; set; }
+    /// <summary>Up to 20 short skill tags, 50 chars each. Extra entries are ignored server-side.</summary>
+    [MaxCount(20), MaxElementLength(50)] public List<string>? Skills { get; set; }
     /// <summary>Past work photos uploaded during registration. Capped at 20 server-side.</summary>
     [MaxCount(20), SafeUrl] public List<string>? PortfolioUrls { get; set; }
 }

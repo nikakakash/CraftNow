@@ -74,11 +74,11 @@ public class BookingService : IBookingService
             alsoEmail: true,
             emailSubject: "New booking request on CraftNow");
 
-        return await GetBookingByIdAsync(booking.Id, ct: ct)
+        return await GetBookingByIdAsync(booking.Id, customerId, ct)
                ?? throw new InvalidOperationException("Failed to create booking.");
     }
 
-    public async Task<BookingDto?> GetBookingByIdAsync(Guid id, Guid? viewerId = null, CancellationToken ct = default)
+    public async Task<BookingDto?> GetBookingByIdAsync(Guid id, Guid viewerId, CancellationToken ct = default)
     {
         var b = await _db.Bookings
             .Include(x => x.Customer)
@@ -87,7 +87,11 @@ public class BookingService : IBookingService
 
         if (b is null) return null;
 
-        if (viewerId.HasValue && b.CustomerId != viewerId && b.CraftsmanId != viewerId)
+        // Unconditional. `viewerId` used to be nullable with a null default, which meant
+        // the shortest way to call this method was also the one that skipped the check.
+        // Returning null rather than throwing keeps "not yours" and "doesn't exist"
+        // indistinguishable, so this can't be used to probe for valid booking ids.
+        if (b.CustomerId != viewerId && b.CraftsmanId != viewerId)
             return null;
 
         return MapToDto(b);

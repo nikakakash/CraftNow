@@ -7,7 +7,10 @@ services:
       POSTGRES_USER: craftnow
       POSTGRES_PASSWORD: craftnow_dev_2024
     ports:
-      - "5432:5432"
+      # Bound to loopback deliberately. "5432:5432" publishes on every interface, which
+      # put a Postgres with a hardcoded password on the LAN whenever this machine was on
+      # shared Wi-Fi. Nothing outside this host needs to reach the dev database.
+      - "127.0.0.1:5432:5432"
     volumes:
       - craftnow_data:/var/lib/postgresql/data
 

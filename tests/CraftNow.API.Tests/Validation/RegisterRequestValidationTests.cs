@@ -125,4 +125,44 @@ public class RegisterRequestValidationTests
 
         results.Should().BeEmpty();
     }
+
+    [Fact]
+    public void RegisterRequest_WithOverlongSkillEntry_IsInvalid()
+    {
+        // MaxCount bounded how MANY skills, never how long each one was — so 20 entries
+        // of unlimited size still reached an unbounded Postgres text[] column.
+        var request = Valid();
+        request.Role = UserRole.Craftsman;
+        request.Skills = ["plumbing", new string('x', 51)];
+
+        var results = Validate(request);
+
+        results.Should()
+            .Contain(r => r.MemberNames.Contains(nameof(RegisterRequest.Skills)));
+    }
+
+    [Fact]
+    public void RegisterRequest_WithSkillAtLengthLimit_IsValid()
+    {
+        var request = Valid();
+        request.Role = UserRole.Craftsman;
+        request.Skills = [new string('x', 50)];
+
+        var results = Validate(request);
+
+        results.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void RegisterRequest_WithTooManySkills_IsInvalid()
+    {
+        var request = Valid();
+        request.Role = UserRole.Craftsman;
+        request.Skills = Enumerable.Range(0, 21).Select(i => $"skill{i}").ToList();
+
+        var results = Validate(request);
+
+        results.Should()
+            .Contain(r => r.MemberNames.Contains(nameof(RegisterRequest.Skills)));
+    }
 }

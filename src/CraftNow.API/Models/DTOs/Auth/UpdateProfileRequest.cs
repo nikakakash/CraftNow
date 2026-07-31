@@ -45,8 +45,8 @@ public class UpdateProfileRequest
     /// <summary>Years of experience. Null = leave unchanged.</summary>
     [Range(0, 70)] public int? ExperienceYears { get; set; }
 
-    /// <summary>Skill tags. Null = leave unchanged; capped at 20 entries server-side.</summary>
-    [MaxCount(20)] public List<string>? Skills { get; set; }
+    /// <summary>Skill tags, 50 chars each. Null = leave unchanged; capped at 20 entries server-side.</summary>
+    [MaxCount(20), MaxElementLength(50)] public List<string>? Skills { get; set; }
 
     [MaxLength(500)] public string? AvailabilityNote { get; set; }
     // M1: cap at 20 portfolio items — a reasonable showroom size and

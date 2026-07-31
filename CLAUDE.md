@@ -21,7 +21,9 @@ cd src/web && npm run build                   # Frontend build
 ```
 
 ## Key Decisions
-- **Auth contract:** Short-lived JWT (15 min) + rotating refresh (30 day, sliding — no absolute cap). `ssv` claim = SecurityStamp; on password change/reset/ban all refresh tokens are revoked and access tokens die within ~30s. Changing auth? Read `AuthService.cs` + `auth-context.tsx` first.
+- **Auth contract:** Short-lived JWT (15 min, `ClockSkew` 30s) + rotating refresh. Refresh has **two** clocks: 30-day sliding idle (`Jwt:RefreshTokenDays`, pushed forward on every rotation) and a 90-day absolute cap (`Jwt:RefreshTokenAbsoluteDays`, set at login and **inherited unchanged** by every rotation — never extend it, that cap is the only thing bounding total session age). Replaying an already-rotated token inside a 60s grace window (`Jwt:RefreshTokenGraceSeconds`) just issues a fresh token — that is a dropped response, not an attack; past the window it is treated as theft and **every** session for that user is revoked. `ssv` claim = SecurityStamp; on password change/reset/ban all refresh tokens are revoked and access tokens die within ~30s. Changing auth? Read `AuthService.cs` + `RefreshTokenService.cs` + `auth-context.tsx` first.
+- **Authorization is application-layer only.** There is no Postgres RLS — a query that forgets its user scoping returns everyone's data. See the Data access rule in `.claude/rules/backend.md`.
+- **Security:** deferred items, accepted risks, and what was already verified healthy live in `docs/security-backlog.md`. Read it before starting security work so you don't re-audit settled ground.
 - **State machines:** Booking/JobRequest status transitions go through `Infrastructure/StateMachines.cs` via `CanTransition()`. Never set status directly.
 - **Editorial redesign:** Aesop × Cereal × The Row aesthetic. CSS vars in `globals.css`, editorial components in `components/editorial/`. See `.claude/rules/frontend.md`.
 - **i18n:** Custom `t('key')` system. Dicts in `lib/i18n/dicts/{ka,en,ru}.ts`. Any UI text must be translated in ALL THREE dicts — never rely on the ru→en fallthrough. See `.claude/rules/frontend.md`.
