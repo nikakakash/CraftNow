@@ -19,7 +19,6 @@ public class CreditService : ICreditService
     private readonly ILogger<CreditService> _logger;
     private readonly bool _freeStage;
     private readonly int _initialGrant;
-    private readonly int _offerAcceptCost;
     private readonly List<CreditPackInfoDto> _packs;
 
     public CreditService(
@@ -35,7 +34,9 @@ public class CreditService : ICreditService
         _logger = logger;
         _freeStage = configuration.GetValue<bool>("Credits:FreeStage");
         _initialGrant = configuration.GetValue<int?>("Credits:InitialGrant") ?? 7;
-        _offerAcceptCost = configuration.GetValue<int?>("Credits:OfferAcceptCost") ?? 4;
+        // Accept cost is deliberately NOT configurable: it is derived from the budget tiers in
+        // CalculateUnlockCost. A separate config value used to exist and silently disagreed with
+        // what was actually charged.
 
         var packConfigs = configuration.GetSection("Credits:Packs").Get<List<CreditPackConfig>>();
         _packs = packConfigs?.Count > 0
@@ -69,7 +70,10 @@ public class CreditService : ICreditService
     public bool IsFreeStage => _freeStage;
 
     /// <inheritdoc />
-    public int OfferAcceptCost => _freeStage ? 0 : _offerAcceptCost;
+    public int BaseAcceptCost => CalculateUnlockCost(null);
+
+    /// <inheritdoc />
+    public int MaxAcceptCost => CalculateUnlockCost(decimal.MaxValue);
 
     // ── Signup grant ─────────────────────────────────────────────────────
 
@@ -234,7 +238,14 @@ public class CreditService : ICreditService
     public async Task<CreditBalanceDto> GetBalanceAsync(Guid craftsmanId, CancellationToken ct = default)
     {
         var balance = await GetOrCreateBalanceAsync(craftsmanId, ct);
-        return new CreditBalanceDto { Balance = balance.Balance, UpdatedAt = balance.UpdatedAt, FreeStage = _freeStage, OfferAcceptCost = OfferAcceptCost };
+        return new CreditBalanceDto
+        {
+            Balance = balance.Balance,
+            UpdatedAt = balance.UpdatedAt,
+            FreeStage = _freeStage,
+            BaseAcceptCost = BaseAcceptCost,
+            MaxAcceptCost = MaxAcceptCost,
+        };
     }
 
     // ── Transactions ─────────────────────────────────────────────────────
@@ -841,6 +852,6 @@ public class CreditService : ICreditService
             CreatedAt = b.CreatedAt,
         }).ToList(),
         IsUnlocked = true,
-        CreditsToUnlock = 0,
+        AcceptCost = 0,   // this mapping is the post-charge full view — nothing left to pay
     };
 }

@@ -40,18 +40,38 @@ Test accounts you'll need, or create fresh for each run:
 - [ ] Fill form (trade, description, photo upload, address, phone,
       preferred date), submit → success toast.
 - [ ] Craftsman B sees the booking in `/dashboard` → Bookings.
-- [ ] Craftsman B accepts → status changes to Accepted on both sides.
+- [ ] Craftsman B accepts → status changes to Accepted on both sides, **and
+      B's coin balance drops by the base-tier cost** (direct bookings have no
+      budget → 2 coins; 0 if `Credits:FreeStage` is true).
+- [ ] Accepting the same booking twice does not double-charge.
 - [ ] Customer A marks complete → status = Completed.
 - [ ] Customer A submits a 5-star review with comment.
 
-## 4. Service request + bid (Customer A → Craftsmen B, C)
+## 4. Job request → apply → offer → accept (Customer A → Craftsmen B, C)
 
-- [ ] Customer A posts a job via `/services/plumber/leaking-tap` or similar.
+The money step is the craftsman **accepting the client's offer** — not applying,
+not bidding. Applying is free.
+
+- [ ] Customer A posts a job via `/services/plumber/leaking-tap` or similar,
+      with a budget set (the budget decides the coin cost — see
+      `docs/monetization-roadmap.md`).
 - [ ] Upload two photos, set address + preferred date, submit.
 - [ ] Both craftsmen see the job in `/jobs`.
-- [ ] Craftsman B bids 80 GEL, Craftsman C bids 100 GEL.
-- [ ] Customer A accepts B's bid → Job = InProgress, B's Bid = Accepted,
-      C's Bid = Rejected (or stays Pending).
+- [ ] Craftsman B applies, then Craftsman C applies — **neither is charged coins**.
+- [ ] Applicant cap: with `JobRequests:MaxApplicants = 5`, the 6th craftsman to
+      apply gets a 400 "reached its limit of 5 applicants".
+- [ ] Contact details / full description stay hidden from applicants until an
+      offer is accepted.
+- [ ] Customer A sends an offer to Craftsman B → B's bid = Offered, B is notified.
+- [ ] Craftsman B **declines** a test offer → bid = Declined, **no coins charged**,
+      customer can offer someone else.
+- [ ] Customer A offers again; Craftsman B **accepts** →
+      - coins deducted per the budget tier (2 / 3 / 4 / 6),
+      - client contact details now visible to B,
+      - Job = InProgress, B's bid = Accepted, C's bid = Rejected.
+- [ ] Insufficient balance: drain B's coins (or use a fresh craftsman) and try to
+      accept an offer → clear "Insufficient coins" error, **nothing mutated**
+      (job still open, bid still Offered).
 - [ ] Customer A marks complete → Job = Completed.
 - [ ] Customer A leaves review on B.
 
@@ -79,6 +99,9 @@ Test accounts you'll need, or create fresh for each run:
 - [ ] `/admin/verifications` shows a Pending item.
 - [ ] Admin approves → Craftsman B sees a real-time SignalR message
       arrive + verified badge appears on the profile.
+- [ ] Approval also grants the signup coin bonus (`Credits:InitialGrant`, 7 by
+      default) — B's balance goes from 0 to 7. Approving twice does not
+      double-grant.
 - [ ] Admin denies a second upload with reason → reason shown in Settings.
 
 ## 8. Admin panel

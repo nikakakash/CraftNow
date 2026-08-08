@@ -351,7 +351,10 @@ public class AdminController : ControllerBase
                 userId: id,
                 type: "verification.approved",
                 title: "Your profile has been verified!",
-                body: "Welcome to CraftNow! You've received 10 free coins as a signing bonus.",
+                // Deliberately amount-free: the grant is Credits:InitialGrant and has
+                // already drifted from a hardcoded number once. The exact balance is
+                // shown on the Credits tab.
+                body: "Welcome to CraftNow! Your signing-bonus coins have been added to your balance.",
                 link: "/dashboard",
                 alsoEmail: true,
                 emailSubject: "CraftNow — Your profile is verified!",

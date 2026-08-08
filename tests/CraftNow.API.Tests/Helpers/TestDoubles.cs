@@ -47,7 +47,8 @@ internal static class TestDoubles
     {
         var mock = new Mock<ICreditService>();
         mock.Setup(x => x.IsFreeStage).Returns(allUnlocked);
-        mock.Setup(x => x.OfferAcceptCost).Returns(4);
+        mock.Setup(x => x.BaseAcceptCost).Returns(2);
+        mock.Setup(x => x.MaxAcceptCost).Returns(6);
         mock.Setup(x => x.IsJobUnlockedAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(allUnlocked);
         mock.Setup(x => x.GetUnlockedJobIdsAsync(It.IsAny<Guid>(), It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
@@ -66,16 +67,17 @@ internal static class TestDoubles
 
     /// <summary>
     /// IConfiguration carrying the offer-model knobs the services read at construction.
-    /// Defaults mirror appsettings: FreeStage off, 10 signup coins, 4 to accept, 5 applicants.
+    /// Defaults mirror appsettings: FreeStage off, 10 signup coins, 5 applicants.
+    /// Accept cost is deliberately absent — it is derived from the budget tiers in
+    /// <c>CreditService.CalculateUnlockCost</c>, not configurable.
     /// </summary>
     public static IConfiguration TestConfig(
-        bool freeStage = false, int initialGrant = 10, int offerAcceptCost = 4, int maxApplicants = 5) =>
+        bool freeStage = false, int initialGrant = 10, int maxApplicants = 5) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Credits:FreeStage"] = freeStage.ToString(),
                 ["Credits:InitialGrant"] = initialGrant.ToString(),
-                ["Credits:OfferAcceptCost"] = offerAcceptCost.ToString(),
                 ["JobRequests:MaxApplicants"] = maxApplicants.ToString(),
             })
             .Build();

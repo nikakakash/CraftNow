@@ -51,14 +51,37 @@ export function CustomerJobsTab({ highlightId }: CustomerJobsTabProps = {}) {
     return () => window.clearTimeout(id);
   }, [loading, highlightId, jobs.length]);
 
+  // These three all used to `await mutation; await fetchJobs(1)` — two sequential
+  // round-trips and a full list re-render to change one row. sendOffer/complete
+  // return the updated job, so we splice it in; delete is optimistic + rollback.
+  const logDev = (e: unknown) => {
+    if (process.env.NODE_ENV === 'development') console.error(e);
+  };
+
   const sendOffer = async (jobId: string, bidId: string) => {
-    try { await api.jobs.sendOffer(jobId, bidId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
+    try {
+      const updated = await api.jobs.sendOffer(jobId, bidId);
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? updated : j)));
+    } catch (e) { logDev(e); }
   };
   const complete = async (jobId: string) => {
-    try { await api.jobs.complete(jobId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
+    try {
+      const updated = await api.jobs.complete(jobId);
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? updated : j)));
+    } catch (e) { logDev(e); }
   };
   const remove = async (jobId: string) => {
-    try { await api.jobs.delete(jobId); await fetchJobs(1); } catch (e) { if (process.env.NODE_ENV === 'development') console.error(e); }
+    // Deletion returns 204, so there is nothing to reconcile — drop the row now and
+    // put it back if the server refuses.
+    const previous = jobs;
+    setJobs((prev) => prev.filter((j) => j.id !== jobId));
+    try {
+      await api.jobs.delete(jobId);
+      setTotalCount((n) => Math.max(0, n - 1));
+    } catch (e) {
+      setJobs(previous);
+      logDev(e);
+    }
   };
 
   const hasMore = jobs.length < totalCount;

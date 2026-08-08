@@ -35,6 +35,9 @@ export default function CraftsmanProfilePage() {
 
   const [craftsman, setCraftsman] = useState<CraftsmanProfile | null>(null);
   const [reviews, setReviews] = useState<ReviewDto[]>([]);
+  const [reviewsPage, setReviewsPage] = useState(1);
+  const [reviewsTotal, setReviewsTotal] = useState(0);
+  const [reviewsLoadingMore, setReviewsLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -47,13 +50,19 @@ export default function CraftsmanProfilePage() {
   const [reviewSuccess, setReviewSuccess] = useState(false);
   const [reviewError, setReviewError] = useState('');
 
-  const fetchReviews = () => {
+  const fetchReviews = (requestedPage = 1) => {
     if (!params.id) return;
+    if (requestedPage > 1) setReviewsLoadingMore(true);
     // L4: log failure rather than silently swallowing so we don't miss a
     // broken review-list endpoint in dev.
-    api.reviews.list(params.id)
-      .then(setReviews)
-      .catch(err => console.warn('[reviews] fetch failed:', err));
+    api.reviews.list(params.id, { page: requestedPage })
+      .then((data) => {
+        setReviews((prev) => (requestedPage === 1 ? data.items : [...prev, ...data.items]));
+        setReviewsTotal(data.totalCount);
+        setReviewsPage(requestedPage);
+      })
+      .catch(err => console.warn('[reviews] fetch failed:', err))
+      .finally(() => setReviewsLoadingMore(false));
   };
 
   useEffect(() => {
@@ -92,15 +101,19 @@ export default function CraftsmanProfilePage() {
     }));
   }, [slots]);
 
-  // Review histogram — real breakdown from fetched reviews.
+  // Review histogram. Read from the server-computed breakdown, NOT from the loaded
+  // `reviews` array — reviews are paginated, so counting them client-side would only
+  // describe the first page and would shift every time "load more" was pressed.
+  // ratingBreakdown is index 0 = 1★ .. index 4 = 5★.
   const histogram = useMemo(() => {
-    const total = reviews.length;
+    const breakdown = craftsman?.ratingBreakdown ?? [];
+    const total = breakdown.reduce((sum, n) => sum + n, 0);
     return [5, 4, 3, 2, 1].map((n) => {
-      const count = reviews.filter((r) => Math.round(r.rating) === n).length;
+      const count = breakdown[n - 1] ?? 0;
       const pct = total > 0 ? Math.round((count / total) * 100) : 0;
       return { n, count, pct };
     });
-  }, [reviews]);
+  }, [craftsman?.ratingBreakdown]);
 
   // Split name for italic-last-name headline. Falls back to single-span if
   // the name has no spaces (e.g. mononym).
@@ -523,7 +536,9 @@ export default function CraftsmanProfilePage() {
                   <Kicker className="mb-[18px]">
                     {t('craftsmanProfile.quickFactsKicker') || 'Quick facts'}
                   </Kicker>
-                  <QuickFactsList craftsman={craftsman} reviewCount={reviews.length} locale={locale} t={t} />
+                  {/* Total from the server, not reviews.length — that array now holds
+                      only the pages loaded so far. */}
+                  <QuickFactsList craftsman={craftsman} reviewCount={craftsman.reviewCount} locale={locale} t={t} />
                 </div>
               </div>
               <style>{`
@@ -729,6 +744,21 @@ export default function CraftsmanProfilePage() {
                   className="mono"
                 >
                   {t('craftsmanProfile.noReviewsYet') || 'No reviews yet.'}
+                </div>
+              )}
+
+              {/* Load more — reviews are paginated 20 at a time */}
+              {reviews.length < reviewsTotal && (
+                <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 64 }}>
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    onClick={() => fetchReviews(reviewsPage + 1)}
+                    loading={reviewsLoadingMore}
+                    disabled={reviewsLoadingMore}
+                  >
+                    {t('craftsmen.loadMore')}
+                  </Button>
                 </div>
               )}
 

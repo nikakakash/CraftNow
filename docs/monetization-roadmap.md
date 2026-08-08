@@ -1,239 +1,226 @@
 # CraftNow Monetization Roadmap
 
-## Overview
+> **Last verified against code: 2026-08-08.** Everything in the "How it works
+> today" section below was read out of `CreditService.cs`, `JobRequestService.cs`,
+> `BookingService.cs`, `ReferralService.cs`, and `appsettings.json` — not from
+> memory. If you change coin pricing, update this file in the same commit.
 
-CraftNow follows a **three-phase monetization strategy**, progressing from fully free to a sustainable revenue model as the marketplace matures. Each phase has clear trigger metrics and a soft transition strategy to avoid losing supply (craftsmen) during monetization events.
+## Where we actually are
+
+**Pre-launch.** Zero customers, zero craftsmen, zero completed jobs. The product
+is built and deployed; supply acquisition has not started.
+
+The coin system is **on** (`Credits:FreeStage = false`), but coins **cannot be
+bought** — `Payments:Provider = NoOp`. So today coins enter the system only via
+the signup grant, referrals, and admin grants. Nothing charges a real card yet.
+
+---
+
+## How it works today
+
+### The flow
 
 ```
-Phase 1                    Phase 2                    Phase 3
-FREE STAGE                 LEADS (PAY-PER-LEAD)       SUBSCRIPTIONS
-─────────────────────────> ──────────────────────────> ─────────────────>
-
-Goal: Build supply          Goal: First revenue         Goal: Predictable MRR
-& demand                    from engaged craftsmen      + premium tiers
-
-Config: FreeStage=true      Config: FreeStage=false     New: SubscriptionTier
-All jobs open to all        Credit packs active         Monthly plans + perks
-craftsmen                   Job unlock costs credits    Credit bundles included
+Customer posts a job
+        ↓
+Up to 5 craftsmen apply          ← FREE. Applying costs nothing.
+  (JobRequests:MaxApplicants = 5)
+        ↓
+Customer picks one and sends them an offer
+        ↓
+Craftsman ACCEPTS the offer      ← COINS CHARGED HERE. Contact details revealed.
+        ↓
+Job → InProgress, all other bids → Rejected
 ```
 
----
+Direct bookings work the same way: the craftsman is charged when they accept
+(`BookingService.cs:152` → `ChargeBookingAcceptAsync`).
 
-## Phase 1 — Free Stage (Current)
+**The craftsman only pays when a client has already chosen them.** They never pay
+to browse, to see a job, or to apply. This is the core of the model and the thing
+that differentiates it from pay-per-lead platforms (Thumbtack, Bark, Checkatrade),
+where tradesmen pay for contacts that frequently go nowhere.
 
-### What It Is
-Everything is free for both customers and craftsmen. No credit charges, no paywalls. Craftsmen see full job details (description, budget, address, contact phone, images) without spending credits.
+### What it costs — value-scaled by job budget
 
-### Why
-- **Supply-side acquisition**: Craftsmen in Tbilisi are skeptical of new platforms. Zero cost removes the barrier to entry.
-- **Demand generation**: Customers need to see enough craftsmen to trust the platform. Free craftsmen = more craftsmen listed = more customers.
-- **Product-market fit**: We need real usage data before charging. Free usage reveals which features matter.
+`CreditService.CalculateUnlockCost(budget)`:
 
-### Technical Implementation
-- Config flag: `Credits:FreeStage = true` in `appsettings.json`
-- All jobs visible to all authenticated craftsmen (no redaction)
-- Credit infrastructure stays dormant (built, not charged)
-- Frontend hides credit purchase UI and balance chips
+| Job budget | Coins charged on accept |
+|-----------|------------------------|
+| No stated budget, or under ₾100 | 2 |
+| ₾100–299 | 3 |
+| ₾300–799 | 4 |
+| ₾800+ | 6 |
 
-### Success Metrics to Track
-| Metric | Target Before Moving to Phase 2 |
-|--------|--------------------------------|
-| Registered craftsmen | 150+ |
-| Registered customers | 500+ |
-| Monthly active bookings | 100+ |
-| Monthly job posts | 50+ |
-| Average craftsman rating | 4.0+ (enough reviews to be meaningful) |
-| Repeat customers | 20%+ booking again within 60 days |
-| Geographic coverage | 5+ Tbilisi districts with active craftsmen |
+Direct bookings carry no budget, so they fall in the base tier (2 coins).
+In free stage every tier returns 0.
 
-### Duration
-Estimated 3-6 months. Don't rush — premature monetization kills marketplaces.
+**The cost is served per job.** `JobRequestDto.AcceptCost` carries what accepting
+*that* job would charge the viewing craftsman (0 for anyone who already has
+access). The UI labels the accept button and runs its affordability check off that
+field — never a global flat number.
 
----
+`CreditBalanceDto` additionally publishes `BaseAcceptCost` (the cheapest accept —
+every direct booking, and any job under ₾100) and `MaxAcceptCost` (top tier), both
+derived from the tier table above. They exist so the coins explainer can state a
+live "2–6 coins" range, and so the bookings tab knows the flat booking price.
 
-## Phase 2 — Leads / Pay-Per-Lead (Credits System)
+> **Why there is no `Credits:OfferAcceptCost` setting.** There used to be, fixed at
+> 4, and it was what the client displayed and balance-checked against while the
+> server charged the tier. A craftsman with 3 coins accepting an ₾80 job (real cost
+> 2) failed the client-side check and got a "buy coins" wall instead of a job they
+> could afford; an ₾800 job advertised 4 and charged 6. The config key is gone —
+> accept cost is derived from `CalculateUnlockCost` and nothing else. Retune the
+> tiers there and every surface follows.
 
-### What It Is
-Craftsmen pay credits to unlock job details (contact info, full description, images, budget). Customers remain free. This is **usage-based monetization** — craftsmen pay only when they want a specific lead.
+### How coins enter a balance
 
-### Why Before Subscriptions
-- **Value alignment**: Craftsmen pay only when they see value (a real job they want)
-- **Lower commitment**: No monthly obligation reduces resistance
-- **Natural adoption**: Active craftsmen who benefit most pay the most
-- **Trust building**: Proves the platform delivers paying customers before asking for recurring commitment
+| Source | Amount | Where |
+|--------|--------|-------|
+| Signup grant | `Credits:InitialGrant` = **7 coins**, one-time, idempotent | Granted when an admin **approves verification** (`AdminController.cs:341`), not at registration |
+| Referral reward | **10 coins** to the referrer when their code is redeemed | `ReferralService.cs:18` (`DefaultReward`) |
+| Admin grant | Arbitrary, audited | `AdminGrantCreditsAsync` |
+| Purchase | Coin packs — see below | Blocked until `Payments:Provider = Flitt` |
 
-### Credit Packs (Built, Ready to Activate)
+7 coins covers **3 accepted jobs at the base tier**, or 1 large one. A new
+verified craftsman can win real work before spending a lari.
 
-| Pack | Credits | Price (GEL) | Per Credit | Target User |
-|------|---------|------------|-----------|-------------|
-| Starter | 5 | ₾15 | ₾3.00 | Casual craftsmen, testing the waters |
-| Standard | 15 | ₾35 | ₾2.33 | Regular users, 2-3 jobs/week |
-| Pro | 30 | ₾60 | ₾2.00 | High-volume craftsmen |
+### Coin packs (built, not purchasable yet)
 
-### Unlock Cost Formula (Built)
+| Pack | Coins | Price | Per coin | Base-tier jobs |
+|------|-------|-------|----------|----------------|
+| Starter | 15 | ₾20 | ₾1.33 | ~7 |
+| Standard | 45 | ₾55 | ₾1.22 | ~22 |
+| Pro | 100 | ₾110 | ₾1.10 | 50 |
 
-| Job Budget | Credits to Unlock | Rationale |
-|-----------|-------------------|-----------|
-| Under ₾100 | 1 credit | Small jobs, low barrier |
-| ₾100-299 | 2 credits | Mid-range, standard |
-| ₾300-799 | 3 credits | Larger jobs, higher value |
-| ₾800+ | 5 credits | Premium jobs, highest value |
+**Effective cost per won job: ₾2.20–₾8.00**, depending on tier and pack. On a
+₾150 job that's roughly **2–3% of job value** — far below any commission
+marketplace, which is deliberate: in a cash-dominant market we cannot capture the
+transaction, so the price has to be low enough that paying it is easier than
+evading it.
 
-### Transition Strategy (Free → Paid)
+### The free-stage kill switch
 
-**Critical**: This is the most dangerous moment for any marketplace. Plan for a soft landing:
-
-1. **Pre-announce (4 weeks before)**
-   - In-app banner: "CraftNow will introduce credit-based job unlocking on [date]. You'll receive 10 free credits to start."
-   - Email campaign explaining the change and the value they've already received
-
-2. **Welcome credits (launch day)**
-   - Every registered craftsman gets **10 free credits** automatically via `AdminGrantCreditsAsync`
-   - This gives 2-10 free job unlocks depending on budget tier
-
-3. **Permanent free tier**
-   - Give every craftsman **3 free unlocks per month** (implement `FreeMonthlyUnlocks` counter)
-   - Low-volume craftsmen never feel "locked out"
-   - Keeps supply numbers healthy for customer-facing search
-
-4. **Shadow pricing (2 weeks before)**
-   - Show "This job would cost 2 credits to unlock" on the UI **while still free**
-   - Mental adjustment before money is involved
-
-5. **Flip the switch**
-   - Set `Credits:FreeStage = false` in production config
-   - Run migration to grant 10 welcome credits to all existing craftsmen
-   - Monitor churn rate daily for 2 weeks
-
-### Revenue Projections (Conservative)
-
-Assumptions: 150 craftsmen, 30% purchase credits monthly, average ₾35/purchase
-
-| Scenario | Monthly Revenue |
-|----------|----------------|
-| Conservative (30% × ₾35) | ₾1,575 |
-| Moderate (45% × ₾45) | ₾3,037 |
-| Optimistic (60% × ₾50) | ₾4,500 |
-
-### Payment Integration
-
-**Flitt** is the go-live payment provider (code + go-live site requirements
-done; merchant credentials needed). **BOG iPay** and **TBC Pay** remain in the
-codebase as dormant alternatives (`IPaymentGateway` implementations selectable
-via `Payments:Provider`).
-
-Currently defaulting to the `NoOp` gateway (no real payments). Activate Flitt by:
-1. Complete the Flitt merchant onboarding; obtain MerchantId + Payment Key.
-2. Set the Flitt secrets as Railway variables (never in `appsettings.json`).
-3. Set `Payments:Provider` to `Flitt`.
-4. Point `Payments:Flitt:CallbackUrl` at `/api/v1/payments/webhook` and
-   `Payments:Flitt:ResponseUrl` at `/payments/result` (see `docs/env-vars.md`).
+`Credits:FreeStage = true` makes the entire coin system dormant: every accept
+costs 0, every job reads as unlocked, and the frontend hides balance chips and
+purchase UI. It is a one-variable rollback if monetization turns out to be
+strangling supply at launch. Keep it that way.
 
 ---
 
-## Phase 3 — Subscriptions
+## Roadmap
 
-### What It Is
-Monthly subscription plans that include credit bundles + premium perks. Credits still available as standalone packs for non-subscribers.
+### Stage A — Launch (now)
 
-### Why After Leads
-- By Phase 3, craftsmen already understand the credit value
-- Subscriptions become a **discount on credits** (not a new cost)
-- Predictable monthly revenue (MRR) enables business planning
+Coins live, purchase disabled. Craftsmen run entirely on granted coins.
 
-### Proposed Tiers
+**Purpose:** get the mechanic in front of real users and watch whether accepting
+an offer at a coin cost changes behavior — *before* money is involved. This is
+free shadow pricing, and it only works pre-revenue. Use it.
 
-| Tier | Price/Month | Credits Included | Per-Credit Savings | Perks |
-|------|------------|-----------------|-------------------|-------|
-| Free | ₾0 | 3 unlocks/month | — | Basic listing |
-| Plus | ₾29 | 15 credits | 17% cheaper than Standard pack | Verified badge priority in search |
-| Pro | ₾59 | 35 credits | 15% cheaper than bulk | Priority placement, analytics dashboard, "Pro" badge |
-| Business | ₾99 | 60 credits | 18% cheaper than bulk | All Pro perks + featured listing on homepage + dedicated support |
+**Watch:**
 
-### Additional Subscription Perks (Future)
-- **Priority in search results**: Subscribers appear before non-subscribers
-- **Analytics dashboard**: See profile views, search appearances, conversion rates
-- **Pro/Business badge**: Visual trust signal on profile
-- **Featured listing**: Homepage carousel placement (Business tier)
-- **Reduced unlock costs**: Subscribers pay 1 credit less per unlock
-- **Auto-bid templates**: Save and reuse bid templates (Pro+)
-- **Extended profile**: More portfolio slots, video upload (Pro+)
+| Signal | Why it matters |
+|--------|---------------|
+| Offers sent → offers accepted | If craftsmen decline offers, the coin cost is a friction point |
+| Coins spent per craftsman in first 30 days | Tells you whether 7 is too generous or too thin |
+| How many hit zero balance | These are your first paying customers — or your first churn |
+| Applications per job (cap is 5) | If jobs never fill 5 slots, supply is the bottleneck, not monetization |
 
-### Trigger Metrics for Phase 3
+**Exit when:** craftsmen are running out of coins and asking how to buy more.
+That question *is* the product-market-fit signal for this model.
 
-| Metric | Target |
-|--------|--------|
-| Monthly credit revenue | ₾3,000+ (proves willingness to pay) |
-| Active paying craftsmen | 50+ |
-| Credit pack repeat purchases | 40%+ buy again within 30 days |
-| Customer satisfaction (reviews) | 4.2+ average |
+### Stage B — Turn on purchases
 
-### Technical Requirements (Build When Ready)
-- `Subscription` entity: tier, start date, renewal date, status
-- `SubscriptionPlan` configuration: tier → credits, price, perks
-- Recurring billing via payment gateway
-- Grace period for failed payments (3-day retry)
-- Downgrade/cancel flow with prorated refunds
-- Admin panel: subscription management, override, cancel
+Set `Payments__Provider=Flitt` with live merchant credentials. See
+`docs/runbook.md` §8 and `docs/env-vars.md`.
 
----
+**Prerequisites:**
+- [ ] Flitt merchant contract approved; live MerchantId + Payment Key issued
+- [ ] Sandbox purchase tested end-to-end on production (callback credits balance,
+      `/payments/result` shows success)
+- [ ] Refund path exercised once (Terms §9 "Coins & Lead Access")
+- [ ] Enough job volume that a purchased coin has somewhere to go — a craftsman
+      who buys coins and finds no jobs churns permanently
 
-## Revenue Model Summary
+**Not gated on a user-count target.** With zero users, targets like "150
+craftsmen" are fiction. The real gate is the behavioral signal above.
 
-```
-         Phase 1              Phase 2              Phase 3
-Revenue: ₾0                  ₾1,500-4,500/mo      ₾5,000-15,000/mo
-Source:  None                 Credit packs          Subscriptions + Packs
-COGS:    Server (₾15/mo)     Server + Payment fees  Server + Fees + Support
-         Domain              (~3-4% gateway fee)
-```
+### Stage C — Subscriptions
 
----
+Monthly plans bundling coins plus perks, positioned as a *discount on coins*
+rather than a new cost. Only worth building once there is recurring coin spend to
+discount.
 
-## Risk Mitigation
+Sketch (not built, prices provisional — re-derive from real Stage B data):
 
-### Risk: Craftsmen leave when credits activate
-**Mitigation**: Free tier (3 unlocks/month), welcome credits, pre-announcement, shadow pricing
+| Tier | Price/mo | Coins | Perks |
+|------|---------|-------|-------|
+| Free | ₾0 | — | Basic listing |
+| Plus | ₾29 | 30 | Verified badge priority in search |
+| Pro | ₾59 | 70 | Priority placement, analytics, "Pro" badge |
+| Business | ₾99 | 130 | All Pro + homepage feature + dedicated support |
 
-### Risk: Customers don't post enough jobs to justify credit spending
-**Mitigation**: Don't activate Phase 2 until job volume target is met. Focus marketing on customer acquisition first.
-
-### Risk: Competitors offer free alternative
-**Mitigation**: CraftNow's moat is verified craftsmen + reviews + Georgian-first UX. Credits fund continued quality (verification, support). Communicate this.
-
-### Risk: Payment gateway issues
-**Mitigation**: Two providers pre-integrated (BOG + TBC). If one fails, switch to the other. NoOp fallback for "pay in person" mode.
-
-### Risk: Subscription fatigue (Phase 3)
-**Mitigation**: Subscriptions are always optional — credits remain available as standalone. Subscriptions are positioned as a discount, not a requirement.
+**Requires building:** `Subscription` entity, plan config, recurring billing,
+failed-payment grace, downgrade/cancel with proration, admin management.
 
 ---
 
-## Implementation Status
+## Implementation status
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| Credit entities (Balance, Transaction, Purchase, Unlock) | ✅ Built | Full schema with audit trail |
-| Credit service (balance, unlock, purchase, admin grant) | ✅ Built | Idempotent, budget-tiered pricing |
-| Credit packs (Starter/Standard/Pro) | ✅ Built | Hardcoded, easy to adjust |
-| Job redaction (locked/unlocked DTOs) | ✅ Built | Description, budget, contact hidden when locked |
-| Bid gate (must unlock before bidding) | ✅ Built | Enforced in CreateBidAsync |
-| Payment gateway abstraction | ✅ Built | IPaymentGateway with BOG/TBC/NoOp |
-| Frontend: unlock modal, purchase modal, credits tab | ✅ Built | Full editorial UI |
-| Free stage config flag | ✅ Built | `Credits:FreeStage` in appsettings |
-| Free monthly unlocks counter | ❌ Not built | Build for Phase 2 transition |
-| Welcome credit migration | ❌ Not built | SQL script for Phase 2 launch |
-| Subscription entities | ❌ Not built | Build for Phase 3 |
-| Recurring billing | ❌ Not built | Build for Phase 3 |
-| Analytics dashboard (craftsman-facing) | ❌ Not built | Build for Phase 3 |
+| Coin entities (Balance, Transaction, Purchase, JobUnlock) | ✅ Built | Full audit trail |
+| Charge-on-accept (offers + direct bookings) | ✅ Built | Serializable tx + `[ConcurrencyCheck]`, idempotent |
+| Value-scaled cost tiers | ✅ Built | `CalculateUnlockCost` |
+| Signup grant (7 coins) | ✅ Built | On verification approval, idempotent |
+| Referral rewards (10 coins) | ✅ Built | `ReferralService` |
+| Applicant cap (5/job) | ✅ Built | `JobRequests:MaxApplicants` |
+| Coin packs | ✅ Built | Config-driven in `appsettings.json` |
+| Free-stage kill switch | ✅ Built | `Credits:FreeStage` |
+| Flitt gateway | ✅ Built | Signature verified constant-time; **inactive** (`NoOp`) |
+| Frontend: balance, purchase modal, credits tab | ✅ Built | |
+| Per-job accept cost on the DTO | ✅ Built | `JobRequestDto.AcceptCost`; flat `Credits:OfferAcceptCost` deleted |
+| Legacy `UnlockJobAsync` / pay-per-lead path | 🗑️ Vestigial | Superseded by charge-on-accept; `CreditsController.cs:88` documents this |
+| Free monthly unlocks counter | ❌ Not built | Only needed if supply churns on coin cost |
+| Subscriptions + recurring billing | ❌ Not built | Stage C |
+| Craftsman analytics dashboard | ❌ Not built | Stage C |
 
 ---
 
-## Decision Log
+## Risks
+
+**Craftsmen refuse to accept offers once coins are involved.**
+Mitigation: 7-coin signup grant means the first ~3 wins are free; `FreeStage`
+flips everything off in one variable if it goes badly.
+
+**Off-platform leakage — they meet once through CraftNow, then transact
+directly forever.**
+This is the structural risk of the model and there is no payment capture to
+prevent it. What works against it: reputation only accrues on-platform, repeat
+bookings are lower-friction than re-negotiating by phone, and the cost per won
+job is low enough that evasion isn't worth the effort. Monitor by watching
+whether craftsmen with many completed jobs stop accepting new offers.
+
+**Coins purchased with nowhere to spend them.**
+Do not enable Stage B until job volume is real. A craftsman who buys ₾55 of
+coins and finds three stale jobs never comes back.
+
+**Competitor offers a free alternative.**
+The moat is verification + reviews + Georgian-first UX, not price. Coins fund
+the verification and support that make the moat real.
+
+---
+
+## Decision log
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
-| 2026-05 | Start with everything free | Need supply before monetization |
-| 2026-05 | Credits before subscriptions | Usage-based is easier to justify than recurring |
-| 2026-05 | Keep free tier permanently | Prevents supply loss, maintains marketplace health |
-| 2026-05 | Two payment providers | Redundancy for Georgian market |
+| 2026-05 | Start with everything free (`FreeStage = true`) | Need supply before monetization |
+| 2026-05 | Coins before subscriptions | Usage-based is easier to justify than recurring |
+| 2026-05 | Two payment providers | Redundancy for the Georgian market |
+| 2026-07 | Flitt chosen as the go-live gateway | BOG iPay / TBC Pay kept as dormant `IPaymentGateway` implementations |
+| ~2026-07 | **Charge on accept, not on unlock** | A craftsman paying for a lead that goes nowhere is the #1 complaint about pay-per-lead platforms. Charging only when a client has already chosen them aligns cost with value and makes the price defensible |
+| ~2026-07 | Cap applicants at 5 per job | Keeps leads competitive rather than a race to the bottom; clients aren't flooded |
+| ~2026-07 | `FreeStage = false` at launch | Shadow-price the mechanic with granted coins while purchases are still off |
+| 2026-08-08 | Doc rewritten to match code | The previous version documented a pay-per-lead model with different pack prices that the code no longer implements |

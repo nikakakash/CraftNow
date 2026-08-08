@@ -22,7 +22,7 @@ public class ReviewServiceExtendedTests
         var result = await sut.GetReviewsForCraftsmanAsync(craftsman.Id);
 
         // Assert
-        result.Should().BeEmpty();
+        result.Items.Should().BeEmpty();
     }
 
     // 2
@@ -46,7 +46,7 @@ public class ReviewServiceExtendedTests
         var result = await sut.GetReviewsForCraftsmanAsync(craftsman.Id);
 
         // Assert
-        result.Should().HaveCount(2);
+        result.Items.Should().HaveCount(2);
     }
 
     // 3
@@ -69,8 +69,8 @@ public class ReviewServiceExtendedTests
         var result = await sut.GetReviewsForCraftsmanAsync(craftsman.Id);
 
         // Assert
-        result.Should().ContainSingle();
-        var dto = result[0];
+        result.Items.Should().ContainSingle();
+        var dto = result.Items[0];
         dto.Id.Should().Be(review.Id);
         dto.ReviewerName.Should().Be("Alice Smith");
         dto.Rating.Should().Be(4);
@@ -103,9 +103,9 @@ public class ReviewServiceExtendedTests
         var result = await sut.GetReviewsForCraftsmanAsync(craftsman.Id);
 
         // Assert
-        result.Should().HaveCount(2);
-        result[0].Comment.Should().Be("Newer review");
-        result[1].Comment.Should().Be("Older review");
+        result.Items.Should().HaveCount(2);
+        result.Items[0].Comment.Should().Be("Newer review");
+        result.Items[1].Comment.Should().Be("Older review");
     }
 
     // 5
@@ -129,7 +129,64 @@ public class ReviewServiceExtendedTests
         var result = await sut.GetReviewsForCraftsmanAsync(craftsman1.Id);
 
         // Assert
-        result.Should().ContainSingle();
-        result[0].Rating.Should().Be(5);
+        result.Items.Should().ContainSingle();
+        result.Items[0].Rating.Should().Be(5);
+    }
+
+    [Fact]
+    public async Task GetReviewsForCraftsmanAsync_SecondPage_ReturnsNextSliceAndFullTotal()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+
+        var start = DateTime.UtcNow.AddDays(-1);
+        for (var i = 0; i < 25; i++)
+        {
+            var review = TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 5);
+            review.Comment = $"review {i}";
+            review.CreatedAt = start.AddMinutes(i);
+            db.Reviews.Add(review);
+        }
+        await db.SaveChangesAsync();
+        var sut = new ReviewService(db);
+
+        var page2 = await sut.GetReviewsForCraftsmanAsync(craftsman.Id, page: 2, pageSize: 20);
+
+        page2.Items.Should().HaveCount(5);
+        // TotalCount is the full set, not the page — the client needs it to know
+        // whether a "load more" button belongs on screen.
+        page2.TotalCount.Should().Be(25);
+        page2.Page.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetReviewsForCraftsmanAsync_OversizedPageSize_IsClamped()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+        var sut = new ReviewService(db);
+
+        var result = await sut.GetReviewsForCraftsmanAsync(craftsman.Id, page: 1, pageSize: 5000);
+
+        result.PageSize.Should().Be(100);
+    }
+
+    [Fact]
+    public async Task GetReviewsForCraftsmanAsync_PageBelowOne_IsClampedToFirstPage()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+        var sut = new ReviewService(db);
+
+        // Negative page would otherwise produce a negative Skip() and throw.
+        var result = await sut.GetReviewsForCraftsmanAsync(craftsman.Id, page: -3);
+
+        result.Page.Should().Be(1);
     }
 }

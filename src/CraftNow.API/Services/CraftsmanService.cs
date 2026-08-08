@@ -104,20 +104,40 @@ public class CraftsmanService : ICraftsmanService
         if (byId.Count == 0) return;
 
         var ids = byId.Keys.ToList();
-        var aggregates = await _db.Reviews
+
+        // Grouped by (craftsman, rating) rather than craftsman alone. Still one round
+        // trip, but it also yields the 1-5 star histogram — which the profile page used
+        // to compute client-side by counting the full review array. Now that reviews are
+        // paginated the client only ever sees one page, so the breakdown has to come
+        // from here. Average and total are derived from the same rows.
+        var buckets = await _db.Reviews
             .AsNoTracking()
             .Where(r => ids.Contains(r.CraftsmanId))
-            .GroupBy(r => r.CraftsmanId)
-            .Select(g => new { CraftsmanId = g.Key, Avg = g.Average(r => (double)r.Rating), Count = g.Count() })
+            .GroupBy(r => new { r.CraftsmanId, r.Rating })
+            .Select(g => new { g.Key.CraftsmanId, g.Key.Rating, Count = g.Count() })
             .ToListAsync(ct);
 
-        foreach (var a in aggregates)
+        foreach (var group in buckets.GroupBy(b => b.CraftsmanId))
         {
-            if (byId.TryGetValue(a.CraftsmanId, out var proj))
+            if (!byId.TryGetValue(group.Key, out var proj)) continue;
+
+            var breakdown = new int[5];
+            var total = 0;
+            var weighted = 0L;
+
+            foreach (var bucket in group)
             {
-                proj.AverageRating = a.Avg;
-                proj.ReviewCount = a.Count;
+                // Ratings are constrained to 1-5 at the DTO, but a bad row must not
+                // index out of bounds and take down a public profile page.
+                if (bucket.Rating is < 1 or > 5) continue;
+                breakdown[bucket.Rating - 1] = bucket.Count;
+                total += bucket.Count;
+                weighted += (long)bucket.Rating * bucket.Count;
             }
+
+            proj.ReviewCount = total;
+            proj.AverageRating = total == 0 ? 0 : (double)weighted / total;
+            proj.RatingBreakdown = breakdown;
         }
     }
 
@@ -315,6 +335,7 @@ public class CraftsmanService : ICraftsmanService
         AvailabilityNote = p.AvailabilityNote,
         AverageRating = p.AverageRating,
         ReviewCount = p.ReviewCount,
+        RatingBreakdown = p.RatingBreakdown,
         PortfolioUrls = p.PortfolioUrls,
         IsVerified = p.IsVerified,
         AvailabilitySchedule = p.AvailabilitySchedule,
@@ -338,6 +359,8 @@ public class CraftsmanService : ICraftsmanService
         public string? AvailabilityNote { get; set; }
         public double AverageRating { get; set; }
         public int ReviewCount { get; set; }
+        /// <summary>Counts per star, index 0 = 1★ .. index 4 = 5★.</summary>
+        public int[] RatingBreakdown { get; set; } = new int[5];
         public List<string> PortfolioUrls { get; set; } = [];
         public bool IsVerified { get; set; }
         public string? AvailabilitySchedule { get; set; }

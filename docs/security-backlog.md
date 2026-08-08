@@ -16,7 +16,7 @@ length, `appsettings.Example.json` token lifetimes, dev Postgres port binding.
 **Railway Postgres public networking.** This cannot be checked from the repository; it is
 a dashboard setting.
 
-`docs/deploy-to-railway.md:65` wires the connection string as
+`docs/deploy-to-railway.md` (§"API environment variables") wires the connection string as
 `Host=${{Postgres.PGHOST}}`. Confirm in the Railway dashboard that:
 
 1. The Postgres service has **Public Networking / TCP proxy disabled**, and

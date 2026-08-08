@@ -1,5 +1,23 @@
 # Session Handover — 2026-05-14
 
+> ## 🗄️ HISTORICAL — superseded. Do not treat "Current State" below as current.
+>
+> This is a point-in-time handover from **2026-05-14**, kept for context on how the
+> coin system arrived. Much of it is now wrong:
+>
+> | This doc says | Reality (verified 2026-08-08) |
+> |---------------|-------------------------------|
+> | `Credits:FreeStage = true` | `false` — coins are live |
+> | Pay-per-lead: craftsmen unlock jobs to bid | Charge **on accepting a client's offer**; applying is free. `UnlockJobAsync` is vestigial |
+> | Packs: Starter 5/₾15, Standard 15/₾35, Pro 30/₾60 | Starter 15/₾20, Standard 45/₾55, Pro 100/₾110 |
+> | Payment gateway: BOG (Bank of Georgia) | **Flitt** is the go-live gateway; BOG/TBC are dormant |
+> | 367 tests passing | 513 tests passing |
+> | Branch `main`, no uncommitted changes | Long since moved on |
+>
+> **Current, maintained sources:** `docs/monetization-roadmap.md` (the coin model),
+> `docs/deploy-to-railway.md` + `docs/deployment-checklist.md` (deployment),
+> `docs/security-backlog.md` (security posture), `CLAUDE.md` (conventions).
+
 ## What Was Done This Session
 
 ### 1. Russian Language — Full Implementation ✅

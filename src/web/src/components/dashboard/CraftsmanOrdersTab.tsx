@@ -31,15 +31,17 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [sort, setSort] = useState<SortMode>('newest');
 
-  // Coin balance + cost for accepting bookings
+  // Coin balance + cost for accepting bookings. Direct bookings carry no budget, so they
+  // always fall in the base tier — unlike job offers, whose cost is per-job. Starts at 0 so
+  // the pre-check below can never block an accept before the real cost has loaded.
   const [balance, setBalance] = useState(0);
-  const [acceptCost, setAcceptCost] = useState(4);
+  const [acceptCost, setAcceptCost] = useState(0);
   const [showPurchase, setShowPurchase] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     api.credits.balance().then((b) => {
-      setAcceptCost(b.offerAcceptCost ?? 4);
+      setAcceptCost(b.baseAcceptCost ?? 0);
       setBalance(b.balance);
     }).catch(() => {});
   }, []);
@@ -84,15 +86,23 @@ export function CraftsmanOrdersTab({ highlightId }: CraftsmanOrdersTabProps = {}
       return;
     }
 
+    // Optimistic: flip the row's status straight away so the button responds on the
+    // first tap. Previously this awaited the mutation AND a full list refetch — two
+    // sequential round-trips before anything moved on screen.
+    const previous = bookings;
+    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)));
+
     try {
-      await api.bookings.updateStatus(id, { status });
+      const updated = await api.bookings.updateStatus(id, { status });
+      // Reconcile from the server — it may have set fields we can't derive locally.
+      setBookings((prev) => prev.map((b) => (b.id === id ? updated : b)));
       // Coins were spent on accept — refresh the cached balance.
       if (status === BookingStatus.Accepted) refreshBalance();
-      await fetchBookings(1);
     } catch (e) {
+      setBookings(previous);
       setError(errMsg(e));
     }
-  }, [fetchBookings, balance, acceptCost, refreshBalance, errMsg]);
+  }, [bookings, balance, acceptCost, refreshBalance, errMsg]);
 
   const hasMore = bookings.length < totalCount;
 

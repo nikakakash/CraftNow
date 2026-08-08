@@ -47,12 +47,14 @@ public class QuotesController : ControllerBase
     }
 
     [HttpGet("mine/craftsman")]
-    public async Task<ActionResult<List<QuoteDto>>> MineAsCraftsman(CancellationToken ct)
-        => Ok(await _quotes.ListForCraftsmanAsync(CurrentUserId, ct));
+    public async Task<ActionResult<List<QuoteDto>>> MineAsCraftsman(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
+        => Ok(await _quotes.ListForCraftsmanAsync(CurrentUserId, page, pageSize, ct));
 
     [HttpGet("mine/customer")]
-    public async Task<ActionResult<List<QuoteDto>>> MineAsCustomer(CancellationToken ct)
-        => Ok(await _quotes.ListForCustomerAsync(CurrentUserId, ct));
+    public async Task<ActionResult<List<QuoteDto>>> MineAsCustomer(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
+        => Ok(await _quotes.ListForCustomerAsync(CurrentUserId, page, pageSize, ct));
 
     [HttpPost("{id:guid}/send")]
     public async Task<ActionResult<QuoteDto>> Send(Guid id, CancellationToken ct)

@@ -513,8 +513,10 @@ export const api = {
       );
     },
     get: (id: string) => apiFetch<BookingDto>(`/bookings/${id}`),
+    /** Returns the updated booking — the endpoint has always sent it back; the old
+     *  `void` typing just hid it, forcing callers to refetch the whole list. */
     updateStatus: (id: string, data: UpdateBookingStatusRequest) =>
-      apiFetch<void>(`/bookings/${id}/status`, {
+      apiFetch<BookingDto>(`/bookings/${id}/status`, {
         method: "PATCH",
         body: JSON.stringify(data),
       }),
@@ -563,8 +565,9 @@ export const api = {
         method: "POST",
         body: JSON.stringify({ accept }),
       }),
+    /** Returns the updated job — lets callers splice it in instead of refetching. */
     complete: (jobId: string) =>
-      apiFetch<void>(`/jobrequests/${jobId}/complete`, {
+      apiFetch<JobRequestDto>(`/jobrequests/${jobId}/complete`, {
         method: "POST",
       }),
     delete: (jobId: string) =>
@@ -582,8 +585,15 @@ export const api = {
   },
 
   reviews: {
-    list: (craftsmanId: string) =>
-      apiFetch<ReviewDto[]>(`/craftsmen/${craftsmanId}/reviews`),
+    list: (craftsmanId: string, params?: { page?: number; pageSize?: number }) => {
+      const q = new URLSearchParams();
+      if (params?.page) q.set("page", String(params.page));
+      if (params?.pageSize) q.set("pageSize", String(params.pageSize));
+      const qs = q.toString();
+      return apiFetch<PaginatedResponse<ReviewDto>>(
+        `/craftsmen/${craftsmanId}/reviews${qs ? `?${qs}` : ""}`
+      );
+    },
     create: (craftsmanId: string, data: CreateReviewRequest) =>
       apiFetch<void>(`/craftsmen/${craftsmanId}/reviews`, {
         method: "POST",

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using CraftNow.API.Data;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Review;
 using CraftNow.API.Models.Entities;
 using CraftNow.API.Models.Enums;
@@ -95,21 +96,40 @@ public class ReviewService : IReviewService
         return false;
     }
 
-    public async Task<List<ReviewDto>> GetReviewsForCraftsmanAsync(Guid craftsmanId, CancellationToken ct = default)
+    public async Task<PaginatedResponse<ReviewDto>> GetReviewsForCraftsmanAsync(
+        Guid craftsmanId, int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
-        var reviews = await _db.Reviews
-            .Include(r => r.Reviewer)
-            .Where(r => r.CraftsmanId == craftsmanId)
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.Reviews
+            .AsNoTracking()
+            .Where(r => r.CraftsmanId == craftsmanId);
+
+        var totalCount = await query.CountAsync(ct);
+
+        // Projected in SQL rather than materialising entities and mapping after —
+        // the reviewer's name is the only thing needed off the navigation property.
+        var items = await query
             .OrderByDescending(r => r.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(r => new ReviewDto
+            {
+                Id = r.Id,
+                ReviewerName = r.Reviewer.FirstName + " " + r.Reviewer.LastName,
+                Rating = r.Rating,
+                Comment = r.Comment,
+                CreatedAt = r.CreatedAt
+            })
             .ToListAsync(ct);
 
-        return reviews.Select(r => new ReviewDto
+        return new PaginatedResponse<ReviewDto>
         {
-            Id = r.Id,
-            ReviewerName = r.Reviewer.FullName,
-            Rating = r.Rating,
-            Comment = r.Comment,
-            CreatedAt = r.CreatedAt
-        }).ToList();
+            Items = items,
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize
+        };
     }
 }

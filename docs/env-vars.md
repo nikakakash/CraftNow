@@ -174,6 +174,37 @@ merchant portal) to take real money — no code change, just restart. To enable:
 `Payments__Provider=Flitt` plus the four `Payments__Flitt__*` vars above. To disable, set
 `Payments__Provider=NoOp`. The Flitt *Credit private key* (payouts) is **not** used yet.
 
+### Coins (Credits)
+
+Craftsmen are charged coins when they **accept** a client's offer or direct booking —
+never for browsing or applying. See `docs/monetization-roadmap.md` for the full model.
+
+| Env Var | Config Key | Required | Default | Description |
+|---------|-----------|----------|---------|-------------|
+| `Credits__FreeStage` | `Credits:FreeStage` | No | `false` | `true` makes the whole coin system dormant — every accept costs 0, every job reads as unlocked, and the frontend hides balance/purchase UI. One-variable rollback if coin cost is strangling supply |
+| `Credits__InitialGrant` | `Credits:InitialGrant` | No | `7` | One-time signup bonus, granted when an admin **approves the craftsman's verification** (not at registration). Idempotent |
+| `Credits__Packs__{n}__Type` | `Credits:Packs[n]:Type` | No | `Starter` / `Standard` / `Pro` | Coin pack name |
+| `Credits__Packs__{n}__PriceGel` | `Credits:Packs[n]:PriceGel` | No | `20` / `55` / `110` | Pack price in GEL |
+| `Credits__Packs__{n}__Credits` | `Credits:Packs[n]:Credits` | No | `15` / `45` / `100` | Coins in the pack |
+
+**Accept cost is not configurable.** It is derived from the job's budget by
+`CreditService.CalculateUnlockCost` (2 / 3 / 4 / 6 coins) and served per job on
+`JobRequestDto.AcceptCost`; `CreditBalanceDto` also publishes `BaseAcceptCost` and
+`MaxAcceptCost` for the base-tier price and the displayed range. A `Credits:OfferAcceptCost`
+setting used to exist and silently disagreed with what was charged — it is gone; setting
+it now does nothing.
+
+Packs ship in `appsettings.json`; override the whole array via env vars only if you
+need different pricing per environment. Coins cannot be **bought** at all until
+`Payments__Provider` is set to a real gateway — until then they arrive only via the
+signup grant, referral rewards (10 coins, hardcoded in `ReferralService`), and admin grants.
+
+### Job Requests
+
+| Env Var | Config Key | Required | Default | Description |
+|---------|-----------|----------|---------|-------------|
+| `JobRequests__MaxApplicants` | `JobRequests:MaxApplicants` | No | `5` | Maximum craftsmen who may apply to a single job. Keeps leads competitive and stops clients being flooded. Applicant #6 gets a 400 |
+
 ### Frontend (Next.js)
 
 | Env Var | Required | Default | Description |

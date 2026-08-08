@@ -286,6 +286,53 @@ public class CraftsmanServiceTests
     }
 
     [Fact]
+    public async Task GetCraftsmanByIdAsync_ReturnsRatingBreakdown()
+    {
+        // The profile page's star histogram reads this. It used to be counted client-side
+        // from the full review array; now that reviews are paginated the client only holds
+        // one page, so the breakdown has to be authoritative here.
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        await db.SaveChangesAsync();
+
+        db.Reviews.AddRange(
+            TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 5),
+            TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 5),
+            TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 5),
+            TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 4),
+            TestDataSeeder.CreateReview(customer.Id, craftsman.Id, rating: 1));
+        await db.SaveChangesAsync();
+        var sut = new CraftsmanService(db);
+
+        var result = await sut.GetCraftsmanByIdAsync(craftsman.Id);
+
+        result.Should().NotBeNull();
+        // index 0 = 1★ .. index 4 = 5★
+        result!.RatingBreakdown.Should().Equal(1, 0, 0, 1, 3);
+        result.ReviewCount.Should().Be(5);
+        // Average must stay consistent with the buckets it is now derived from.
+        result.AverageRating.Should().Be(4.0);
+    }
+
+    [Fact]
+    public async Task GetCraftsmanByIdAsync_NoReviews_BreakdownIsAllZeros()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+        var sut = new CraftsmanService(db);
+
+        var result = await sut.GetCraftsmanByIdAsync(craftsman.Id);
+
+        result.Should().NotBeNull();
+        result!.RatingBreakdown.Should().Equal(0, 0, 0, 0, 0);
+        result.AverageRating.Should().Be(0);
+    }
+
+    [Fact]
     public async Task GetCraftsmanByIdAsync_MapsAllFields()
     {
         // Arrange

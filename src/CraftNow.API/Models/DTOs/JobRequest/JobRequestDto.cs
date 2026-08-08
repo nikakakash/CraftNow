@@ -40,9 +40,16 @@ public class JobRequestDto
     public bool IsUnlocked { get; set; } = true;
 
     /// <summary>
-    /// Number of credits required to unlock this job. 0 if already unlocked.
+    /// Coins the viewing craftsman will be charged if they accept an offer on this job.
+    /// Value-scaled by the job's budget (see <c>CreditService.CalculateUnlockCost</c>).
+    /// 0 in free stage, and 0 for anyone who already has access (the owner, an admin, or a
+    /// craftsman who has already been charged for it).
+    /// <para>
+    /// The UI must use this — not a global flat cost — to label the accept button and to check
+    /// whether the craftsman can afford it.
+    /// </para>
     /// </summary>
-    public int CreditsToUnlock { get; set; } = 0;
+    public int AcceptCost { get; set; } = 0;
 }
 
 public class BidDto

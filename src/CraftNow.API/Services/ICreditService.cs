@@ -10,8 +10,24 @@ public interface ICreditService
     /// </summary>
     bool IsFreeStage { get; }
 
-    /// <summary>Coins charged when a craftsman accepts a client's offer. 0 in free stage.</summary>
-    int OfferAcceptCost { get; }
+    /// <summary>
+    /// Coins charged for the cheapest kind of accept — a job with no budget, or one under
+    /// ₾100, and every direct booking. 0 in free stage.
+    /// <para>
+    /// This is NOT the cost of accepting an arbitrary job offer: that is value-scaled by the
+    /// job's budget (<see cref="CalculateUnlockCost"/>) and is served per-job on
+    /// <c>JobRequestDto.AcceptCost</c>. Never use this as a client-side affordability check
+    /// for an offer — doing so is what let a craftsman who could afford a job be told to buy
+    /// more coins.
+    /// </para>
+    /// </summary>
+    int BaseAcceptCost { get; }
+
+    /// <summary>
+    /// Coins charged at the top budget tier. 0 in free stage. Exists so the UI can show a live
+    /// "costs between X and Y coins" range without hardcoding the tier table.
+    /// </summary>
+    int MaxAcceptCost { get; }
 
     /// <summary>
     /// Grants a craftsman their one-time signup coin bonus (Credits:InitialGrant).
@@ -20,16 +36,16 @@ public interface ICreditService
     Task<CreditBalanceDto> GrantSignupCreditsAsync(Guid craftsmanId, CancellationToken ct = default);
 
     /// <summary>
-    /// Charges <see cref="OfferAcceptCost"/> when a craftsman accepts an offer, creating the
-    /// <c>JobUnlock</c> contact-reveal marker. Throws if the balance is insufficient.
-    /// Idempotent — a job already unlocked for this craftsman is not re-charged. Returns the
-    /// remaining balance.
+    /// Charges <see cref="CalculateUnlockCost"/> for the job's budget when a craftsman accepts
+    /// an offer, creating the <c>JobUnlock</c> contact-reveal marker. Throws if the balance is
+    /// insufficient. Idempotent — a job already unlocked for this craftsman is not re-charged.
+    /// Returns the remaining balance.
     /// </summary>
     Task<int> ChargeOfferAcceptAsync(Guid craftsmanId, Guid jobRequestId, CancellationToken ct = default);
 
     /// <summary>
-    /// Charges <see cref="OfferAcceptCost"/> when a craftsman accepts a direct booking.
-    /// Same cost as offer acceptance — both represent "accepting a client's request."
+    /// Charges <see cref="BaseAcceptCost"/> when a craftsman accepts a direct booking.
+    /// Direct bookings carry no stated budget, so they always fall in the base tier.
     /// Throws if the balance is insufficient. Returns the remaining balance.
     /// </summary>
     Task<int> ChargeBookingAcceptAsync(Guid craftsmanId, Guid bookingId, CancellationToken ct = default);

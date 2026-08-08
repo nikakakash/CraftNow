@@ -9,8 +9,13 @@ interface CoinsModalProps {
   isOpen: boolean;
   onClose: () => void;
   balance: number | null;
-  /** Coins charged when accepting an offer (defaults to 4). */
-  acceptCost?: number;
+  /**
+   * Cheapest and dearest accept, both served by the API. The real cost of any one job is
+   * value-scaled by the client's budget, so this modal states a range rather than pretending
+   * there is a single price.
+   */
+  minAcceptCost?: number;
+  maxAcceptCost?: number;
   /** Opens the purchase flow. */
   onBuy: () => void;
 }
@@ -19,13 +24,15 @@ interface CoinsModalProps {
  * Plain-language explainer for the Coins system, opened from the navbar badge.
  * Tells a craftsman what coins are, how they're spent, and shows their balance.
  */
-export function CoinsModal({ isOpen, onClose, balance, acceptCost = 4, onBuy }: CoinsModalProps) {
+export function CoinsModal({ isOpen, onClose, balance, minAcceptCost = 0, maxAcceptCost = 0, onBuy }: CoinsModalProps) {
   const { t } = useLanguage();
 
   const bullets = [
     t("credits.coinsBullet1"),
     t("credits.coinsBullet2"),
-    t("credits.coinsBullet3").replace("{coins}", String(acceptCost)),
+    t("credits.coinsBullet3")
+      .replace("{min}", String(minAcceptCost))
+      .replace("{max}", String(maxAcceptCost)),
     t("credits.coinsBullet4"),
   ];
 

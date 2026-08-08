@@ -223,6 +223,55 @@ public class CreditServiceTests
         sut.CalculateUnlockCost(budget).Should().Be(expectedCost);
     }
 
+    // ── Advertised accept costs ──────────────────────────────────────────
+    // These are what the API publishes to the client. They must be *derived* from the tier
+    // table, never a separate configured number — a config value that disagreed with what
+    // was actually charged is what made the UI refuse accepts craftsmen could afford.
+
+    [Fact]
+    public void BaseAcceptCost_MatchesTheNoBudgetTier()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db);
+
+        sut.BaseAcceptCost.Should().Be(2);
+        sut.BaseAcceptCost.Should().Be(sut.CalculateUnlockCost(null));
+    }
+
+    [Fact]
+    public void MaxAcceptCost_MatchesTheTopTier()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db);
+
+        sut.MaxAcceptCost.Should().Be(6);
+        sut.MaxAcceptCost.Should().Be(sut.CalculateUnlockCost(10_000m));
+    }
+
+    [Fact]
+    public void FreeStage_AdvertisedAcceptCosts_AreZero()
+    {
+        using var db = TestDbContextFactory.Create();
+        var sut = CreateSut(db, freeStage: true);
+
+        sut.BaseAcceptCost.Should().Be(0);
+        sut.MaxAcceptCost.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetBalance_PublishesBothAdvertisedAcceptCosts()
+    {
+        using var db = TestDbContextFactory.Create();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.Add(craftsman);
+        await db.SaveChangesAsync();
+
+        var result = await CreateSut(db).GetBalanceAsync(craftsman.Id);
+
+        result.BaseAcceptCost.Should().Be(2);
+        result.MaxAcceptCost.Should().Be(6);
+    }
+
     // ── Unlock job ───────────────────────────────────────────────────────
 
     [Fact]

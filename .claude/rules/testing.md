@@ -6,7 +6,7 @@ description: "xUnit test conventions and helpers"
 # Testing Conventions
 
 ## Stack
-xUnit + FluentAssertions + Moq + EF InMemory. Current count: 494 tests, all green.
+xUnit + FluentAssertions + Moq + EF InMemory. Current count: 524 tests, all green.
 
 ## Run
 ```bash
