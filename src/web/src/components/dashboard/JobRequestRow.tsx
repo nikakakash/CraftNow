@@ -20,8 +20,6 @@ interface JobRequestRowProps {
   onSendOffer?: (jobId: string, bidId: string) => void;
   /** Craftsman action: accept (charges coins) or decline a received offer. */
   onRespondOffer?: (jobId: string, bidId: string, accept: boolean) => void;
-  /** Coins charged when a craftsman accepts — shown in the accept button. */
-  offerAcceptCost?: number;
   onComplete?: (jobId: string) => void;
   onDelete?: (jobId: string) => void;
 }
@@ -154,13 +152,16 @@ export function JobRequestRow({
   highlighted = false,
   onSendOffer,
   onRespondOffer,
-  offerAcceptCost,
   onComplete,
   onDelete,
 }: JobRequestRowProps) {
   const [expanded, setExpanded] = useState(highlighted);
   const [hover, setHover] = useState(false);
   const { t, locale } = useLanguage();
+
+  // What accepting THIS job costs. Served per-job by the API (value-scaled by the client's
+  // budget) — never a global flat number, which used to disagree with what was charged.
+  const acceptCost = job.acceptCost ?? 0;
 
   useEffect(() => {
     if (highlighted) setExpanded(true);
@@ -491,7 +492,7 @@ export function JobRequestRow({
                 textAlign: 'right',
               }}
             >
-              {t('offers.acceptHint').replace('{coins}', String(offerAcceptCost ?? 4))}
+              {t('offers.acceptHint').replace('{coins}', String(acceptCost))}
             </p>
             <div className="flex items-center" style={{ gap: 6 }}>
               <ActionBtn
@@ -501,7 +502,7 @@ export function JobRequestRow({
                   onRespondOffer(job.id, myBid!.id, true);
                 }}
               >
-                {t('offers.acceptCoins').replace('{coins}', String(offerAcceptCost ?? 4))}
+                {t('offers.acceptCoins').replace('{coins}', String(acceptCost))}
               </ActionBtn>
               <ActionBtn
                 variant="reject"

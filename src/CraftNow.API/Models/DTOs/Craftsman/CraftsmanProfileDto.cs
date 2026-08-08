@@ -16,6 +16,13 @@ public class CraftsmanProfileDto
     public string? AvailabilityNote { get; set; }
     public double AverageRating { get; set; }
     public int ReviewCount { get; set; }
+
+    /// <summary>
+    /// Review counts per star rating, index 0 = 1★ .. index 4 = 5★. Computed server-side
+    /// because reviews are paginated — the client sees one page and cannot derive the
+    /// full histogram itself.
+    /// </summary>
+    public int[] RatingBreakdown { get; set; } = new int[5];
     public List<string> PortfolioUrls { get; set; } = [];
     public bool IsVerified { get; set; }
 

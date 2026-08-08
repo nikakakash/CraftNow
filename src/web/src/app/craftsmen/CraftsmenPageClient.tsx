@@ -7,6 +7,7 @@ import { CraftsmanProfile, TradeType } from '@/lib/types';
 import { ALL_TRADES, TRADE_KEYS } from '@/lib/constants';
 import { api } from '@/lib/api';
 import { useLanguage } from '@/lib/i18n';
+import { Button } from '@/components/ui/Button';
 import { TradeFilter } from '@/components/craftsmen/TradeFilter';
 import { Kicker } from '@/components/editorial/Kicker';
 import { Chip } from '@/components/editorial/Chip';
@@ -60,6 +61,11 @@ function CraftsmenContent({ lockedTrade }: { lockedTrade?: TradeType }) {
   const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [craftsmen, setCraftsmen] = useState<CraftsmanProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+
+  const hasMore = craftsmen.length < totalCount;
 
   // Debounce the search input so we aren't firing a request per keystroke.
   useEffect(() => {
@@ -67,24 +73,42 @@ function CraftsmenContent({ lockedTrade }: { lockedTrade?: TradeType }) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const fetchCraftsmen = useCallback(async (trade: TradeType | null, search: string) => {
-    setLoading(true);
-    try {
-      const params: { trade?: TradeType; search?: string } = {};
-      if (trade) params.trade = trade;
-      if (search.trim()) params.search = search.trim();
-      const data = await api.craftsmen.list(Object.keys(params).length > 0 ? params : undefined);
-      setCraftsmen(data.items);
-    } catch {
-      setCraftsmen([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const fetchCraftsmen = useCallback(
+    async (trade: TradeType | null, search: string, requestedPage: number) => {
+      const isFirstPage = requestedPage === 1;
+      if (isFirstPage) setLoading(true); else setLoadingMore(true);
+      try {
+        const params: { trade?: TradeType; search?: string; page: number } = { page: requestedPage };
+        if (trade) params.trade = trade;
+        if (search.trim()) params.search = search.trim();
+        const data = await api.craftsmen.list(params);
+        // Append on subsequent pages so "load more" grows the list instead of
+        // replacing it. This page used to never send `page` at all, which silently
+        // capped the whole browse experience at the API's default first 20.
+        setCraftsmen((prev) => (isFirstPage ? data.items : [...prev, ...data.items]));
+        setTotalCount(data.totalCount);
+      } catch {
+        if (isFirstPage) {
+          setCraftsmen([]);
+          setTotalCount(0);
+        }
+      } finally {
+        if (isFirstPage) setLoading(false); else setLoadingMore(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
-    fetchCraftsmen(selectedTrade, debouncedSearch);
+    setPage(1);
+    fetchCraftsmen(selectedTrade, debouncedSearch, 1);
   }, [selectedTrade, debouncedSearch, fetchCraftsmen]);
+
+  const handleLoadMore = () => {
+    const next = page + 1;
+    setPage(next);
+    fetchCraftsmen(selectedTrade, debouncedSearch, next);
+  };
 
   // Push the current filter state into the URL so a link can be shared or
   // bookmarked and back-nav works.
@@ -127,7 +151,10 @@ function CraftsmenContent({ lockedTrade }: { lockedTrade?: TradeType }) {
     return out;
   }, [craftsmen]);
 
-  // Client-side filter + sort.
+  // Client-side filter + sort. Note these only apply to the pages loaded so far —
+  // "available only" narrows what's on screen, not what's on the server. Same
+  // trade-off the jobs page makes with its distance sort. Move these server-side
+  // if the roster grows past a few hundred.
   const filteredAndSorted = useMemo(() => {
     let result = [...craftsmen];
     if (availableOnly) result = result.filter((c) => c.isAvailable);
@@ -336,10 +363,27 @@ function CraftsmenContent({ lockedTrade }: { lockedTrade?: TradeType }) {
             </div>
           )}
 
+          {/* Load more — list view only; the map already renders every pin. */}
+          {!loading && viewMode !== 'map' && hasMore && (
+            <div className="mt-10 flex justify-center">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={handleLoadMore}
+                loading={loadingMore}
+                disabled={loadingMore}
+              >
+                {t('craftsmen.loadMore')}
+              </Button>
+            </div>
+          )}
+
           {/* Result count footer — hidden on map view (map has its own count legend) */}
           {!loading && viewMode !== 'map' && filteredAndSorted.length > 0 && (
             <div className="mt-12 font-mono uppercase text-[11px] tracking-[0.08em] opacity-50 text-center">
-              {filteredAndSorted.length} {t('craftsmen.craftsmenCount')}
+              {filteredAndSorted.length}
+              {totalCount > filteredAndSorted.length ? ` / ${totalCount}` : ''}{' '}
+              {t('craftsmen.craftsmenCount')}
             </div>
           )}
         </div>

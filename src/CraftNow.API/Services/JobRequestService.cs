@@ -552,7 +552,10 @@ public class JobRequestService : IJobRequestService
             BidCount = j.Bids.Count,
             Bids = bids,
             IsUnlocked = canSeeContact,
-            CreditsToUnlock = 0,
+            // What accepting an offer on THIS job would cost the viewer. Value-scaled by budget,
+            // and 0 once they already have access (owner, admin, or already charged). The client
+            // uses this for the button label and the affordability check — never a global flat cost.
+            AcceptCost = canSeeContact ? 0 : _creditService.CalculateUnlockCost(j.Budget),
         };
     }
 

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using CraftNow.API.Models.DTOs;
 using CraftNow.API.Models.DTOs.Review;
 using CraftNow.API.Services;
 
@@ -16,9 +17,13 @@ public class ReviewsController : ControllerBase
 
     [HttpGet]
     [AllowAnonymous]
-    public async Task<ActionResult<List<ReviewDto>>> GetReviews(Guid craftsmanId, CancellationToken ct)
+    public async Task<ActionResult<PaginatedResponse<ReviewDto>>> GetReviews(
+        Guid craftsmanId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken ct = default)
     {
-        var reviews = await _reviewService.GetReviewsForCraftsmanAsync(craftsmanId, ct);
+        var reviews = await _reviewService.GetReviewsForCraftsmanAsync(craftsmanId, page, pageSize, ct);
         return Ok(reviews);
     }
 

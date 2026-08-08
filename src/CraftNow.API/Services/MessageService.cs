@@ -8,6 +8,15 @@ namespace CraftNow.API.Services;
 
 public class MessageService : IMessageService
 {
+    /// <summary>
+    /// How much history a conversation open returns. Enough to scroll back through a
+    /// normal exchange without pulling years of chat on every click.
+    /// </summary>
+    private const int MaxMessagesPerConversationLoad = 100;
+
+    /// <summary>Cap on the conversation list. Sorted newest-activity first.</summary>
+    private const int MaxConversations = 200;
+
     private readonly ApplicationDbContext _db;
 
     public MessageService(ApplicationDbContext db)
@@ -17,22 +26,71 @@ public class MessageService : IMessageService
 
     public async Task<List<ConversationDto>> GetConversationsAsync(Guid userId, CancellationToken ct = default)
     {
-        var result = await _db.Conversations
+        // M7-style two-query split. The previous single query carried two correlated
+        // subqueries per conversation row (last message, unread count); this reduces it
+        // to one flat page query plus two batched lookups over just that page's ids.
+        var conversations = await _db.Conversations
+            .AsNoTracking()
             .Where(c => c.User1Id == userId || c.User2Id == userId)
             .OrderByDescending(c => c.LastMessageAt)
+            .Take(MaxConversations)
             .Select(c => new ConversationDto
             {
                 Id = c.Id,
                 OtherUserId = c.User1Id == userId ? c.User2Id : c.User1Id,
                 OtherUserName = c.User1Id == userId ? c.User2.FullName : c.User1.FullName,
                 OtherUserPhoto = c.User1Id == userId ? c.User2.ProfilePhotoUrl : c.User1.ProfilePhotoUrl,
-                LastMessage = c.Messages.OrderByDescending(m => m.CreatedAt).Select(m => m.Content).FirstOrDefault(),
                 LastMessageAt = c.LastMessageAt,
-                UnreadCount = c.Messages.Count(m => m.SenderId != userId && !m.IsRead),
             })
             .ToListAsync(ct);
 
-        return result;
+        if (conversations.Count == 0) return conversations;
+
+        var ids = conversations.Select(c => c.Id).ToList();
+
+        // Unread counts for every conversation on the page, in one GROUP BY.
+        var unreadByConversation = await _db.Messages
+            .AsNoTracking()
+            .Where(m => ids.Contains(m.ConversationId) && m.SenderId != userId && !m.IsRead)
+            .GroupBy(m => m.ConversationId)
+            .Select(g => new { ConversationId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.ConversationId, x => x.Count, ct);
+
+        // Last message per conversation. Grouping with a nested OrderBy doesn't translate
+        // on all providers, so the newest timestamp is resolved first and the rows joined
+        // back on (ConversationId, CreatedAt).
+        var latestAt = await _db.Messages
+            .AsNoTracking()
+            .Where(m => ids.Contains(m.ConversationId))
+            .GroupBy(m => m.ConversationId)
+            .Select(g => new { ConversationId = g.Key, CreatedAt = g.Max(m => m.CreatedAt) })
+            .ToListAsync(ct);
+
+        var latestKeys = latestAt.Select(x => x.CreatedAt).ToList();
+        var lastMessages = await _db.Messages
+            .AsNoTracking()
+            .Where(m => ids.Contains(m.ConversationId) && latestKeys.Contains(m.CreatedAt))
+            .Select(m => new { m.ConversationId, m.CreatedAt, m.Content })
+            .ToListAsync(ct);
+
+        var lastByConversation = latestAt
+            .Select(x => new
+            {
+                x.ConversationId,
+                Content = lastMessages
+                    .Where(m => m.ConversationId == x.ConversationId && m.CreatedAt == x.CreatedAt)
+                    .Select(m => m.Content)
+                    .FirstOrDefault()
+            })
+            .ToDictionary(x => x.ConversationId, x => x.Content);
+
+        foreach (var c in conversations)
+        {
+            c.UnreadCount = unreadByConversation.TryGetValue(c.Id, out var unread) ? unread : 0;
+            c.LastMessage = lastByConversation.TryGetValue(c.Id, out var last) ? last : null;
+        }
+
+        return conversations;
     }
 
     public async Task<(Guid conversationId, List<MessageDto> messages)> GetOrCreateConversationAsync(Guid userId, Guid otherUserId, CancellationToken ct = default)
@@ -67,10 +125,15 @@ public class MessageService : IMessageService
             }
         }
 
-        var messages = await _db.Messages
+        // Newest-first + Take, then reversed in memory back to chronological order for
+        // the client. Ordering ascending and taking the first N would hand back the
+        // OLDEST messages, which is the opposite of what a chat window wants. Long-lived
+        // conversations previously loaded their entire history on every open.
+        var recent = await _db.Messages
+            .AsNoTracking()
             .Where(m => m.ConversationId == conv.Id)
-            .OrderBy(m => m.CreatedAt)
-            .Include(m => m.Sender)
+            .OrderByDescending(m => m.CreatedAt)
+            .Take(MaxMessagesPerConversationLoad)
             .Select(m => new MessageDto
             {
                 Id = m.Id,
@@ -83,7 +146,8 @@ public class MessageService : IMessageService
             })
             .ToListAsync(ct);
 
-        return (conv.Id, messages);
+        recent.Reverse();
+        return (conv.Id, recent);
     }
 
     public async Task<MessageDto> SendMessageAsync(Guid senderId, Guid recipientId, string content, bool isSystem = false, CancellationToken ct = default)

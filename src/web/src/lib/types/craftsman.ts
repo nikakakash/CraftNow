@@ -34,6 +34,12 @@ export interface CraftsmanProfile {
   availabilityNote?: string;
   averageRating: number;
   reviewCount: number;
+  /**
+   * Review counts per star, index 0 = 1★ .. index 4 = 5★. Computed server-side
+   * because reviews are paginated — the client only holds one page and cannot
+   * derive the full histogram itself.
+   */
+  ratingBreakdown: number[];
   portfolioUrls: string[];
   isVerified: boolean;
   /**

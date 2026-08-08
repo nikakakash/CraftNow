@@ -87,9 +87,10 @@ function JobsContent() {
 
   const handleSendOffer = async (jobId: string, bidId: string) => {
     try {
-      await api.jobs.sendOffer(jobId, bidId);
-      setPage(1);
-      await fetchJobs(1);
+      // Splice the returned job in place. Refetching page 1 also threw away any
+      // further pages the user had already loaded and scrolled through.
+      const updated = await api.jobs.sendOffer(jobId, bidId);
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? updated : j)));
     } catch {
       // silently handle
     }
@@ -453,7 +454,9 @@ function EditorialJobCard({
   const [hover, setHover] = useState(false);
   const hasBudget = job.budget != null && job.budget > 0;
   const hasBids = job.bidCount > 0;
-  const creditCost = job.creditsToUnlock ?? 0;
+  // Only rendered under `isLocked`, which is hardcoded false — jobs are no longer paywalled
+  // behind an unlock. Kept so the branch compiles if per-job gating ever comes back.
+  const creditCost = job.acceptCost ?? 0;
   const tint = TRADE_TINTS[job.tradeType] ?? '#6B6354';
   const photos = job.imageUrls ?? [];
   const hasPhoto = photos.length > 0;

@@ -6,8 +6,15 @@ export interface CreditBalanceDto {
   updatedAt: string;
   /** When true, all jobs are free — credit UI should be hidden. */
   freeStage?: boolean;
-  /** Coins charged when accepting an offer (so the UI can warn "uses N coins"). */
-  offerAcceptCost?: number;
+  /**
+   * Coins charged for a base-tier accept: any direct booking, or a job under ₾100.
+   * NOT the cost of accepting a specific job offer — that is value-scaled by the job's
+   * budget and arrives per-job on `JobRequestDto.acceptCost`. Use that one for offer
+   * labels and affordability checks.
+   */
+  baseAcceptCost?: number;
+  /** Coins charged at the top budget tier, so the UI can render a "X–Y coins" range. */
+  maxAcceptCost?: number;
 }
 
 export interface CreditTransactionDto {

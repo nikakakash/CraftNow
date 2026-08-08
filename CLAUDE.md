@@ -16,7 +16,7 @@ Craftsman booking marketplace for the Georgian market (Tbilisi). Georgian (ქ�
 docker compose up -d                          # PostgreSQL
 dotnet run --project src/CraftNow.API         # API :5000
 cd src/web && npm run dev                     # Frontend :3000
-dotnet test tests/CraftNow.API.Tests          # 494 tests
+dotnet test tests/CraftNow.API.Tests          # 524 tests
 cd src/web && npm run build                   # Frontend build
 ```
 
@@ -25,6 +25,7 @@ cd src/web && npm run build                   # Frontend build
 - **Authorization is application-layer only.** There is no Postgres RLS — a query that forgets its user scoping returns everyone's data. See the Data access rule in `.claude/rules/backend.md`.
 - **Security:** deferred items, accepted risks, and what was already verified healthy live in `docs/security-backlog.md`. Read it before starting security work so you don't re-audit settled ground.
 - **State machines:** Booking/JobRequest status transitions go through `Infrastructure/StateMachines.cs` via `CanTransition()`. Never set status directly.
+- **Coins:** craftsmen are charged **when they accept a client's offer or direct booking** — browsing and applying are free. Cost is budget-tiered (2/3/4/6) in `CreditService.CalculateUnlockCost` and served **per job** on `JobRequestDto.AcceptCost` — never hardcode or configure a flat accept cost, that bug already shipped once. `Credits:FreeStage=true` makes the whole system dormant. Model + known inconsistencies: `docs/monetization-roadmap.md` — update it in the same commit as any pricing change.
 - **Editorial redesign:** Aesop × Cereal × The Row aesthetic. CSS vars in `globals.css`, editorial components in `components/editorial/`. See `.claude/rules/frontend.md`.
 - **i18n:** Custom `t('key')` system. Dicts in `lib/i18n/dicts/{ka,en,ru}.ts`. Any UI text must be translated in ALL THREE dicts — never rely on the ru→en fallthrough. See `.claude/rules/frontend.md`.
 - **Secrets:** `appsettings.Development.json` is gitignored. Admin seed password via `dotnet user-secrets`. See `docs/env-vars.md`.

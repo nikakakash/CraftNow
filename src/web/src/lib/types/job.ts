@@ -31,8 +31,13 @@ export interface JobRequestDto {
   distanceKm?: number | null;
   /** Whether the viewing craftsman has unlocked this job. Always true for job owners & admins. */
   isUnlocked?: boolean;
-  /** Credits required to unlock. 0 if already unlocked. */
-  creditsToUnlock?: number;
+  /**
+   * Coins the viewing craftsman is charged if they accept an offer on this job.
+   * Value-scaled by the job's budget; 0 in free stage and 0 once they already have
+   * access. Always use this — never a global flat cost — to label the accept button
+   * and to check whether they can afford it.
+   */
+  acceptCost?: number;
 }
 
 export interface BidDto {

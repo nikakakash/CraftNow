@@ -37,7 +37,9 @@ export function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [freeStage, setFreeStage] = useState(false);
-  const [acceptCost, setAcceptCost] = useState(4);
+  // Cheapest and dearest accept, for the coins explainer's "X–Y coins" range.
+  const [baseAcceptCost, setBaseAcceptCost] = useState(0);
+  const [maxAcceptCost, setMaxAcceptCost] = useState(0);
   const [showCreditModal, setShowCreditModal] = useState(false);
   const [showCoinsModal, setShowCoinsModal] = useState(false);
   const isCraftsman = user?.role === UserRole.Craftsman;
@@ -48,7 +50,8 @@ export function Navbar() {
     api.credits.balance().then((b) => {
       setCreditBalance(b.balance);
       setFreeStage(!!b.freeStage);
-      if (b.offerAcceptCost != null) setAcceptCost(b.offerAcceptCost);
+      if (b.baseAcceptCost != null) setBaseAcceptCost(b.baseAcceptCost);
+      if (b.maxAcceptCost != null) setMaxAcceptCost(b.maxAcceptCost);
     }).catch((e) => { if (process.env.NODE_ENV === 'development') console.error(e); });
   }, [isCraftsman]);
 
@@ -367,7 +370,8 @@ export function Navbar() {
         isOpen={showCoinsModal}
         onClose={() => setShowCoinsModal(false)}
         balance={creditBalance}
-        acceptCost={acceptCost}
+        minAcceptCost={baseAcceptCost}
+        maxAcceptCost={maxAcceptCost}
         onBuy={() => { setShowCoinsModal(false); setShowCreditModal(true); }}
       />
 

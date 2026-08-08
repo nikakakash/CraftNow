@@ -64,8 +64,11 @@ The code maps every secret to a config key like `Section:Key` → env var
 - [ ] `Payments__Provider` → `Flitt` (`NoOp` only for pre-launch testing).
 - [ ] `Payments__Flitt__MerchantId`, `Payments__Flitt__PaymentKey`,
       `Payments__Flitt__ResponseUrl` (`https://craftnow.ge/payments/result`) and
-      `Payments__Flitt__CallbackUrl` (the public API webhook, e.g.
-      `https://api.craftnow.ge/api/v1/payments/webhook`).
+      `Payments__Flitt__CallbackUrl` — the **public API** host + `/api/v1/payments/webhook`.
+      Use the custom domain (`https://api.craftnow.ge/...`) if one is attached,
+      otherwise the Railway-generated domain
+      (`https://craftnow-production.up.railway.app/...`). Flitt calls it
+      server-to-server, so it must be reachable from the public internet.
 
 See `docs/env-vars.md` for the full reference with defaults and descriptions.
 
@@ -80,7 +83,7 @@ git log -p | grep -iE "password|secret|key|connection" | grep -v "example\|test"
 ## Pre-flight (every deploy)
 
 - [ ] On a clean clone: `dotnet restore && dotnet build` → `Build succeeded. 0 Error(s)`.
-- [ ] `dotnet test tests/CraftNow.API.Tests` → all green (494 tests).
+- [ ] `dotnet test tests/CraftNow.API.Tests` → all green (524 tests).
 - [ ] `npm --prefix src/web ci && npm --prefix src/web run build` → green.
 - [ ] `npx --prefix src/web tsc --noEmit` → no type errors. (Next 16 no longer
       runs the linter during `next build` — run typecheck/lint separately.)

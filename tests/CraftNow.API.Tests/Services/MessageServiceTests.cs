@@ -521,4 +521,61 @@ public class MessageServiceTests
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*yourself*");
     }
+
+    [Fact]
+    public async Task GetOrCreateConversationAsync_LongHistory_ReturnsOnlyMostRecent100()
+    {
+        // Opening a chat used to load its entire history every time.
+        using var db = TestDbContextFactory.Create();
+        var (user1, user2) = CreateOrderedUsers();
+        db.Users.AddRange(user1, user2);
+
+        var conv = CreateConversation(user1.Id, user2.Id);
+        db.Conversations.Add(conv);
+
+        var start = DateTime.UtcNow.AddDays(-1);
+        for (var i = 0; i < 150; i++)
+        {
+            var msg = CreateMessage(conv.Id, user1.Id, $"message {i}");
+            msg.CreatedAt = start.AddMinutes(i);
+            db.Messages.Add(msg);
+        }
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        var (_, messages) = await sut.GetOrCreateConversationAsync(user1.Id, user2.Id);
+
+        messages.Should().HaveCount(100);
+        // The NEWEST 100, not the oldest — ordering ascending and taking the first N
+        // would hand back the start of the conversation, which is the wrong end.
+        messages.First().Content.Should().Be("message 50");
+        messages.Last().Content.Should().Be("message 149");
+    }
+
+    [Fact]
+    public async Task GetOrCreateConversationAsync_ReturnsMessagesInChronologicalOrder()
+    {
+        // The query fetches newest-first then reverses; a regression there would render
+        // the chat backwards.
+        using var db = TestDbContextFactory.Create();
+        var (user1, user2) = CreateOrderedUsers();
+        db.Users.AddRange(user1, user2);
+
+        var conv = CreateConversation(user1.Id, user2.Id);
+        db.Conversations.Add(conv);
+
+        var first = CreateMessage(conv.Id, user1.Id, "first");
+        first.CreatedAt = DateTime.UtcNow.AddMinutes(-10);
+        var second = CreateMessage(conv.Id, user2.Id, "second");
+        second.CreatedAt = DateTime.UtcNow.AddMinutes(-5);
+        var third = CreateMessage(conv.Id, user1.Id, "third");
+        third.CreatedAt = DateTime.UtcNow;
+        db.Messages.AddRange(third, first, second);
+        await db.SaveChangesAsync();
+        var sut = new MessageService(db);
+
+        var (_, messages) = await sut.GetOrCreateConversationAsync(user1.Id, user2.Id);
+
+        messages.Select(m => m.Content).Should().ContainInOrder("first", "second", "third");
+    }
 }

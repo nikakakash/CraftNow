@@ -1,40 +1,61 @@
-# CraftNow Deployment Guide — Hetzner VPS + Docker Compose
+# CraftNow Deployment Guide — Self-Host on a VPS (alternative path)
 
-## What You Have vs What You Need
+> ## ⚠️ This is NOT how CraftNow is deployed.
+>
+> **Production runs on Railway.** For the live deployment path, read
+> **`docs/deploy-to-railway.md`** (first-time setup) and
+> **`docs/deployment-checklist.md`** (every deploy). Managed Postgres is Railway's,
+> file storage is Cloudflare R2, email is Brevo, payments are Flitt.
+>
+> This document is kept as the **escape hatch**: what to do if Railway becomes too
+> expensive, gets in the way, or you need to move to a VPS you control. The
+> `docker-compose.prod.yml`, `deploy/nginx/nginx.conf`, and `deploy/deploy.sh`
+> files in this repo exist for **this** path only — Railway does not use them.
+>
+> Hetzner is used below as a concrete example. Any VPS provider works.
 
-| Component | Current State | Needs for Production |
-|-----------|--------------|---------------------|
-| **Backend Dockerfile** | ✅ Exists (`src/CraftNow.API/Dockerfile`) | Ready |
-| **Frontend Dockerfile** | ❌ Missing | Must create |
-| **docker-compose.yml** | ⚠️ Dev only (just Postgres) | Must create production version |
-| **Nginx config** | ❌ Missing | Must create (reverse proxy + SSL) |
-| **Domain** | ❌ Not purchased | Buy `craftnow.ge` |
-| **SSL certificates** | ❌ None | Free via Let's Encrypt + Certbot |
-| **SMTP password** | ⚠️ Hardcoded in `appsettings.json` | Must move to env vars |
-| **JWT key** | ❌ Not set (dev uses fallback) | Must generate secure key |
-| **Admin seed password** | ❌ Not configured | Must set for first deploy |
-| **EF migrations** | ✅ Exist | Run on first deploy |
-| **Health checks** | ✅ `/healthz` + `/readyz` | Ready |
-| **Production logging** | ✅ Serilog JSON to file + stdout | Ready |
-| **Security headers** | ✅ Both backend + frontend | Ready |
-| **Rate limiting** | ✅ Configured | Ready |
+## Prerequisites — what already exists in the repo
+
+Everything in the "files to create" list from the original version of this guide
+has since been written. Verified 2026-08-08:
+
+| Component | State |
+|-----------|-------|
+| Backend Dockerfile (`src/CraftNow.API/Dockerfile`) | ✅ Exists |
+| Frontend Dockerfile (`src/web/Dockerfile`) | ✅ Exists |
+| `docker-compose.yml` (dev — Postgres only) | ✅ Exists |
+| `docker-compose.prod.yml` (full stack) | ✅ Exists |
+| Nginx config (`deploy/nginx/nginx.conf`) | ✅ Exists |
+| Deploy script (`deploy/deploy.sh`) | ✅ Exists |
+| EF migrations | ✅ Exist — applied automatically on API startup |
+| Health checks `/healthz` + `/readyz` | ✅ Ready |
+| Serilog JSON logging (file + stdout) | ✅ Ready |
+| Security headers (backend + frontend) | ✅ Ready |
+| Rate limiting | ✅ Ready |
+| Secrets out of `appsettings.json` | ✅ Done — every secret slot in the tracked file is empty |
+
+What you still need for a VPS deploy: a server, DNS pointed at it, TLS
+certificates, and a `.env.production` filled with real secrets. Steps 8–16 below
+cover those. Steps 1–7 are historical — those files already exist; read them
+rather than recreating them.
 
 ---
 
 ## Step-by-Step Deployment Plan
 
-### Phase 1: Pre-Deployment Prep (do locally, before touching the server)
+### Phase 1: Pre-Deployment Prep — ✅ already done in the repo
+
+Steps 1–7 are kept for context on *why* each file looks the way it does. The
+files themselves all exist; don't recreate them.
 
 #### Step 1 — Buy domain
 - Register `craftnow.ge` (or your preferred domain) from a Georgian registrar
 - You'll configure DNS in Phase 3
 
-#### Step 2 — Move SMTP secrets out of `appsettings.json`
-The Brevo SMTP password is currently hardcoded at `appsettings.json:40`. This file is committed to git.
-
-**Files to change:**
-- `src/CraftNow.API/appsettings.json` — remove password, keep structure with empty values
-- Production secrets go in `docker-compose.prod.yml` as environment variables
+#### Step 2 — Keep SMTP secrets out of `appsettings.json` ✅ done
+The tracked `appsettings.json` keeps the SMTP structure with **empty** values
+(`Email:Smtp:Username` / `Password`). Production secrets are supplied as
+environment variables. Never put a value back in the tracked file.
 
 #### Step 3 — Create Frontend Dockerfile
 **File to create:** `src/web/Dockerfile`
@@ -233,26 +254,23 @@ docker compose -f docker-compose.prod.yml up -d web
 
 ---
 
-## Files to Create (Summary)
+## Repo files this path depends on (all present)
 
 | File | Purpose |
 |------|---------|
 | `src/web/Dockerfile` | Frontend Docker image |
-| `docker-compose.prod.yml` | Production orchestration (4 services) |
+| `src/CraftNow.API/Dockerfile` | Backend Docker image |
+| `docker-compose.prod.yml` | Production orchestration |
 | `deploy/nginx/nginx.conf` | Reverse proxy + SSL + WebSocket |
-| `.env.production.example` | Secret template (committed to git) |
 | `deploy/deploy.sh` | One-command deploy script |
 
-## Files to Modify
-
-| File | Change |
-|------|--------|
-| `src/CraftNow.API/appsettings.json` | Remove hardcoded SMTP password |
-| `src/web/next.config.ts` | Add API hostname to `images.remotePatterns` for production |
+Check before a VPS deploy: `src/web/next.config.ts` must list the API hostname in
+`images.remotePatterns`, and R2's `cdn.craftnow.ge` if you keep R2 for storage
+rather than the local-disk provider.
 
 ## Security Checklist Before Going Live
 
-- [ ] SMTP password removed from `appsettings.json`
+- [ ] No secret values in tracked `appsettings.json` (structure only, empty strings)
 - [ ] `.env.production` has strong generated secrets
 - [ ] JWT key is 64+ bytes of random
 - [ ] PostgreSQL password is not `craftnow_dev_2024`

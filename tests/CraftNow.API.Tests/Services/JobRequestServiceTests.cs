@@ -925,4 +925,88 @@ public class JobRequestServiceTests
         await act.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("*verified*");
     }
+
+    // ── AcceptCost on the DTO ────────────────────────────────────────────
+    // The client labels the accept button and checks affordability from this field. It used
+    // to read a single flat config value instead, which both showed the wrong price and
+    // refused accepts a craftsman could afford. It must always equal what will be charged.
+
+    [Theory]
+    [InlineData(80.0, 2)]
+    [InlineData(150.0, 3)]
+    [InlineData(500.0, 4)]
+    [InlineData(1000.0, 6)]
+    public async Task GetJobRequestByIdAsync_CraftsmanViewer_AcceptCostMatchesBudgetTier(
+        double budget, int expectedCost)
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        job.Budget = (decimal)budget;
+        db.JobRequests.Add(job);
+        await db.SaveChangesAsync();
+        // Real credit service so the tier table — not a mock's fixed answer — drives the cost.
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.RealCreditService(db), TestDoubles.TestConfig());
+
+        var result = await sut.GetJobRequestByIdAsync(job.Id, viewerId: craftsman.Id);
+
+        result!.AcceptCost.Should().Be(expectedCost);
+    }
+
+    [Fact]
+    public async Task GetJobRequestByIdAsync_Owner_AcceptCostIsZero()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        db.Users.Add(customer);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        job.Budget = 1000m;
+        db.JobRequests.Add(job);
+        await db.SaveChangesAsync();
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.RealCreditService(db), TestDoubles.TestConfig());
+
+        var result = await sut.GetJobRequestByIdAsync(job.Id, viewerId: customer.Id);
+
+        result!.AcceptCost.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetJobRequestByIdAsync_AlreadyCharged_AcceptCostIsZero()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        job.Budget = 1000m;
+        db.JobRequests.Add(job);
+        db.JobUnlocks.Add(new JobUnlock { CraftsmanId = craftsman.Id, JobRequestId = job.Id, CreditsSpent = 6 });
+        await db.SaveChangesAsync();
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.RealCreditService(db), TestDoubles.TestConfig());
+
+        var result = await sut.GetJobRequestByIdAsync(job.Id, viewerId: craftsman.Id);
+
+        result!.AcceptCost.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetJobRequestByIdAsync_FreeStage_AcceptCostIsZero()
+    {
+        using var db = TestDbContextFactory.Create();
+        var customer = TestDataSeeder.CreateCustomer();
+        var craftsman = TestDataSeeder.CreateCraftsman();
+        db.Users.AddRange(customer, craftsman);
+        var job = TestDataSeeder.CreateJobRequest(customer.Id);
+        job.Budget = 1000m;
+        db.JobRequests.Add(job);
+        await db.SaveChangesAsync();
+        var freeStageConfig = TestDoubles.TestConfig(freeStage: true);
+        var sut = new JobRequestService(db, TestDoubles.NoOpNotifications(), TestDoubles.NoOpGeocoder(), TestDoubles.RealCreditService(db, freeStageConfig), freeStageConfig);
+
+        var result = await sut.GetJobRequestByIdAsync(job.Id, viewerId: craftsman.Id);
+
+        result!.AcceptCost.Should().Be(0);
+    }
 }

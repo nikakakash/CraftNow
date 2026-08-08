@@ -68,20 +68,30 @@ public class QuoteService : IQuoteService
         return ToDto(q);
     }
 
-    public async Task<List<QuoteDto>> ListForCraftsmanAsync(Guid craftsmanId, CancellationToken ct = default)
+    public async Task<List<QuoteDto>> ListForCraftsmanAsync(
+        Guid craftsmanId, int page = 1, int pageSize = 50, CancellationToken ct = default)
     {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var rows = await _db.Quotes
             .Include(q => q.Craftsman)
             .Include(q => q.LineItems)
             .AsNoTracking()
             .Where(q => q.CraftsmanId == craftsmanId)
             .OrderByDescending(q => q.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
         return rows.Select(ToDto).ToList();
     }
 
-    public async Task<List<QuoteDto>> ListForCustomerAsync(Guid customerId, CancellationToken ct = default)
+    public async Task<List<QuoteDto>> ListForCustomerAsync(
+        Guid customerId, int page = 1, int pageSize = 50, CancellationToken ct = default)
     {
+        page = Math.Max(page, 1);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
         var rows = await _db.Quotes
             .Include(q => q.Craftsman)
             .Include(q => q.LineItems)
@@ -89,6 +99,8 @@ public class QuoteService : IQuoteService
             .AsNoTracking()
             .Where(q => q.Booking != null && q.Booking.CustomerId == customerId && q.Status != QuoteStatus.Draft)
             .OrderByDescending(q => q.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
         return rows.Select(ToDto).ToList();
     }

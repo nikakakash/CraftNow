@@ -32,17 +32,14 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
   const [totalCount, setTotalCount] = useState(0);
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [sort, setSort] = useState<SortMode>('newest');
-  const [offerAcceptCost, setOfferAcceptCost] = useState(4);
   const [balance, setBalance] = useState(0);
   const [error, setError] = useState('');
   const [showPurchase, setShowPurchase] = useState(false);
 
-  // Coin cost to accept an offer — surfaced in the accept button.
+  // Only the balance is global. The cost of accepting is per-job (`job.acceptCost`,
+  // value-scaled by the client's budget) and comes down with the job itself.
   useEffect(() => {
-    api.credits.balance().then((b) => {
-      setOfferAcceptCost(b.offerAcceptCost ?? 4);
-      setBalance(b.balance);
-    }).catch(() => {});
+    api.credits.balance().then((b) => setBalance(b.balance)).catch(() => {});
   }, []);
 
   const refreshBalance = useCallback(() => {
@@ -85,22 +82,27 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
 
   const respondOffer = useCallback(async (jobId: string, bidId: string, accept: boolean) => {
     setError('');
-    // Accepting an offer charges coins. Locale-proof pre-check: if the craftsman
-    // can't afford it, open the purchase modal instead of attempting (and failing) the call.
-    if (accept && balance < offerAcceptCost) {
+    // Accepting an offer charges coins. Pre-check against THIS job's cost — the server
+    // scales it by the client's budget, so a global flat cost would both mislabel the
+    // price and refuse accepts the craftsman could actually afford.
+    const cost = jobs.find((j) => j.id === jobId)?.acceptCost ?? 0;
+    if (accept && balance < cost) {
       setShowPurchase(true);
       return;
     }
     try {
-      await api.jobs.respondToOffer(jobId, bidId, accept);
-      await fetchJobs(1);
+      // The endpoint returns the updated job, so splice it in rather than refetching
+      // the whole first page — one round-trip instead of two, and the row updates in
+      // place without the list flashing.
+      const updated = await api.jobs.respondToOffer(jobId, bidId, accept);
+      setJobs((prev) => prev.map((j) => (j.id === jobId ? updated : j)));
       // Coins were spent on accept — refresh the cached balance.
       if (accept) refreshBalance();
     } catch (e) {
       // Surface stale/expired-offer, network and other errors as an in-app banner.
       setError(errMsg(e));
     }
-  }, [fetchJobs, balance, offerAcceptCost, refreshBalance, errMsg]);
+  }, [jobs, balance, refreshBalance, errMsg]);
 
   const hasMore = jobs.length < totalCount;
 
@@ -237,7 +239,6 @@ export function CraftsmanBidsTab({ highlightId }: CraftsmanBidsTabProps = {}) {
               myBid={getMyBid(job)}
               highlighted={highlightId === job.id}
               onRespondOffer={respondOffer}
-              offerAcceptCost={offerAcceptCost}
             />
           ))}
         </div>

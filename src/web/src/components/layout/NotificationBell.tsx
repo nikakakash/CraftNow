@@ -64,23 +64,30 @@ export function NotificationBell() {
     }
   };
 
+  // Both of these mark-read calls are idempotent and can't be rejected for business
+  // reasons, so the state flips first and only rolls back on an actual failure.
+  // Waiting for the round-trip made the unread dot linger after a click.
   const markAll = async () => {
+    const previous = items;
+    setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
     try {
       await api.notifications.markAllRead();
-      setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
       refreshNotifications();
     } catch (e) {
+      setItems(previous);
       if (process.env.NODE_ENV === 'development') console.error(e);
     }
   };
 
   const markOne = async (n: NotificationDto) => {
     if (n.isRead) return;
+    const previous = items;
+    setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
     try {
       await api.notifications.markRead(n.id);
-      setItems((prev) => prev.map((x) => (x.id === n.id ? { ...x, isRead: true } : x)));
       refreshNotifications();
     } catch (e) {
+      setItems(previous);
       if (process.env.NODE_ENV === 'development') console.error(e);
     }
   };
