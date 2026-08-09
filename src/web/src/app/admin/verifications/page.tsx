@@ -99,7 +99,7 @@ export default function AdminVerificationsPage() {
                 {user.bio && (
                   <div className="w-full">
                     <p className="text-xs font-medium text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-1">{t('admin.bio')}</p>
-                    <p className="text-stone-700 dark:text-stone-300 text-sm leading-relaxed">{user.bio}</p>
+                    <p className="text-stone-700 dark:text-stone-300 text-sm leading-relaxed ugc-text">{user.bio}</p>
                   </div>
                 )}
 

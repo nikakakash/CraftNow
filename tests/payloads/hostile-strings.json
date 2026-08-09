@@ -1,0 +1,218 @@
+{
+  "_readme": [
+    "Shared hostile-input corpus. Consumed by two places, keep it that way:",
+    "  1. tests/CraftNow.API.Tests/Validation/HostilePayloads.cs  (xUnit MemberData)",
+    "  2. tests/stress/seed-hostile.mjs                           (live-API seeder)",
+    "",
+    "Entries use either `value` (literal) or `repeat`+`count` (generated), so the",
+    "file stays readable instead of carrying 2000 literal characters. Non-printing",
+    "characters are written as \\u escapes on purpose — do not paste raw ones in,",
+    "they get mangled by editors and make diffs unreadable.",
+    "",
+    "`expect` is the contract each payload asserts:",
+    "  reject          — DTO validation must produce an error for this field",
+    "  accept          — must validate cleanly (boundary/at-limit cases)",
+    "  accept-and-wrap — must be stored and rendered, but must NOT break layout",
+    "  accept-inert    — must be stored and rendered as literal text, never executed",
+    "",
+    "To add a payload: append here, and it flows into both consumers automatically.",
+    "See docs/stress-test.md."
+  ],
+
+  "strings": [
+    {
+      "id": "long-unbroken-ascii",
+      "category": "length",
+      "repeat": "Lorem",
+      "count": 400,
+      "probes": "A 2000-char token with no whitespace. Nothing in CreateJobRequestDto requires spaces, so MaxLength(2000) admits this. Original reported bug: it could not wrap and scrolled the whole /jobs document.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "long-unbroken-georgian",
+      "category": "length",
+      "repeat": "ა",
+      "count": 2000,
+      "probes": "Same as above in Georgian. Georgian glyphs run ~30% wider than Latin, so this overflows sooner. globals.css already special-cases .job-row-title for exactly this reason.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "long-url-like",
+      "category": "length",
+      "repeat": "https://example.com/a",
+      "count": 90,
+      "probes": "Unbroken URL-ish text. Browsers wrap URLs less eagerly than words; a common real-world source of overflow when a user pastes a link into a description.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "at-limit-2000",
+      "category": "boundary",
+      "repeat": "a",
+      "count": 2000,
+      "probes": "Exactly at MaxLength(2000). Must be accepted — an off-by-one here silently rejects legitimate long descriptions.",
+      "expect": "accept"
+    },
+    {
+      "id": "over-limit-2001",
+      "category": "boundary",
+      "repeat": "a",
+      "count": 2001,
+      "probes": "One over MaxLength(2000). Must be rejected.",
+      "expect": "reject"
+    },
+    {
+      "id": "whitespace-only",
+      "category": "boundary",
+      "value": "        ",
+      "probes": "Passes a naive [Required] null/empty check but is semantically empty. A job whose description is 8 spaces renders as a blank card.",
+      "expect": "reject"
+    },
+    {
+      "id": "newlines-only",
+      "category": "boundary",
+      "value": "\n\n\n\n\n\n\n\n\n\n",
+      "probes": "Same as whitespace-only, but also probes whether whitespace-pre-wrap turns it into a tall empty block that breaks vertical rhythm.",
+      "expect": "reject"
+    },
+    {
+      "id": "emoji-zwj",
+      "category": "unicode",
+      "value": "👨‍👩‍👧‍👦 👩🏽‍🔧 🧑🏿‍🏭 plumber needed",
+      "probes": "ZWJ family sequences and skin-tone modifiers. Probes grapheme-vs-codepoint truncation: a naive substring cut splits the cluster and renders replacement glyphs.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "rtl-override",
+      "category": "unicode",
+      "value": "Fix my sink ‮gnihtemos yap em ekam‬ now",
+      "probes": "U+202E RIGHT-TO-LEFT OVERRIDE. Can visually reorder surrounding text so a listing reads differently than it is stored — a spoofing vector in any list of user text.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "zero-width",
+      "category": "unicode",
+      "value": "p​l​u​m​b​e​r ​​​​​​​​",
+      "probes": "Zero-width spaces. Defeats naive keyword search/moderation, and inflates stored length with no visible content.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "combining-marks",
+      "category": "unicode",
+      "value": "s̸҉͓͙i҉̸͓͙n҉̸͓͙k҉̸͓͙ ҉̸͓͙l҉̸͓͙e҉̸͓͙a҉̸͓͙k҉̸͓͙",
+      "probes": "Stacked combining marks (\"Zalgo\"). Overflows its line box VERTICALLY, which overflow-wrap does not address — needs overflow:hidden or line-height clamping on the container.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "mixed-script-confusable",
+      "category": "unicode",
+      "value": "рlаceбo ѕink гepair",
+      "probes": "Cyrillic homoglyphs mixed into Latin. Relevant for a ka/en/ru product: an impersonating business name reads identically to a real one.",
+      "expect": "accept-and-wrap"
+    },
+    {
+      "id": "xss-script-tag",
+      "category": "injection",
+      "value": "<script>alert(document.cookie)</script>",
+      "probes": "React escapes this by default. Asserts no dangerouslySetInnerHTML crept into a UGC render path.",
+      "expect": "accept-inert"
+    },
+    {
+      "id": "xss-img-onerror",
+      "category": "injection",
+      "value": "<img src=x onerror=alert(1)>",
+      "probes": "Same, via an attribute handler rather than a tag body.",
+      "expect": "accept-inert"
+    },
+    {
+      "id": "xss-svg-onload",
+      "category": "injection",
+      "value": "\"><svg onload=alert(1)>",
+      "probes": "Attribute-breakout shape. Probes any place a UGC string lands in an HTML attribute (alt=, title=) rather than a text node — JobsPageClient.tsx:482 puts job.description into alt=.",
+      "expect": "accept-inert"
+    },
+    {
+      "id": "javascript-url",
+      "category": "injection",
+      "value": "javascript:alert(1)",
+      "probes": "Targets imageUrl() and isSafeRedirect(), the two documented places a raw string becomes a URL. Both already refuse non-http(s) schemes — this asserts it stays that way.",
+      "expect": "reject"
+    },
+    {
+      "id": "data-url-svg",
+      "category": "injection",
+      "value": "data:image/svg+xml,<svg onload=alert(1)>",
+      "probes": "SafeUrl bypass via data: scheme. Already covered for ProfilePhotoUrl; this extends the check to every SafeUrl-annotated field.",
+      "expect": "reject"
+    },
+    {
+      "id": "protocol-relative-url",
+      "category": "injection",
+      "value": "//evil.example/payload.jpg",
+      "probes": "Protocol-relative URL — looks relative to a naive startsWith('/') check but resolves off-origin.",
+      "expect": "reject"
+    },
+    {
+      "id": "sql-quote-drop",
+      "category": "injection",
+      "value": "'; DROP TABLE \"JobRequests\"; --",
+      "probes": "EF parameterises everything, so this must round-trip as literal text. Asserts no raw SQL string-concat was introduced. Note the double quotes: Postgres identifiers are case-sensitive and quoted.",
+      "expect": "accept-inert"
+    },
+    {
+      "id": "path-traversal",
+      "category": "injection",
+      "value": "../../../etc/passwd",
+      "probes": "Targets the file-upload path (wwwroot/uploads/{type}/) where a user-influenced segment could escape the intended directory.",
+      "expect": "reject"
+    },
+    {
+      "id": "null-byte",
+      "category": "injection",
+      "value": "leaking tap\u0000.jpg",
+      "probes": "Null byte truncation. Postgres text columns reject U+0000 outright — this asserts the API returns a clean 400 rather than a 500 from the driver.",
+      "expect": "reject"
+    },
+    {
+      "id": "template-injection",
+      "category": "injection",
+      "value": "${7*7} {{7*7}} #{7*7}",
+      "probes": "Must render literally. Relevant to the i18n t() layer and to Brevo email templates, where a UGC string is interpolated into a template.",
+      "expect": "accept-inert"
+    },
+    {
+      "id": "crlf-header-injection",
+      "category": "injection",
+      "value": "tap\r\nX-Injected: true",
+      "probes": "CRLF injection, which would matter if user text reached an email header. Verified it does not: every emailSubject in the codebase is a hardcoded constant (AuthService, BookingService, JobRequestService, CreditService) and MimeKit encodes headers itself. Newlines in a description are ordinary multi-line text, so NoControlCharacters deliberately permits \\r \\n \\t.",
+      "expect": "accept-inert"
+    },
+    {
+      "id": "normal-georgian",
+      "category": "control",
+      "value": "გამარჯვება მაღანზე, სასხვრაფოა",
+      "probes": "Control case — ordinary Georgian. If this ever fails, the harness is broken, not the app.",
+      "expect": "accept"
+    }
+  ],
+
+  "numbers": [
+    { "id": "budget-negative",   "value": -1,           "probes": "Negative budget. Feeds CalculateUnlockCost — a negative must not land in a coin tier or produce a negative charge.", "expect": "reject" },
+    { "id": "budget-zero",       "value": 0,            "probes": "Zero budget. Ambiguous with 'no budget stated'; both map to the 2-coin base tier, so it must not be treated as free.", "expect": "accept" },
+    { "id": "budget-tier-edge-99",  "value": 99,        "probes": "Just below the 100 tier boundary — expect 2 coins.", "expect": "accept" },
+    { "id": "budget-tier-edge-100", "value": 100,       "probes": "Exactly on the boundary — expect 3 coins, not 2. Off-by-one here is the class of bug that already shipped once.", "expect": "accept" },
+    { "id": "budget-tier-edge-799", "value": 799,       "probes": "Just below the top tier — expect 4 coins.", "expect": "accept" },
+    { "id": "budget-tier-edge-800", "value": 800,       "probes": "Exactly on the top boundary — expect 6 coins.", "expect": "accept" },
+    { "id": "budget-huge",       "value": 999999999,    "probes": "Absurd but in-range for decimal. Must not overflow the coin calculation or the GEL formatter.", "expect": "reject" },
+    { "id": "budget-overflow",   "value": 1e308,        "probes": "Beyond decimal range. Must produce a clean 400 from model binding, never a 500.", "expect": "reject" }
+  ],
+
+  "phones": [
+    { "id": "phone-valid",       "value": "+995591000000", "probes": "Control: +995 plus 9 digits.",                        "expect": "accept" },
+    { "id": "phone-too-short",   "value": "+99559100000",  "probes": "8 digits after the country code.",                    "expect": "reject" },
+    { "id": "phone-too-long",    "value": "+9955910000000","probes": "10 digits after the country code.",                   "expect": "reject" },
+    { "id": "phone-no-plus",     "value": "995591000000",  "probes": "Missing the leading +.",                              "expect": "reject" },
+    { "id": "phone-wrong-cc",    "value": "+7591000000",   "probes": "Non-Georgian country code.",                          "expect": "reject" },
+    { "id": "phone-letters",     "value": "+995ABCDEFGHI", "probes": "Right shape, wrong character class.",                 "expect": "reject" },
+    { "id": "phone-unicode-digits", "value": "+995٥٩١٠٠٠٠٠٠", "probes": "Arabic-Indic digits. char.IsDigit() returns true for these, so a naive digit check passes while the value is unusable.", "expect": "reject" }
+  ]
+}

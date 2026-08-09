@@ -9,7 +9,7 @@ public class CreateJobRequestDto
     [Required]
     public TradeType TradeType { get; set; }
 
-    [Required, MaxLength(2000)]
+    [Required, MaxLength(2000), NoControlCharacters]
     public string Description { get; set; } = string.Empty;
 
     [MaxLength(200)]
@@ -30,12 +30,14 @@ public class CreateJobRequestDto
     /// </summary>
     public DateTimeOffset? PreferredDate { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500), NoControlCharacters]
     public string? Address { get; set; }
 
     public UrgencyLevel Urgency { get; set; } = UrgencyLevel.Flexible;
 
-    [MaxLength(20)]
+    // MaxLength alone let any 20-char string through — see GeorgianPhoneAttribute
+    // for why that mattered: this is the number the craftsman pays coins to reach.
+    [MaxLength(20), GeorgianPhone]
     public string? ContactPhone { get; set; }
 
     // M1: cap count + each URL scheme-validated against SafeUrl (http(s) or

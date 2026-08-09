@@ -236,7 +236,7 @@ export default function AdminUserDetailPage() {
             {user.bio && (
               <div>
                 <span className="text-stone-500 dark:text-stone-400 text-sm">{t('admin.bio')}: </span>
-                <p className="text-stone-700 dark:text-stone-300 text-sm mt-1">{user.bio}</p>
+                <p className="text-stone-700 dark:text-stone-300 text-sm mt-1 ugc-text">{user.bio}</p>
               </div>
             )}
 

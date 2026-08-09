@@ -6,7 +6,7 @@ description: "xUnit test conventions and helpers"
 # Testing Conventions
 
 ## Stack
-xUnit + FluentAssertions + Moq + EF InMemory. Current count: 524 tests, all green.
+xUnit + FluentAssertions + Moq + EF InMemory. Current count: 577 tests, all green.
 
 ## Run
 ```bash
@@ -23,6 +23,8 @@ Example: `RegisterAsync_JwtIncludesSecurityStampClaim`, `UpdateBookingStatusAsyn
 - `ControllerTestHelper.SetUserClaims()` -- stamps HttpContext.User onto a controller
 - `Validation/DataAnnotationsRunner` -- runs `[Validate]` attributes against DTOs for boundary testing
 - `TestDoubles.NoOpCreditService()` -- mock credit service (defaults `IsJobUnlockedAsync` to true)
+- DTO validation tests declare their own local `Validate()` helper that calls `Validator.TryValidateObject` (see `Validation/RegisterRequestValidationTests.cs`). There is **no** shared `DataAnnotationsRunner` -- this file used to claim one; it never existed.
+- Hostile-input boundary cases live in `Validation/HostileInputValidationTests.cs` and mirror `tests/payloads/hostile-strings.json`, which the live-API seeder also consumes. Add a payload to that JSON and cover it in both places. See `docs/stress-test.md`.
 
 ## InMemory Limitations
 `ExecuteUpdateAsync`, raw SQL, `FromSqlRaw`/`ExecuteSqlRaw` require a relational provider and throw at test time. Services that use them need either:

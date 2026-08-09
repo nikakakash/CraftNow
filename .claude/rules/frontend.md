@@ -22,6 +22,7 @@ description: "Next.js frontend coding conventions"
 - `t()` returns the key itself as fallback for missing keys -- don't rely on `t('x') !== 'x'` checks.
 
 ## Utilities (always use these, never DIY)
+- `.ugc-text` (CSS class in `globals.css`) -- **required on any element rendering user-submitted text**: job/booking descriptions, bios, review comments, bid messages, addresses, customer and craftsman names, credit-transaction descriptions. Backend `MaxLength` caps how MANY characters arrive, never whether any are spaces, so a 2000-char token with no break opportunity is a legal payload that cannot wrap. Without this it escapes its card and scrolls the whole page sideways -- that shipped once on `/jobs`. If the element is a flex or grid child, add `min-w-0` too. `html, body { overflow-x: clip }` is only a last-resort net for a missed site, not a substitute. See `docs/stress-test.md`.
 - `imageUrl(url)` -- prepends API host, refuses non-http(s) schemes
 - `isSafeRedirect(url)` -- guards query-param-derived redirects (relative same-origin only)
 - `formatDate(iso)` / `timeAgo(iso, locale)` -- handles UTC normalization
@@ -36,6 +37,7 @@ description: "Next.js frontend coding conventions"
 - Headlines: `.serif` class + `clamp(...)` + `letterSpacing: '-0.02em'`. Last word in italic + `color: var(--accent)`.
 - Editorial components in `components/editorial/` -- reach for Kicker, SectionHead, Reveal, Photo, Stars, Ornament, Chip, CraftsmanCard, ProRow first.
 - Container max-width: 1320px (not 1360).
+- **A `<style>` block inside a component only applies while that component is mounted.** If two components share a class, its rules belong in `globals.css`. The `.dash-job-row` responsive collapse lived in `JobRequestRow.tsx` while `BookingRow` also used the class, so the Bookings and Orders tabs -- which render no `JobRequestRow` -- kept the desktop grid and overflowed on phones.
 
 ## Fonts
 - **Instrument Serif** (headlines, italic accent) -- `--font-serif`

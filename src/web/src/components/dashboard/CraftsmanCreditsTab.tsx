@@ -172,7 +172,7 @@ export function CraftsmanCreditsTab() {
                         {txTypeLabel(tx.type)}
                       </div>
                       {tx.description && (
-                        <div className="text-xs mt-0.5" style={{ opacity: 0.55 }}>
+                        <div className="text-xs mt-0.5 ugc-text" style={{ opacity: 0.55 }}>
                           {tx.description}
                         </div>
                       )}

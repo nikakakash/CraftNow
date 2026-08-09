@@ -56,6 +56,15 @@ not bidding. Applying is free.
       with a budget set (the budget decides the coin cost — see
       `docs/monetization-roadmap.md`).
 - [ ] Upload two photos, set address + preferred date, submit.
+- [ ] **Long-description layout guard.** Post a job whose description is one
+      unbroken 2000-character token (no spaces), open `/jobs`, and **click the
+      card to expand it**. The page must not scroll horizontally — collapsed
+      cards look fine either way, the bug only appears expanded. Repeat at a
+      375px-wide window in Georgian. This shipped broken once; the fix is the
+      `.ugc-text` class. Full harness: `docs/stress-test.md`.
+- [ ] **Contact phone rejects junk.** Post a job with `contactPhone` of
+      `+7591000000` via the API directly → 400. That number is what a craftsman
+      spends coins to unlock.
 - [ ] Both craftsmen see the job in `/jobs`.
 - [ ] Craftsman B applies, then Craftsman C applies — **neither is charged coins**.
 - [ ] Applicant cap: with `JobRequests:MaxApplicants = 5`, the 6th craftsman to

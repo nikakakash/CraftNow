@@ -112,6 +112,32 @@ html, body {
   background: var(--paper);
   color: var(--ink);
   scroll-behavior: smooth;
+
+  /* Last-resort guard against sideways page scroll. Every user-generated-text
+     site should carry `.ugc-text` so content wraps properly on its own; this
+     only decides how a MISSED one degrades — clipped, rather than dragging the
+     whole document sideways.
+     `clip` and not `hidden`: `overflow: hidden` on html/body silently kills
+     `position: sticky` on descendants, which the navbar relies on. */
+  overflow-x: clip;
+}
+
+/* ==========================================================================
+   User-generated text
+   ==========================================================================
+   Anything a user typed — job descriptions, bios, review comments, bid
+   messages, addresses, names — must carry this. Server-side MaxLength caps
+   how MANY characters arrive, never whether any of them are spaces, so a
+   2000-character token with no break opportunity is a legal payload.
+
+   `anywhere` rather than `break-word`: both break the glyph run, but only
+   `anywhere` also makes the element report an honest min-content width, which
+   is what stops it blowing out a flex or grid track it sits in.
+
+   See docs/stress-test.md and .claude/rules/frontend.md. */
+.ugc-text {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* Georgian script needs its own family; Inter/Instrument Serif are Latin-only. */
@@ -305,6 +331,27 @@ body.lang-ka .serif i {
 .reveal.in {
   opacity: 1;
   transform: none;
+}
+
+/* Dashboard row collapse (BookingRow + JobRequestRow).
+   Lives here rather than in a component <style> block on purpose: both
+   components share the .dash-job-row / .dash-job-rail classes, but a rule
+   injected by one of them only exists while THAT component is mounted.
+   JobRequestRow used to own these rules, so the Bookings and Orders tabs —
+   which render BookingRow and never a JobRequestRow — kept the desktop grid
+   (160px + 1fr + 230px = 390px minimum) and scrolled sideways on any phone
+   narrower than that. Global stylesheet, no such coupling. */
+@media (max-width: 720px) {
+  .dash-job-row { grid-template-columns: 100px minmax(0, 1fr) !important; }
+  .dash-job-rail {
+    grid-column: 1 / -1;
+    border-left: none !important;
+    border-top: 1px dashed var(--line-soft);
+    flex-direction: row !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    flex-wrap: wrap !important;
+  }
 }
 
 /* Georgian job-card title — Georgian glyphs are ~30% wider than Latin,
