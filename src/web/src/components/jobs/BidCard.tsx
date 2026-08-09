@@ -21,8 +21,8 @@ export function BidCard({ bid, isJobOwner, onSendOffer }: BidCardProps) {
     <div className="bg-white dark:bg-stone-800/80 border border-[#e8e2d6] dark:border-stone-700/50 rounded-[12px] p-4">
       {/* Craftsman info + rating */}
       <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <span className="text-stone-900 dark:text-stone-100 text-sm font-medium">{bid.craftsmanName}</span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-stone-900 dark:text-stone-100 text-sm font-medium ugc-text">{bid.craftsmanName}</span>
           <StarRating rating={bid.craftsmanRating} size="sm" />
         </div>
         <StatusBadge status={bid.status} type="bid" />
@@ -48,7 +48,7 @@ export function BidCard({ bid, isJobOwner, onSendOffer }: BidCardProps) {
       )}
 
       {/* Message */}
-      <p className="text-stone-500 text-sm mb-3">{bid.message}</p>
+      <p className="text-stone-500 text-sm mb-3 ugc-text">{bid.message}</p>
 
       {/* Actions */}
       <div className="flex items-center gap-2">

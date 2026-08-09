@@ -12,7 +12,7 @@ public class CreateBookingRequest
     [Required]
     public TradeType TradeType { get; set; }
 
-    [Required, MaxLength(2000)]
+    [Required, MaxLength(2000), NoControlCharacters]
     public string Description { get; set; } = string.Empty;
 
     /// <summary>
@@ -27,10 +27,12 @@ public class CreateBookingRequest
     [Required]
     public DateTimeOffset PreferredDate { get; set; }
 
-    [MaxLength(500)]
+    [MaxLength(500), NoControlCharacters]
     public string? Address { get; set; }
 
-    [Phone]
+    // [Phone] accepted "+7591000000" and "+995ABCDEFGHI" alike — too permissive
+    // for a single-country marketplace. See GeorgianPhoneAttribute.
+    [MaxLength(20), GeorgianPhone]
     public string? ContactPhone { get; set; }
 
     // M1: same cap + URL scheme validation as CreateJobRequestDto.

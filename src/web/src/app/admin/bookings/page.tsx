@@ -222,10 +222,10 @@ export default function AdminBookingsPage() {
                         <td colSpan={9} className="py-4 px-6">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                             <div className="space-y-2">
-                              <p className="text-stone-500 dark:text-stone-400">
+                              <p className="text-stone-500 dark:text-stone-400 ugc-text">
                                 <span className="font-medium text-stone-700 dark:text-stone-300">{t('admin.address')}:</span> {booking.address || '-'}
                               </p>
-                              <p className="text-stone-500 dark:text-stone-400">
+                              <p className="text-stone-500 dark:text-stone-400 ugc-text">
                                 <span className="font-medium text-stone-700 dark:text-stone-300">{t('admin.description')}:</span> {booking.description}
                               </p>
                               <p className="text-stone-500 dark:text-stone-400">

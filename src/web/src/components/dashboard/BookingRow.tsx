@@ -403,7 +403,7 @@ export function BookingRow({ booking, isCustomer, highlighted = false, onStatusU
           >
             {/* Full description */}
             {booking.description && (
-              <p style={{ fontSize: 14, lineHeight: 1.65, opacity: 0.75, margin: 0 }}>
+              <p className="ugc-text" style={{ fontSize: 14, lineHeight: 1.65, opacity: 0.75, margin: 0 }}>
                 {booking.description}
               </p>
             )}
@@ -420,8 +420,8 @@ export function BookingRow({ booking, isCustomer, highlighted = false, onStatusU
             {/* Address + map */}
             {booking.address && (
               <div className="flex flex-col gap-2">
-                <p className="flex items-center gap-1.5" style={{ fontSize: 13, opacity: 0.65, margin: 0 }}>
-                  <MapPin className="w-3.5 h-3.5" /> {booking.address}
+                <p className="flex items-start gap-1.5 min-w-0" style={{ fontSize: 13, opacity: 0.65, margin: 0 }}>
+                  <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" /> <span className="ugc-text">{booking.address}</span>
                 </p>
                 <AddressMap address={booking.address} />
               </div>

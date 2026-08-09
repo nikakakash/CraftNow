@@ -336,7 +336,7 @@ export function JobRequestRow({
           className="flex items-center flex-wrap"
           style={{ gap: 12, marginTop: 10, fontSize: 12, opacity: 0.65 }}
         >
-          {!isMyBidView && job.customerName && <span>{job.customerName}</span>}
+          {!isMyBidView && job.customerName && <span className="ugc-text">{job.customerName}</span>}
           {!isMyBidView && job.customerName && (job.address || job.preferredDate) && (
             <span style={{ opacity: 0.4 }}>·</span>
           )}
@@ -553,6 +553,7 @@ export function JobRequestRow({
                 margin: 0,
                 whiteSpace: 'pre-wrap',
               }}
+              className="ugc-text"
             >
               {job.description}
             </p>
@@ -611,11 +612,11 @@ export function JobRequestRow({
                 {t('common.address') || 'Location'}
               </div>
               <div
-                className="inline-flex items-center"
+                className="inline-flex items-start min-w-0"
                 style={{ fontSize: 13, opacity: 0.75, marginBottom: 10, gap: 6 }}
               >
-                <MapPin style={{ width: 13, height: 13 }} />
-                {job.address}
+                <MapPin className="shrink-0" style={{ width: 13, height: 13, marginTop: 2 }} />
+                <span className="ugc-text">{job.address}</span>
               </div>
               <AddressMap address={job.address} />
             </div>
@@ -651,21 +652,9 @@ export function JobRequestRow({
         </div>
       )}
 
-      {/* Responsive — same collapse rules as the public Jobs page */}
-      <style>{`
-        @media (max-width: 720px) {
-          .dash-job-row { grid-template-columns: 100px minmax(0, 1fr) !important; }
-          .dash-job-rail {
-            grid-column: 1 / -1;
-            border-left: none !important;
-            border-top: 1px dashed var(--line-soft);
-            flex-direction: row !important;
-            justify-content: space-between !important;
-            align-items: center !important;
-            flex-wrap: wrap !important;
-          }
-        }
-      `}</style>
+      {/* Responsive collapse for .dash-job-row / .dash-job-rail now lives in
+          globals.css — it is shared with BookingRow, and a rule injected from
+          here only existed while a JobRequestRow was mounted. */}
     </article>
   );
 }

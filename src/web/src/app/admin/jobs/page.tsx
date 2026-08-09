@@ -244,10 +244,10 @@ export default function AdminJobsPage() {
                         <td colSpan={10} className="py-4 px-6">
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                             <div className="space-y-2">
-                              <p className="text-stone-500 dark:text-stone-400">
+                              <p className="text-stone-500 dark:text-stone-400 ugc-text">
                                 <span className="font-medium text-stone-700 dark:text-stone-300">{t('admin.address')}:</span> {job.address || '-'}
                               </p>
-                              <p className="text-stone-500 dark:text-stone-400">
+                              <p className="text-stone-500 dark:text-stone-400 ugc-text">
                                 <span className="font-medium text-stone-700 dark:text-stone-300">{t('admin.description')}:</span> {job.description}
                               </p>
                               <p className="text-stone-500 dark:text-stone-400">
@@ -290,7 +290,7 @@ export default function AdminJobsPage() {
                                         <span>{bid.price} GEL</span>
                                         {bid.proposedDate && <span>{new Date(bid.proposedDate).toLocaleDateString()}</span>}
                                       </div>
-                                      {bid.message && <p className="mt-1 text-xs text-stone-600 dark:text-stone-300">{bid.message}</p>}
+                                      {bid.message && <p className="mt-1 text-xs text-stone-600 dark:text-stone-300 ugc-text">{bid.message}</p>}
                                     </div>
                                   ))}
                                 </div>

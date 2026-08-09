@@ -449,7 +449,7 @@ export default function CraftsmanProfilePage() {
                 </Kicker>
                 {craftsman.bio ? (
                   <p
-                    className="serif"
+                    className="serif ugc-text"
                     style={{
                       fontSize: 'clamp(18px, 2vw, 24px)',
                       lineHeight: 1.45,
@@ -718,7 +718,7 @@ export default function CraftsmanProfilePage() {
                         </div>
                         {r.comment && (
                           <p
-                            className="serif"
+                            className="serif ugc-text"
                             style={{
                               fontSize: 19,
                               lineHeight: 1.4,

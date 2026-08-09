@@ -252,7 +252,7 @@ function JobsContent() {
                   {/* Expanded preview — budget, photos, description (contact stays hidden until a deal) */}
                   {selectedJobId === job.id && selectedJob && (
                     <GlassCard className="p-6 animate-fade-in" hover={false}>
-                      <p className="text-sm mb-4 whitespace-pre-wrap" style={{ color: 'var(--ink)', opacity: 0.75 }}>
+                      <p className="text-sm mb-4 whitespace-pre-wrap ugc-text" style={{ color: 'var(--ink)', opacity: 0.75 }}>
                         {selectedJob.description}
                       </p>
 
@@ -268,7 +268,7 @@ function JobsContent() {
                         )}
                         <div className="flex items-center gap-2">
                           <span style={{ opacity: 0.5 }}>{t('jobs.postedBy')}</span>
-                          <span>{selectedJob.customerName}</span>
+                          <span className="ugc-text">{selectedJob.customerName}</span>
                         </div>
                         {selectedJob.preferredDate && (
                           <div className="flex items-center gap-2">
@@ -291,9 +291,9 @@ function JobsContent() {
                           )}
                           {selectedJob.address && (
                             <div className="flex flex-col gap-2">
-                              <p className="text-sm flex items-center gap-1.5" style={{ opacity: 0.75 }}>
-                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                                {selectedJob.address}
+                              <p className="text-sm flex items-start gap-1.5 min-w-0" style={{ opacity: 0.75 }}>
+                                <svg className="shrink-0 mt-0.5" xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                <span className="ugc-text">{selectedJob.address}</span>
                               </p>
                               {/* Precise map only after the deal — pre-deal we show the district text only. */}
                               {selectedJob.isUnlocked && <AddressMap address={selectedJob.address} />}
